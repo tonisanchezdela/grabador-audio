@@ -208,7 +208,7 @@
   <button class="go" id="pStart">▶ Iniciar tirada en todos</button>
 </div>
 <div class="cfg hide" id="govP">
-  <b style="align-self:center">🏟 Modo galería · estos puestos los gobierna este PC (su tablet solo muestra; el resto sigue con la app completa):</b>
+  <b style="align-self:center">🏟 Modo galería · estos puestos los gobierna este PC (máster); su tablet (slave) solo muestra; el resto sigue con la app completa:</b>
   <div class="gl" id="govList"></div>
   <button id="govAll">Todos</button><button id="govNone">Ninguno</button>
   <button id="govCancel">✕ Cerrar</button><button class="go" id="govOk">✓ Aplicar</button>
@@ -1584,7 +1584,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v2.1', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v2.2', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2768,7 +2768,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const open=()=>{ try{ if(es) es.close(); }catch(e){} es=new EventSource('http://'+location.hostname+':1985/sub?p=__clasificacion');
       es.onmessage=e=>{ let d; try{ d=JSON.parse(e.data); }catch(err){ return; } last=Date.now(); RK.g=d.g||{}; RK.rows=(d.g&&d.g.rank)||[]; rankRender(); }; };
     open(); RK.t=Date.now(); rankRender();
-    setInterval(()=>{ const ok=Date.now()-last<7000; st.textContent=ok?'● en directo':'⚠ sin conexión con el PC central'; st.style.color=ok?'#3fb950':'#f85149';
+    setInterval(()=>{ const ok=Date.now()-last<7000; st.textContent=ok?'● en directo':'⚠ sin conexión con el máster'; st.style.color=ok?'#3fb950':'#f85149';
       if(!ok && Date.now()-last>15000){ last=Date.now()-7000; open(); }
       if(Date.now()-RK.t>RK.seg*1000){ RK.t=Date.now(); RK.page++; rankRender(); } },1000);
     addEventListener('resize',()=>{ RK.per=null; rankRender(); });
@@ -2799,7 +2799,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       p.el.querySelector('.vInfo').innerHTML='<b>'+esc(p.shooter||VIEW)+'</b><br>'+(p.modInfo?esc(p.modInfo.key+' · '+p.modInfo.name):'Tirada libre')+'<br>'+
         esc((TARGETS[S.target]||{name:'Diana de '+S.rings+' aros'}).name)+'<br>aro 1 '+f1(m.targetD())+' mm · calibre '+f1(+S.caliber||0)+' mm';
       paint(p);
-    } else { p.el.querySelector('.vInfo').innerHTML='<b>'+esc(VIEW)+'</b><br>El PC central todavía no gobierna este puesto.'; }
+    } else { p.el.querySelector('.vInfo').innerHTML='<b>'+esc(VIEW)+'</b><br>El máster todavía no gobierna este puesto.'; }
     // luces y reloj de la tirada
     const l=g.on?g.light:null; document.body.classList.toggle('lt-green',l==='green'); document.body.classList.toggle('lt-red',l==='red');
     document.body.classList.toggle('hudOn',!!g.on); $('#hud').classList.toggle('on',!!g.on);
@@ -2815,7 +2815,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     let last=0, es=null; const st=$('#viewSt');
     const open=()=>{ try{ if(es) es.close(); }catch(e){} es=new EventSource('http://'+location.hostname+':1985/sub?p='+encodeURIComponent(VIEW));
       es.onmessage=e=>{ let d; try{ d=JSON.parse(e.data); }catch(err){ return; } last=Date.now(); viewApply(p,d); }; };
-    open(); setInterval(()=>{ const ok=Date.now()-last<7000; st.textContent=ok?'🖥 Gobernado por el PC central':'⚠ Sin conexión con el PC central';
+    open(); setInterval(()=>{ const ok=Date.now()-last<7000; st.textContent=ok?'🖥 Gobernado por el máster':'⚠ Sin conexión con el máster';
       st.classList.toggle('err',!ok); if(!ok && Date.now()-last>15000){ last=Date.now()-7000; open(); } },1000);
     // tocar la pantalla: pantalla completa
     document.addEventListener('click',()=>{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); });

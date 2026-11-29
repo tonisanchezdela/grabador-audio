@@ -414,10 +414,12 @@
           <select id="suPf"></select>
         </div>
         <p class="su-sub" style="margin-top:12px">¿Qué cámara vas a usar?</p>
+        <div id="suSlave" style="display:none; text-align:center; font-size:12px; color:var(--muted); margin:-4px 0 8px">Tablet del puesto (slave) · conectada al máster de la galería</div>
         <button class="btn primary" id="suLocal">📷 Cámara de este móvil</button>
         <button class="btn" id="suCam">📡 Ser la cámara (remoto)</button>
         <button class="btn" id="suView">🎯 Puntuar recibiendo de otro móvil</button>
         <div id="suViewBox" style="display:none; margin-top:6px">
+          <div id="suViewHint" style="display:none; font-size:12px; color:var(--muted); margin-bottom:6px">En el móvil del tirador abre Tirofijo → <b>📡 Ser la cámara</b> y escribe aquí el código que le sale.</div>
           <label class="fld">Código del móvil-cámara:</label>
           <input type="text" id="suCode" inputmode="numeric" maxlength="4" placeholder="----">
           <button class="btn primary" id="suConnect" style="margin-top:10px">Conectar</button>
@@ -833,7 +835,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v27.6', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v27.7', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1307,7 +1309,7 @@
         if(r.ok){ const names=Object.keys(await r.json()).filter(n=>!/\s+foto$/i.test(n)); $('#galCodeRow').style.display='none';   // (v27.4) «Puesto N foto» no es un puesto
           $('#suStatus').textContent=names.length?'Elige tu puesto:':'El PC de la galería no tiene cámaras configuradas.';
           $('#galList').innerHTML=names.map(n=>'<button class="galItem free" data-src="'+esc(n)+'"><span>'+esc(n)+'</span><small>cable</small></button>').join('');
-          galCentral().then(c=>{ if(c) $('#galList').querySelectorAll('.galItem').forEach(b=>{ if(c.has(b.dataset.src)) b.querySelector('small').textContent='🖥 PC central'; }); });
+          galCentral().then(c=>{ if(c) $('#galList').querySelectorAll('.galItem').forEach(b=>{ if(c.has(b.dataset.src)) b.querySelector('small').textContent='🖥 máster'; }); });
           return; }
       }catch(e){}
     }
@@ -1357,7 +1359,15 @@
      gobernada, y solo el PC la devuelve al menú principal (quitándolo de la lista) */
   const MIP='tirofijo_mipuesto';
   function galAuto(){
+    // (v27.7) sin conexión segura (app abierta desde el máster por http) Chrome no deja usar la cámara de este aparato:
+    // se quitan «Cámara de este móvil» y «Ser la cámara»; quedan la cámara IP del puesto y el móvil del tirador
+    if(!window.isSecureContext){ ['#suLocal','#suCam'].forEach(k=>{ const e=$(k); if(e) e.style.display='none'; }); }
     if(!galDirectAvail()) return;
+    // tablet del puesto (slave) servida por el máster: primero la cámara IP del puesto
+    const gb=$('#suGal'), lb=$('#suLocal'); $('#suSlave').style.display='block';
+    gb.textContent='🏟 Cámara IP del puesto (máster)'; gb.classList.add('primary'); if(lb) lb.classList.remove('primary');
+    lb.parentNode.insertBefore(gb,lb); const gx=$('#suGalBox'), mi=$('#suMiP'); gb.after(mi); mi.after(gx);
+    $('#suView').textContent='📱 Móvil del tirador como cámara'; $('#suViewHint').style.display='block';
     const mi0=localStorage.getItem(MIP); if(mi0){ $('#suMiP').style.display='block'; $('#suMiP').textContent='📌 Esta tablet es del puesto «'+mi0+'»'; }
     let busy=false;
     setInterval(async()=>{ if(GOV||busy) return; const mi=localStorage.getItem(MIP); let j=null;
@@ -1373,14 +1383,14 @@
   function govStart(src){
     GOV={src, last:0, n:-1, cfg:'', l:null, on:false}; document.body.classList.add('gov');
     try{ $('#menu')&&$('#menu').classList.remove('open'); }catch(e){}
-    $('#pill').style.display='block'; $('#pill').innerHTML='🖥 Este puesto lo gobierna el <b>PC central</b>';
+    $('#pill').style.display='block'; $('#pill').innerHTML='🖥 Este puesto lo gobierna el <b>máster</b>';
     const st=$('#govSt'); let es=null;
     const open=()=>{ try{ if(es) es.close(); }catch(e){} es=new EventSource('http://'+location.hostname+':1985/sub?p='+encodeURIComponent(src));
       es.onmessage=e=>{ let d; try{ d=JSON.parse(e.data); }catch(err){ return; } GOV.last=Date.now();
         if(d.g && Array.isArray(d.g.gov) && !d.g.gov.includes(src)){ try{ es.close(); }catch(err){} location.reload(); return; }   // el PC lo devuelve al menú
         govApply(d); }; };
     open();
-    setInterval(()=>{ const ok=Date.now()-GOV.last<7000; st.textContent=ok?'🖥 PC central':'⚠ Sin conexión con el PC central'; st.classList.toggle('err',!ok);
+    setInterval(()=>{ const ok=Date.now()-GOV.last<7000; st.textContent=ok?'🖥 Máster':'⚠ Sin conexión con el máster'; st.classList.toggle('err',!ok);
       if(!ok && Date.now()-GOV.last>15000){ GOV.last=Date.now()-7000; open(); } },1000);
     document.addEventListener('click',()=>{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); });
   }
@@ -1395,8 +1405,8 @@
       if(n0>=0 && sh.length>n0){ const s1=sh[sh.length-1]; flashScore(s1.late?'✕':(INTS()?s1.ring:f1(s1.dec))); if(navigator.vibrate) navigator.vibrate(60); }
       const who=(x.shooter?x.shooter+' · ':'')+GOV.src, m=x.msg||'';
       $('#pill').style.display='block';
-      $('#pill').innerHTML=esc(who)+(x.mod&&x.mod.key?' · '+esc(x.mod.key):'')+(m?'<br>'+esc(m):(x.phase==='review'?'<br>Revisión de impactos':x.armed?'':'<br>Esperando al PC central'));
-    } else { $('#pill').style.display='block'; $('#pill').innerHTML='🖥 El PC central todavía no gobierna <b>'+esc(GOV.src)+'</b>'; }
+      $('#pill').innerHTML=esc(who)+(x.mod&&x.mod.key?' · '+esc(x.mod.key):'')+(m?'<br>'+esc(m):(x.phase==='review'?'<br>Revisión de impactos':x.armed?'':'<br>Esperando al máster'));
+    } else { $('#pill').style.display='block'; $('#pill').innerHTML='🖥 El máster todavía no gobierna <b>'+esc(GOV.src)+'</b>'; }
     // luces y reloj de la tirada, como en la app
     const l=g.on?g.light:null, hud=$('#timerHud'), stg=$('#stage'), b=$('#bigLight');
     hud.style.display=g.on?'block':'none';
