@@ -141,7 +141,7 @@
   <span class="ver" id="appVer"></span>
   <span class="sp"></span>
   <button class="primary" id="progBtn" title="Programa de luces común a todos los puestos: modalidades y temporizador">🚦 Tirada común</button>
-  <button class="go" id="allArm">▶ Detectar en todos</button>
+  <button class="go" id="allArm" title="Diámetro del aro 1 y calibre iguales para todos los puestos, y empiezan todos a la vez">▶ Comenzar todos</button>
   <button id="allStop">⏸ Parar todos</button>
   <button id="allNew">⟲ Nueva tirada en todos</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
@@ -161,10 +161,20 @@
   <label class="pL">🎯 Máx. disparos (0 = sin límite)<input id="pMax" type="number" min="0" style="width:80px"></label>
   <label class="pM">Primer rojo (s)<input id="pFirst" type="number" min="0" style="width:70px"></label>
   <label class="pM">Pausa entre series (s)<input id="pPause" type="number" min="0" style="width:80px"></label>
+  <label>Diámetro aro 1 (todos)<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del aro 1" style="display:none; width:120px"></label>
+  <label>Calibre (todos)<select class="cCal"></select><input type="number" class="cCalMm" placeholder="mm o pulgadas" style="display:none; width:120px"></label>
   <label>Cuenta previa (s)<input id="pLead" type="number" min="0" max="30" style="width:70px"></label>
   <label class="chk"><input type="checkbox" id="pSound"> 🔊 Pitidos</label>
   <button id="pOk">✓ Aceptar</button>
   <button class="go" id="pStart">▶ Iniciar tirada en todos</button>
+</div>
+<div class="cfg hide" id="allP">
+  <b style="align-self:center">▶ Comenzar todos · iguales para todos los puestos:</b>
+  <label>Diámetro aro 1<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del aro 1" style="display:none; width:120px"></label>
+  <label>Calibre<select class="cCal"></select><input type="number" class="cCalMm" placeholder="mm o pulgadas" style="display:none; width:120px"></label>
+  <button id="allCancel">✕ Cancelar</button>
+  <button class="go" id="allGo">▶ Comenzar</button>
+  <span class="hint" id="allMsg"></span>
 </div>
 <div id="hud"><span class="lt n" id="hLt">—</span><div><div id="hLbl"></div><div class="hint" id="hSub"></div></div><span class="clk" id="hClk">00:00</span>
   <span class="sp"></span><button id="hNext" title="Empezar ya la siguiente serie">⏭ Empezar ya</button><button id="hPause">⏸ Pausa</button><button class="primary" id="hStop">⏹ Terminar</button></div>
@@ -1520,7 +1530,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v1.6.1', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v1.6.2', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1790,6 +1800,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function progParts(){ return P.filter(p=>p.inProg); }
   function startProgram(){
     if(GP.on) return; readProg();
+    const cv=commonRead($('#prog')); if(cv.err){ say('⚠ '+cv.err,1); return; }
+    commonApply(cv);
     if(actx&&actx.state==='suspended') actx.resume();
     const ready=P.filter(p=>p.stream&&p.preOk), wait=P.filter(p=>p.stream&&!p.preOk);
     if(!ready.length){ say('Ningún puesto está preparado: en cada puesto ⛶ → confirma aro 1 y calibre → ▶ Empezar sesión',1); wait.forEach(askPre); return; }
@@ -1859,6 +1871,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   }
   // panel del programa
   function progUI(){
+    commonFill($('#prog'));
     const sel=$('#pMod'); if(!sel.options.length){
       const fire=Object.keys(MODS).filter(k=>!MODS[k].av), av=Object.keys(MODS).filter(k=>MODS[k].av);
       sel.innerHTML='<option value="">⏱ Temporizador libre</option><optgroup label="🔫 Arma de fuego">'+fire.map(k=>'<option value="'+k+'">'+k+' · '+esc(MODS[k].n)+'</option>').join('')+
@@ -2305,8 +2318,31 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     }
     if(e.key==='Escape') setBig(null); });
 
-  $('#allArm').onclick=()=>{ let n=0; P.forEach(p=>{ if(!arm(p,true)) n++; });
-    if(n) say(n===1?'1 puesto espera que confirmes aro 1 y calibre (⛶)':n+' puestos esperan que confirmes aro 1 y calibre (⛶)'); };
+  /* (v1.6.2) aro 1 y calibre comunes, puestos desde el PC central: «▶ Comenzar todos» y la tirada común */
+  (function(){ const tpl=$('#tileTpl').content;
+    document.querySelectorAll('.cAro').forEach(e=>e.innerHTML=tpl.querySelector('.qAro').innerHTML);
+    document.querySelectorAll('.cCal').forEach(e=>e.innerHTML=tpl.querySelector('.qCal').innerHTML);
+    document.querySelectorAll('.cAro,.cCal').forEach(e=>{ const inp=e.parentElement.querySelector('input'); e.onchange=()=>{ inp.style.display=e.value==='otro'?'':'none'; if(e.value==='otro') inp.focus(); }; });
+  })();
+  const pCal=v=>{ v=+v; return v>0&&v<1.5 ? Math.round(v*25.4*100)/100 : v; };
+  function commonFill(box){ let o=null; try{ o=JSON.parse(LS('pc_common')||'null'); }catch(e){}
+    if(!o){ const p=P[0]; o=p?{aro:p.m.targetD(), cal:+p.m.S.caliber||4.5}:{aro:155.5, cal:4.5}; }
+    qSelSet(box.querySelector('.cAro'),box.querySelector('.cAroMm'),o.aro); qSelSet(box.querySelector('.cCal'),box.querySelector('.cCalMm'),o.cal); }
+  function commonRead(box){ const sa=box.querySelector('.cAro'), sc=box.querySelector('.cCal');
+    const aro=sa.value==='otro'?+box.querySelector('.cAroMm').value:+sa.value, cal=sc.value==='otro'?pCal(box.querySelector('.cCalMm').value):+sc.value;
+    if(!(aro>5)) return {err:'Indica el diámetro del aro 1 en mm'}; if(!(cal>0.5)) return {err:'Indica el calibre'};
+    LS('pc_common',JSON.stringify({aro,cal})); return {aro,cal}; }
+  // pone aro 1 y calibre en todos los puestos con imagen y los deja confirmados
+  function commonApply(v){ P.forEach(p=>{ if(p.inProg) return; p.m.setAroCal(v.aro,v.cal); preFill(p); p.preOk=true; p.el.classList.remove('needPre'); persist(p); paint(p); }); }
+  $('#allArm').onclick=()=>{ const b=$('#allP'); if(b.classList.contains('hide')){ commonFill(b); $('#allMsg').textContent=''; } b.classList.toggle('hide'); };
+  $('#allCancel').onclick=()=>$('#allP').classList.add('hide');
+  $('#allGo').onclick=()=>{
+    const v=commonRead($('#allP')); if(v.err){ $('#allMsg').textContent='⚠ '+v.err; return; }
+    const tp=P.filter(p=>!p.inProg), n=tp.reduce((a,p)=>a+p.m.S.shots.length,0);
+    if(n && !confirm('Hay '+n+' disparos sin guardar (💾). Comenzar todos los borra. ¿Seguir?')) return;
+    commonApply(v); tp.forEach(p=>{ if(p.m.S.shots.length){ recStop(p); askClose(p); p.m.clear(); } arm(p,true); });
+    $('#allP').classList.add('hide');
+    log('▶ Comienzan '+tp.length+' puesto'+(tp.length===1?'':'s')+' · aro 1 '+String(v.aro).replace('.',',')+' mm · calibre '+String(v.cal).replace('.',',')+' mm'); };
   $('#allStop').onclick=()=>{ P.forEach(p=>{ if(!p.inProg) arm(p,false); }); };
   $('#allNew').onclick=()=>{ const n=P.reduce((a,p)=>a+p.m.S.shots.length,0);
     if(GP.on){ say('Hay una tirada común en marcha: termínala antes (⏹ arriba)',1); return; }
