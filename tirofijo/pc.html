@@ -1530,7 +1530,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v1.6.2', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v1.6.3', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2430,11 +2430,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
         I.zf.zoom.pos=v.zoom.pos; I.zf.focus.pos=v.focus.pos; ipZT(p); p.m.resetRef(); }catch(e){} },3000); }
   }
   async function ipAF(p){ if(await ipSet(p,[{cmd:'SetAutoFocus',action:0,param:{AutoFocus:{channel:ipCh(p), disable:0}}}],'Autoenfoque activado')) setTimeout(()=>p.m.resetRef(),2500); }
-  // (v1.6.1) el foco blanco encendido a mano se apaga solo al rato: mientras la galería esté abierta se vuelve a encender
-  // cada 20 s, y se recuerda por cámara para encenderlo al abrir la galería
+  // (v1.6.1) el foco blanco encendido a mano se apaga solo al rato (en la RLC-811A a los ~10 s): mientras la galería esté
+  // abierta se vuelve a encender cada 4 s (v1.6.3), y se recuerda por cámara para encenderlo al abrir la galería
   const ledBody=(p,v)=>[{cmd:'SetWhiteLed',param:{WhiteLed:v?{channel:ipCh(p), state:1, bright:v}:{channel:ipCh(p), state:0}}}];
   function ledKeep(p,v){ LS('pc_led:'+p.src.name,String(v||0)); clearInterval(p.ledT); p.ledT=null;
-    if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },20000); }
+    if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },4000); }
   function ipWire(p){ const el=p.el;
     const sv=+(LS('pc_led:'+p.src.name)||0);
     if(sv>0) setTimeout(()=>{ ipCall(p,ledBody(p,sv)).then(()=>{ (p.ip=p.ip||{}).led=Object.assign((p.ip||{}).led||{},{state:1,bright:sv}); ipShow(p); }).catch(()=>{}); ledKeep(p,sv); },1500);
