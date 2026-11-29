@@ -146,6 +146,10 @@
   #clsModal table{border-collapse:collapse; width:100%; font-size:14px;} #clsModal th,#clsModal td{border-bottom:1px solid var(--line); padding:6px 8px; text-align:left;}
   #clsModal td.n{text-align:right; font-variant-numeric:tabular-nums;} #clsModal tr.p1 td{color:#ffd60a; font-weight:800;}
   .clsSum{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; margin:10px 0;} .clsSum div{background:#0d1117; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13px;} .clsSum b{display:block; font-size:18px;}
+  .chip.tab{background:#1b3a5c; color:#cfe6ff;} .chip.tab.gov{background:#0e5a8a; color:#fff;}
+  #govP .gl{display:flex; flex-wrap:wrap; gap:6px 14px; width:100%;} #govP .gl label{flex-direction:row; align-items:center; gap:6px; text-transform:none; letter-spacing:0; font-size:13px; color:var(--txt);}
+  #govP .gl small{color:var(--muted); font-size:11px;}
+  .tile:not(.big) .stage canvas{cursor:zoom-in; pointer-events:auto;} body.view .stage canvas{pointer-events:none !important;}
   .log{color:var(--muted); font:11px ui-monospace,monospace; max-height:90px; overflow:auto; white-space:pre-wrap; padding:4px 16px; border-top:1px solid var(--line);}
 </style>
 </head>
@@ -159,6 +163,7 @@
   <button class="go" id="allArm" title="Diámetro del aro 1 y calibre iguales para todos los puestos, y empiezan todos a la vez">▶ Comenzar todos</button>
   <button id="allStop" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>
   <button id="allNew">⟲ Nueva tirada en todos</button>
+ <button id="govBtn" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
   <button id="clsBtn" title="Guardar los informes de todos los puestos y hacer la clasificación">🏆 Clasificación</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
@@ -183,6 +188,13 @@
   <label class="chk"><input type="checkbox" id="pSound"> 🔊 Pitidos</label>
   <button id="pOk">✓ Aceptar</button>
   <button class="go" id="pStart">▶ Iniciar tirada en todos</button>
+</div>
+<div class="cfg hide" id="govP">
+  <b style="align-self:center">🏟 Modo galería · estos puestos los gobierna este PC (su tablet solo muestra; el resto sigue con la app completa):</b>
+  <div class="gl" id="govList"></div>
+  <button id="govAll">Todos</button><button id="govNone">Ninguno</button>
+  <button id="govCancel">✕ Cerrar</button><button class="go" id="govOk">✓ Aplicar</button>
+  <span class="hint" id="govMsg">Al quitar un puesto, su tablet vuelve al menú principal de Tirofijo.</span>
 </div>
 <div class="cfg hide" id="allP">
   <b style="align-self:center">▶ Comenzar todos · iguales para todos los puestos:</b>
@@ -217,7 +229,7 @@
 
 <template id="tileTpl">
   <div class="tile">
-    <div class="th"><b class="pn"></b><span class="src"></span><input class="shooter" placeholder="Tirador"><span class="navP"><button data-a="prevP" title="Puesto anterior (RePág)">◀</button><select class="selP" title="Ir a otro puesto"></select><button data-a="nextP" title="Puesto siguiente (AvPág)">▶</button></span><span class="chip st wait">…</span></div>
+    <div class="th"><b class="pn"></b><span class="src"></span><input class="shooter" placeholder="Tirador"><span class="navP"><button data-a="prevP" title="Puesto anterior (RePág)">◀</button><select class="selP" title="Ir a otro puesto"></select><button data-a="nextP" title="Puesto siguiente (AvPág)">▶</button></span><span class="chip tab" style="display:none"></span><span class="chip st wait">…</span></div>
     <div class="stage"><video muted playsinline autoplay></video><canvas></canvas><div class="badge">PARADO</div><div class="flash"></div>
       <div class="ask"><span class="askTxt"></span><div class="row"><button class="y" data-a="askAdd">➕ Marcar dónde fue</button><button data-a="askZero">0 · fuera</button><button data-a="askNo">✕ No</button></div></div><div class="msg"></div></div>
     <div class="tf">
@@ -1552,7 +1564,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v1.9', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v2.0', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1707,6 +1719,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     p.canvas.addEventListener('dblclick',e=>{ if(el.classList.contains('big')&&!p.adjPick) zoomSet(p,1,0,0); });
     p.canvas.addEventListener('click',e=>{ const r=p.canvas.getBoundingClientRect();
       if(p.adjOn||p.panMoved){ p.panMoved=false; return; }
+      if(!el.classList.contains('big') && !p.addNext && !VIEW){ setBig(p); return; }   // (v2.0) tocar una ventana: se ve en grande
       const q=cxy(e);
       if(p.addNext){ askClose(p); p.m.addShotCss(q.x,q.y); persist(p); return; }   // tras «¿disparo?» → ➕
       if(!el.classList.contains('big')||!e.shiftKey) return;
@@ -2509,7 +2522,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 
   /* ---------- cámaras de go2rtc ---------- */
   const G2R_PHOTO=new Map();          // cámara → su entrada de foto en go2rtc
-  const G2R_URL=new Map();            // entrada de go2rtc → dirección de la cámara (para el control de Reolink)
+  const G2R_URL=new Map(); let G2R_ASKED=false;            // entrada de go2rtc → dirección de la cámara (para el control de Reolink)
 
   /* ---------- (v1.6) control de cámaras IP Reolink: zoom, enfoque, luces e imagen ----------
      El navegador no puede mandar órdenes a la cámara: lo hace tirofijo_cam (127.0.0.1:1985), que arrancan los lanzadores. */
@@ -2632,6 +2645,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       names.forEach(n=>addPuesto({kind:'g2r', name:n}, n));
       P.forEach(p=>{ if(p.src.kind==='g2r'){ const ph=G2R_PHOTO.get(p.src.name)||null; if(ph!==p.photoSrc){ p.photoSrc=ph; p.photoOk=false; } p.noSnap=false; photoInfo(p); } });
       LS('pc_auto','1'); layout(); log('go2rtc: '+names.length+' cámaras'+(G2R_PHOTO.size?' · '+G2R_PHOTO.size+' con foto':''));
+      if(!G2R_ASKED){ G2R_ASKED=true; setTimeout(()=>{ govOpen(); govUI(); },300); }   // la primera vez salen todos marcados, pero no cuenta hasta ✓ Aplicar   // (v2.0) al arrancar: qué puestos van en modo galería
     }catch(e){ say('No se puede leer go2rtc en '+base+' ('+e.message+'). ¿Está abierto go2rtc?',1); }
   }
   $('#connBtn').onclick=readG2r;
@@ -2670,9 +2684,33 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   /* ---------- (v1.9) PANTALLAS DE LOS PUESTOS ----------
      El PC central publica cada 0,4 s (si algo cambia, y cada 3 s igualmente) el estado de cada puesto de go2rtc en
      tirofijo_cam; la tablet de cada puesto abre pc.html?ver=<puesto> y lo muestra sin poder tocar nada. */
+  /* (v2.0) MODO GALERÍA: el PC elige qué puestos gobierna. La tablet de esos puestos entra sola en «Cámara de la galería»
+     como pantalla (sin controles) y solo el PC la devuelve al menú principal (quitándola de la lista). */
+  const GOVSET=new Set((()=>{ try{ return JSON.parse(LS('pc_gov')||'null'); }catch(e){ return null; } })()||[]);
+  let GOVFIRST=LS('pc_gov')==null, TABS={tablets:{}, pantallas:{}};
+  const gP=()=>P.filter(p=>p.src.kind==='g2r');
+  function govList(){ const L=gP();
+    $('#govList').innerHTML=L.length?L.map(p=>{ const n=p.src.name, t=TABS.pantallas[n]?'📱 en pantalla':TABS.tablets[n]!=null&&TABS.tablets[n]<8?'📱 tablet en el menú':'sin tablet';
+      return '<label><input type="checkbox" data-n="'+esc(n)+'"'+(GOVSET.has(n)||GOVFIRST?' checked':'')+'> Puesto '+p.n+' · '+esc(n)+' <small>'+t+'</small></label>'; }).join(''):'<span class="hint">No hay cámaras de go2rtc (⚙ → Leer cámaras de go2rtc).</span>'; }
+  function govOpen(){ govList(); $('#govP').classList.remove('hide'); }
+  $('#govBtn').onclick=()=>{ if($('#govP').classList.contains('hide')) govOpen(); else $('#govP').classList.add('hide'); };
+  $('#govCancel').onclick=()=>$('#govP').classList.add('hide');
+  $('#govAll').onclick=()=>$('#govList').querySelectorAll('input').forEach(i=>i.checked=true);
+  $('#govNone').onclick=()=>$('#govList').querySelectorAll('input').forEach(i=>i.checked=false);
+  $('#govOk').onclick=()=>{ const prev=new Set(GOVSET); GOVSET.clear(); $('#govList').querySelectorAll('input:checked').forEach(i=>GOVSET.add(i.dataset.n));
+    LS('pc_gov',JSON.stringify([...GOVSET])); GOVFIRST=false; $('#govP').classList.add('hide'); govUI(); PUB.last='';
+    const on=[...GOVSET].filter(n=>!prev.has(n)), off=[...prev].filter(n=>!GOVSET.has(n));
+    log('🏟 Modo galería: '+(GOVSET.size?[...GOVSET].join(', '):'ninguno')+(off.length?' · vuelven al menú: '+off.join(', '):'')); };
+  function govUI(){ $('#govBtn').textContent='🏟 Modo galería'+(GOVSET.size?' ('+GOVSET.size+')':'');
+    P.forEach(p=>{ const c=p.el.querySelector('.chip.tab'); if(p.src.kind!=='g2r'||VIEW){ c.style.display='none'; return; } const n=p.src.name, g=GOVSET.has(n);
+      const t=TABS.pantallas[n]?'📱 en pantalla':TABS.tablets[n]!=null&&TABS.tablets[n]<8?'📱 en el menú':'';
+      c.style.display=(g||t)?'':'none'; c.classList.toggle('gov',g); c.textContent=(g?'🏟 ':'')+(t||(g?'sin tablet':'')); }); }
+  async function tabPoll(){ try{ const r=await fetch(CAMSRV+'/estado'); if(r.ok){ const j=await r.json(); TABS={tablets:j.tablets||{}, pantallas:j.pantallas||{}}; } }catch(e){ TABS={tablets:{}, pantallas:{}}; }
+    govUI(); if(!$('#govP').classList.contains('hide')){ const ck=[...$('#govList').querySelectorAll('input')].map(i=>i.checked); govList(); $('#govList').querySelectorAll('input').forEach((i,k)=>{ if(ck[k]!=null) i.checked=ck[k]; }); } }
   const PUB={last:'', t:0};
   function pubState(){
-    const g={ver:PCVER, on:GP.on, phase:GP.phase, light:lightState(), lbl:$('#hLbl').textContent, sub:$('#hSub').textContent, clk:$('#hClk').textContent};
+    const g={ver:PCVER, on:GP.on, phase:GP.phase, light:lightState(), lbl:$('#hLbl').textContent, sub:$('#hSub').textContent, clk:$('#hClk').textContent,
+      gov:[...GOVSET].filter(n=>P.some(p=>p.src.kind==='g2r'&&p.src.name===n))};
     const ps={}; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const m=p.m, S=m.S;
       ps[p.src.name]={n:p.n, shooter:p.shooter||'', cfg:m.save(), phase:S.phase, armed:!!m.armed, inProg:!!p.inProg, ints:!!S.ints, msg:p.msgTxt||'',
         mod:p.modInfo?{key:p.modInfo.key, name:p.modInfo.name, lbl:p.modInfo.lbl, nSer:p.modInfo.nSer}:null,
@@ -2716,7 +2754,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 
   if(VIEW) viewStart();
   else {
-  setInterval(pubTick,400);
+  setInterval(pubTick,400); setInterval(tabPoll,2000);
   // arranque: webcams guardadas y, si ya se usó, las cámaras de go2rtc
   try{ (JSON.parse(LS('pc_cams')||'[]')||[]).forEach(s=>addPuesto(s, s.label||'Webcam')); }catch(e){}
   const autoG=LS('pc_auto')==='1' || servedByG2r;     // abierta desde go2rtc: lee las cámaras sola

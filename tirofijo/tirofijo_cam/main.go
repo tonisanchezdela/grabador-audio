@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const version = "2.0"
+const version = "2.1"
 
 var listen = ":1985"
 
@@ -59,6 +59,7 @@ var (
 	puestos = map[string]json.RawMessage{}
 	seen    = map[string]time.Time{}
 	subs    = map[*sub]bool{}
+	tablets = map[string]time.Time{} // (2.1) tablet de cada puesto esperando en el menú: /estado?p=<puesto>
 )
 
 func frame(name string) []byte {
@@ -106,6 +107,16 @@ func publish(w http.ResponseWriter, r *http.Request) {
 
 func estado(w http.ResponseWriter, r *http.Request) {
 	hubMu.Lock()
+	if p := r.URL.Query().Get("p"); p != "" && len(p) < 100 {
+		tablets[p] = time.Now()
+	}
+	tb := map[string]float64{}
+	for k, t := range tablets {
+		if time.Since(t) < time.Minute {
+			tb[k] = time.Since(t).Seconds()
+		}
+	}
+	g := glob
 	ps := map[string]float64{}
 	for k, t := range seen {
 		ps[k] = time.Since(t).Seconds()
@@ -115,7 +126,7 @@ func estado(w http.ResponseWriter, r *http.Request) {
 		n[s.name]++
 	}
 	hubMu.Unlock()
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "app": "tirofijo_cam", "ver": version, "puestos": ps, "pantallas": n})
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "app": "tirofijo_cam", "ver": version, "puestos": ps, "pantallas": n, "tablets": tb, "g": g})
 }
 
 func subscribe(w http.ResponseWriter, r *http.Request) {
