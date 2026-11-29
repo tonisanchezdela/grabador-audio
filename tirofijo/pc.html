@@ -142,7 +142,7 @@
   <span class="sp"></span>
   <button class="primary" id="progBtn" title="Programa de luces común a todos los puestos: modalidades y temporizador">🚦 Tirada común</button>
   <button class="go" id="allArm" title="Diámetro del aro 1 y calibre iguales para todos los puestos, y empiezan todos a la vez">▶ Comenzar todos</button>
-  <button id="allStop">⏸ Parar todos</button>
+  <button id="allStop" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>
   <button id="allNew">⟲ Nueva tirada en todos</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
@@ -172,6 +172,7 @@
   <b style="align-self:center">▶ Comenzar todos · iguales para todos los puestos:</b>
   <label>Diámetro aro 1<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del aro 1" style="display:none; width:120px"></label>
   <label>Calibre<select class="cCal"></select><input type="number" class="cCalMm" placeholder="mm o pulgadas" style="display:none; width:120px"></label>
+  <label>Tiempo (min · 0 = sin límite)<input type="number" id="allMin" min="0" step="0.5" style="width:90px"></label>
   <button id="allCancel">✕ Cancelar</button>
   <button class="go" id="allGo">▶ Comenzar</button>
   <span class="hint" id="allMsg"></span>
@@ -1530,7 +1531,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v1.6.3', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v1.7', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1737,14 +1738,15 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
     M.ph.forEach(ph=>ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
-      st.push({c:'red', secs:k===1?(+TP.modFirst||0):(+TP.modPause||0), ser:k, l, pre:true});
+      st.push({c:'red', secs:k===1?(+RT.modFirst||0):(+RT.modPause||0), ser:k, l, pre:true});
       if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l}); st.push({c:'green', secs:sr.g, ser:k, l, n:1}); } }
       else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n}); }));
     return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+ph.ser.reduce((b,sr)=>b+sr.n,0),0)};
   }
+  let RT=TP;                                   // (v1.7) ajustes de la tirada en marcha: los de 🚦 o los de ▶ Comenzar todos
   const GP={on:false, phase:'', isMod:false, key:'', ms:null, mi:0, clock:0, lh:[], cyc:0, altOn:'A', beepAcc:0, tick:null, lead:0, info:null};
   const fmtT=s=>{ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0'); };
-  function beepG(freq=880,dur=0.18,vol=0.4){ if(!TP.sound) return; try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+  function beepG(freq=880,dur=0.18,vol=0.4){ if(!RT.sound) return; try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)();
     const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=freq; o.connect(g); g.connect(actx.destination);
     g.gain.setValueAtTime(vol,actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur); o.start(); o.stop(actx.currentTime+dur); }catch(e){} }
   // luz del momento: verde = los impactos cuentan, rojo = no (null: sin luces)
@@ -1752,22 +1754,27 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(!GP.on) return null;
     if(GP.isMod){ if(GP.phase==='leadin'||GP.phase==='paused') return 'red'; if(GP.phase!=='running') return null;
       const stp=GP.ms&&GP.ms[GP.mi]; return stp&&stp.c==='green'?'green':'red'; }
-    if(!TP.lights) return null;
+    if(!RT.lights) return null;
     if(GP.phase==='leadin'||GP.phase==='paused') return 'red';
     if(GP.phase!=='running') return null;
-    if(TP.mode==='alt') return GP.altOn==='B'?'green':'red';
-    if(TP.mode==='down') return GP.clock>0?'green':'red';
+    if(RT.mode==='alt') return GP.altOn==='B'?'green':'red';
+    if(RT.mode==='down') return GP.clock>0?'green':'red';
     return 'green';
   }
   function lightAt(t){ const h=GP.lh||[]; for(let i=h.length-1;i>=0;i--) if(h[i].t<=t) return h[i]; return h[0]||{c:lightState(),i:-1}; }
   let lastLight=null;
+  // (v1.7) al acabar la tirada: luz roja (ALTO) un momento en grande
+  function showEnd(){ const b=$('#bigLight'); b.className=''; void b.offsetWidth; b.textContent='ALTO'; b.className='r fade'; }
+  // (v1.7) foco blanco de las cámaras Reolink: encendido con luz verde; apagado con luz roja y al acabar
+  function focoLight(l){ P.forEach(p=>{ if(p.src.kind!=='g2r') return; const c=ipInfo(p); if(!c||!c.reo) return;
+    if(l==='green'){ if(p.inProg) ledKeep(p,ledBr(p)); } else if(p.ledT||l===null||p.inProg) ledKeep(p,0); }); }
   function lightUI(){
     const l=lightState();
     if(l){ const last=GP.lh[GP.lh.length-1], i=GP.isMod?GP.mi:-1; if(!last||last.c!==l||last.i!==i) GP.lh.push({t:performance.now(), c:l, i}); }
     document.body.classList.toggle('lt-green',l==='green'); document.body.classList.toggle('lt-red',l==='red');
     const L=$('#hLt'); L.className='lt '+(l==='green'?'g':l==='red'?'r':'n'); L.textContent=l==='green'?'FUEGO':l==='red'?'ALTO':(GP.phase==='paused'?'PAUSA':'SESIÓN');
     // semáforo grande: al cambiar se ve fuerte y luego se atenúa para no tapar los puestos
-    if(l!==lastLight){ lastLight=l; const b=$('#bigLight'); b.className=''; void b.offsetWidth; if(l){ b.textContent=l==='green'?'FUEGO':'ALTO'; b.className=(l==='green'?'g':'r')+' fade'; } }
+    if(l!==lastLight){ focoLight(l); lastLight=l; const b=$('#bigLight'); b.className=''; void b.offsetWidth; if(l){ b.textContent=l==='green'?'FUEGO':'ALTO'; b.className=(l==='green'?'g':'r')+' fade'; } }
   }
   function hudUI(){
     const h=$('#hud'); h.classList.toggle('on',GP.on);
@@ -1775,12 +1782,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     let lbl='Tirada libre', sub='';
     if(GP.phase==='leadin'){ lbl='PREPARADOS'; }
     else if(GP.isMod&&GP.ms&&GP.ms[GP.mi]){ const st=GP.ms[GP.mi]; lbl=GP.key+' · '+(st.c==='red'&&st.pre?'pausa → ':'')+st.l; sub=MODS[GP.key].n; }
-    else if(TP.mode==='down') lbl='Cuenta atrás'; else if(TP.mode==='alt') lbl='Alterno · ciclo '+Math.max(1,GP.cyc)+(TP.cycles>0?'/'+TP.cycles:''); else if(TP.mode==='beep') lbl='Intervalo';
+    else if(RT.mode==='down') lbl='Cuenta atrás'; else if(RT.mode==='alt') lbl='Alterno · ciclo '+Math.max(1,GP.cyc)+(RT.cycles>0?'/'+RT.cycles:''); else if(RT.mode==='beep') lbl='Intervalo';
     if(GP.phase==='paused') lbl='PAUSA · '+lbl;
     const parts=P.filter(p=>p.inProg).length; sub=(sub?sub+' · ':'')+parts+(parts===1?' puesto':' puestos');
     $('#hLbl').textContent=lbl; $('#hSub').textContent=sub;
     const c=$('#hClk'); c.textContent=GP.phase==='leadin'?String(GP.lead):fmtT(GP.clock);
-    c.classList.toggle('alert', GP.phase==='leadin' || ((GP.isMod||TP.mode==='down'||TP.mode==='alt') && GP.clock<=3 && GP.clock>0));
+    c.classList.toggle('alert', GP.phase==='leadin' || ((GP.isMod||RT.mode==='down'||RT.mode==='alt') && GP.clock<=3 && GP.clock>0));
     const st=GP.isMod&&GP.ms?GP.ms[GP.mi]:null; $('#hNext').style.display=(st&&st.c==='red'&&st.pre&&GP.phase==='running')?'':'none';
     $('#hPause').textContent=GP.phase==='paused'?'▶ Reanudar':'⏸ Pausa'; $('#hPause').style.display=GP.phase==='leadin'?'none':'';
     lightUI();
@@ -1791,29 +1798,29 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const m=p.m, S=m.S; p.inProg=true; p.el.classList.add('inprog'); p.cnt=[];
     if(GP.isMod && MODS[GP.key].av){ const cal=S.caliber; m.setModal('avancarga'); S.caliber=cal; }   // reglas de avancarga, con el calibre del tirador
     else if(GP.isMod && S.modal==='avancarga') m.setModal('issf');
-    if(!GP.isMod) S.shotLimit=(+TP.maxShots>0)?+TP.maxShots:(S.modal==='avancarga'?13:0);
+    if(!GP.isMod) S.shotLimit=(+RT.maxShots>0)?+RT.maxShots:(S.modal==='avancarga'?13:0);
     m.clear(); S.ints=GP.isMod; S.showRings=false; p.modInfo=GP.info; m.armed=false; askClose(p);
     m.sessionStart();                                         // foto inicial para el análisis final
     if(GP.phase==='running'){ m.armed=true; recGo(p); }
     paint(p);
   }
   function progParts(){ return P.filter(p=>p.inProg); }
-  function startProgram(){
-    if(GP.on) return; readProg();
-    const cv=commonRead($('#prog')); if(cv.err){ say('⚠ '+cv.err,1); return; }
-    commonApply(cv);
+  function startProgram(ov){
+    if(GP.on) return;
+    if(!ov){ readProg(); const cv=commonRead($('#prog')); if(cv.err){ say('⚠ '+cv.err,1); return; } commonApply(cv); }
+    RT=ov?Object.assign({},TP,ov):TP;
     if(actx&&actx.state==='suspended') actx.resume();
     const ready=P.filter(p=>p.stream&&p.preOk), wait=P.filter(p=>p.stream&&!p.preOk);
     if(!ready.length){ say('Ningún puesto está preparado: en cada puesto ⛶ → confirma aro 1 y calibre → ▶ Empezar sesión',1); wait.forEach(askPre); return; }
     const sh=ready.filter(p=>p.m.S.shots.length);
     if(sh.length && !confirm('Hay '+sh.length+' puesto'+(sh.length>1?'s':'')+' con disparos sin guardar (💾). La tirada nueva los borra. ¿Seguir?')) return;
     ready.forEach(p=>{ if(p.rec) recStop(p); });
-    const isMod=!!MODS[TP.mod];
-    Object.assign(GP,{on:true, phase:'leadin', isMod, key:isMod?TP.mod:'', ms:null, mi:0, clock:0, lh:[], cyc:0, altOn:'A', beepAcc:0, lead:+TP.lead||0, info:null});
-    if(isMod){ const S0=modSteps(TP.mod); GP.ms=S0.st; GP.info={key:TP.mod, name:MODS[TP.mod].n, lbl:S0.lbl, nSer:S0.nSer, tot:S0.tot}; }
+    const isMod=!!MODS[RT.mod];
+    Object.assign(GP,{on:true, phase:'leadin', isMod, key:isMod?RT.mod:'', ms:null, mi:0, clock:0, lh:[], cyc:0, altOn:'A', beepAcc:0, lead:+RT.lead||0, info:null});
+    if(isMod){ const S0=modSteps(RT.mod); GP.ms=S0.st; GP.info={key:RT.mod, name:MODS[RT.mod].n, lbl:S0.lbl, nSer:S0.nSer, tot:S0.tot}; }
     ready.forEach(joinProg); wait.forEach(askPre);
     $('#prog').classList.add('hide'); setBig(null);
-    log('Tirada común: '+(isMod?TP.mod+' · '+MODS[TP.mod].n:'temporizador libre')+' · '+ready.length+' puestos');
+    log('Tirada común: '+(isMod?RT.mod+' · '+MODS[RT.mod].n:'temporizador libre')+' · '+ready.length+' puestos');
     clearTickG();
     if(GP.lead>0){ beepG(1046,0.25,0.5); hudUI();
       GP.tick=setInterval(()=>{ GP.lead--; if(GP.lead>0){ if(GP.lead<=5) beepG(660,0.12,0.35); hudUI(); } else { beepG(1046,0.4,0.6); clearTickG(); beginRun(); } },1000); }
@@ -1822,8 +1829,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function beginRun(){
     GP.phase='running'; GP.beepAcc=0;
     if(GP.isMod){ GP.mi=0; GP.clock=GP.ms[0].secs; }
-    else if(TP.mode==='down') GP.clock=Math.round((+TP.downMin||1)*60);
-    else if(TP.mode==='alt'){ GP.altOn='A'; GP.clock=+TP.altA||1; GP.cyc=1; }
+    else if(RT.mode==='down') GP.clock=Math.round((+RT.downMin||1)*60);
+    else if(RT.mode==='alt'){ GP.altOn='A'; GP.clock=+RT.altA||1; GP.cyc=1; }
     else GP.clock=0;
     progParts().forEach(p=>{ p.m.armed=true; recGo(p); paint(p); });
     hudUI(); clearTickG(); GP.tick=setInterval(progTick,1000);
@@ -1843,14 +1850,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(GP.isMod&&GP.ms){ GP.clock--; const st=GP.ms[GP.mi];
       if(GP.clock<=3 && GP.clock>0 && (st.c==='red'||st.secs>=30)) beepG(660,0.12,0.35);
       if(GP.clock<=0){ modNext(); return; } hudUI(); return; }
-    if(TP.mode==='down'){ GP.clock--; if(GP.clock<=5&&GP.clock>0) beepG(660,0.12,0.35);
+    if(RT.mode==='down'){ GP.clock--; if(GP.clock<=5&&GP.clock>0) beepG(660,0.12,0.35);
       if(GP.clock<=0){ beepG(440,0.5,0.6); GP.clock=0; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },1200); return; } }
-    else if(TP.mode==='alt'){ GP.clock--; if(GP.clock<=3&&GP.clock>0) beepG(660,0.12,0.35);
+    else if(RT.mode==='alt'){ GP.clock--; if(GP.clock<=3&&GP.clock>0) beepG(660,0.12,0.35);
       if(GP.clock<=0){
-        if(GP.altOn==='A'){ GP.altOn='B'; GP.clock=+TP.altB||1; beepG(880,0.35,0.55); }
-        else if(TP.cycles>0 && GP.cyc>=TP.cycles){ beepG(440,0.5,0.6); GP.clock=0; GP.altOn='A'; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },1200); return; }
-        else { GP.cyc++; GP.altOn='A'; GP.clock=+TP.altA||1; beepG(520,0.35,0.55); } } }
-    else { GP.clock++; if(TP.mode==='beep'){ GP.beepAcc++; if(GP.beepAcc>=(+TP.beepSecs||10)){ GP.beepAcc=0; beepG(880,0.15,0.4); } } }
+        if(GP.altOn==='A'){ GP.altOn='B'; GP.clock=+RT.altB||1; beepG(880,0.35,0.55); }
+        else if(RT.cycles>0 && GP.cyc>=RT.cycles){ beepG(440,0.5,0.6); GP.clock=0; GP.altOn='A'; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },1200); return; }
+        else { GP.cyc++; GP.altOn='A'; GP.clock=+RT.altA||1; beepG(520,0.35,0.55); } } }
+    else { GP.clock++; if(RT.mode==='beep'){ GP.beepAcc++; if(GP.beepAcc>=(+RT.beepSecs||10)){ GP.beepAcc=0; beepG(880,0.15,0.4); } } }
     hudUI();
   }
   function pauseProgram(){
@@ -1862,7 +1869,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function endProgram(){
     if(!GP.on) return; clearTickG(); const parts=progParts();
     GP.on=false; GP.phase='done'; beepG(880,0.15); setTimeout(()=>beepG(880,0.15),180); setTimeout(()=>beepG(1200,0.3),380);
-    parts.forEach(p=>leaveProg(p)); hudUI(); log('Tirada común terminada');
+    parts.forEach(p=>leaveProg(p)); hudUI(); showEnd(); focoLight(null); log('Tirada terminada');
     say('Tirada terminada: revisa cada puesto (⛶) y guárdala con 💾');
   }
   function leaveProg(p){
@@ -1895,7 +1902,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   ['#pMod','#pMode','#pLights'].forEach(id=>$(id).addEventListener('change',()=>{ readProg(); progUI(); }));
   $('#progBtn').onclick=()=>{ progUI(); $('#prog').classList.toggle('hide'); };
   $('#pOk').onclick=()=>{ readProg(); $('#prog').classList.add('hide'); };            // (v26.5) Aceptar: guarda y cierra
-  $('#pStart').onclick=startProgram;
+  $('#pStart').onclick=()=>startProgram();
   $('#hPause').onclick=pauseProgram;
   $('#hNext').onclick=()=>{ if(GP.on&&GP.isMod&&GP.phase==='running'){ GP.clock=0; modNext(); } };
   $('#hStop').onclick=()=>{ if(confirm('¿Terminar la tirada común en todos los puestos?')) endProgram(); };
@@ -2334,16 +2341,23 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     LS('pc_common',JSON.stringify({aro,cal})); return {aro,cal}; }
   // pone aro 1 y calibre en todos los puestos con imagen y los deja confirmados
   function commonApply(v){ P.forEach(p=>{ if(p.inProg) return; p.m.setAroCal(v.aro,v.cal); preFill(p); p.preOk=true; p.el.classList.remove('needPre'); persist(p); paint(p); }); }
-  $('#allArm').onclick=()=>{ const b=$('#allP'); if(b.classList.contains('hide')){ commonFill(b); $('#allMsg').textContent=''; } b.classList.toggle('hide'); };
+  $('#allArm').onclick=()=>{ const b=$('#allP'); if(b.classList.contains('hide')){ commonFill(b); $('#allMin').value=LS('pc_allMin')||'0'; $('#allMsg').textContent=''; } b.classList.toggle('hide'); };
   $('#allCancel').onclick=()=>$('#allP').classList.add('hide');
   $('#allGo').onclick=()=>{
     const v=commonRead($('#allP')); if(v.err){ $('#allMsg').textContent='⚠ '+v.err; return; }
-    const tp=P.filter(p=>!p.inProg), n=tp.reduce((a,p)=>a+p.m.S.shots.length,0);
-    if(n && !confirm('Hay '+n+' disparos sin guardar (💾). Comenzar todos los borra. ¿Seguir?')) return;
-    commonApply(v); tp.forEach(p=>{ if(p.m.S.shots.length){ recStop(p); askClose(p); p.m.clear(); } arm(p,true); });
+    if(GP.on){ $('#allMsg').textContent='⚠ Ya hay una tirada en marcha: acábala antes (⏹ Acabar todos)'; return; }
+    const min=Math.max(0,+$('#allMin').value||0); LS('pc_allMin',String(min));
+    // apaga las sesiones sueltas que hubiera y empieza una tirada común: luz verde ya, roja al acabar el tiempo o con ⏹ Acabar todos
+    P.forEach(p=>{ if(!p.inProg&&(p.m.armed||p.m.S.phase==='running')){ p.m.armed=false; askClose(p); } });
+    commonApply(v);
+    startProgram({mod:'', mode:min>0?'down':'up', downMin:min, lights:true, lead:0, maxShots:0});
+    if(!GP.on) return;
     $('#allP').classList.add('hide');
-    log('▶ Comienzan '+tp.length+' puesto'+(tp.length===1?'':'s')+' · aro 1 '+String(v.aro).replace('.',',')+' mm · calibre '+String(v.cal).replace('.',',')+' mm'); };
-  $('#allStop').onclick=()=>{ P.forEach(p=>{ if(!p.inProg) arm(p,false); }); };
+    log('▶ Comienzan todos · '+(min>0?String(min).replace('.',',')+' min':'sin límite de tiempo')+' · aro 1 '+String(v.aro).replace('.',',')+' mm · calibre '+String(v.cal).replace('.',',')+' mm'); };
+  $('#allStop').onclick=()=>{
+    if(GP.on){ endProgram(); return; }
+    let n=0; P.forEach(p=>{ if(p.m.armed||p.m.S.phase==='running'){ n++; p.m.armed=false; askClose(p); p.preOk=false; p.m.sessionEnd().then(()=>{ recStop(p); paint(p); persist(p); }); paint(p); } });
+    if(n){ showEnd(); focoLight(null); } };
   $('#allNew').onclick=()=>{ const n=P.reduce((a,p)=>a+p.m.S.shots.length,0);
     if(GP.on){ say('Hay una tirada común en marcha: termínala antes (⏹ arriba)',1); return; }
     if(n && !confirm('¿Borrar los disparos de todos los puestos ('+n+' en total)?')) return; P.forEach(p=>{ recStop(p); askClose(p); p.m.clear(); p.m.armed=false; p.preOk=false; p.modInfo=null; persist(p); paint(p); }); };
@@ -2433,15 +2447,18 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // (v1.6.1) el foco blanco encendido a mano se apaga solo al rato (en la RLC-811A a los ~10 s): mientras la galería esté
   // abierta se vuelve a encender cada 4 s (v1.6.3), y se recuerda por cámara para encenderlo al abrir la galería
   const ledBody=(p,v)=>[{cmd:'SetWhiteLed',param:{WhiteLed:v?{channel:ipCh(p), state:1, bright:v}:{channel:ipCh(p), state:0}}}];
-  function ledKeep(p,v){ LS('pc_led:'+p.src.name,String(v||0)); clearInterval(p.ledT); p.ledT=null;
+  const ledBr=p=>+(LS('pc_ledBr:'+p.src.name)||100);         // brillo del foco cuando se enciende con la luz verde
+  function ledKeep(p,v,noSend){ LS('pc_led:'+p.src.name,String(v||0)); if(v>0) LS('pc_ledBr:'+p.src.name,String(v)); clearInterval(p.ledT); p.ledT=null;
+    if(!noSend) ipCall(p,ledBody(p,v)).catch(()=>{});
+    const I=p.ip=p.ip||{}; I.led=Object.assign(I.led||{},{state:v?1:0},v?{bright:v}:{}); if(p.el.classList.contains('big')) ipShow(p);
     if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },4000); }
   function ipWire(p){ const el=p.el;
     const sv=+(LS('pc_led:'+p.src.name)||0);
-    if(sv>0) setTimeout(()=>{ ipCall(p,ledBody(p,sv)).then(()=>{ (p.ip=p.ip||{}).led=Object.assign((p.ip||{}).led||{},{state:1,bright:sv}); ipShow(p); }).catch(()=>{}); ledKeep(p,sv); },1500);
+    if(sv>0) setTimeout(()=>ledKeep(p,sv),1500);
     const led=el.querySelector('.ipLed');
     led.oninput=()=>{ el.querySelector('.vLed').textContent=+led.value?led.value+' %':'apagado'; };
     led.onchange=async()=>{ const v=+led.value, I=p.ip||{};
-      if(await ipSet(p,ledBody(p,v), v?'Foco blanco encendido al '+v+' % (se mantiene encendido mientras la galería esté abierta)':'Foco blanco apagado')){ I.led=Object.assign(I.led||{},{state:v?1:0},v?{bright:v}:{}); ledKeep(p,v); p.m.resetRef(); } };
+      if(await ipSet(p,ledBody(p,v), v?'Foco blanco encendido al '+v+' % (se mantiene encendido mientras la galería esté abierta)':'Foco blanco apagado')){ ledKeep(p,v,true); p.m.resetRef(); } };
     const ir=el.querySelector('.ipIr');
     ir.onchange=async()=>{ const st=ir.checked?'Auto':'Off';
       if(await ipSet(p,[{cmd:'SetIrLights',action:0,param:{IrLights:{channel:ipCh(p), state:st}}}], ir.checked?'Infrarrojos automáticos (de noche la imagen pasa a blanco y negro)':'Infrarrojos apagados')) (p.ip||{}).ir=st; else ir.checked=!ir.checked; };
