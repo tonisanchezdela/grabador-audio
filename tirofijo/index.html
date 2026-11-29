@@ -133,6 +133,11 @@
   .pill b{color:var(--txt);}
 
   /* temporizador superpuesto */
+  /* (v27.5) puesto gobernado por el PC central de la galería: la app solo muestra, sin controles */
+  body.gov #btnMenu, body.gov #btnComp, body.gov #hud, body.gov #quickBar, body.gov #camCtrl, body.gov #tapHint, body.gov #zoomHint,
+  body.gov #askShot, body.gov #holeStatus, body.gov #adjustBar, body.gov #recDot{display:none !important;}
+  #govSt{display:none; position:absolute; right:10px; bottom:10px; z-index:7; font-size:12px; padding:4px 10px; border-radius:20px; background:rgba(13,17,23,.8); border:1px solid var(--line); color:#3fb950; pointer-events:none;}
+  body.gov #govSt{display:block;} #govSt.err{color:#f85149; border-color:#f85149;}
   #timerHud{position:absolute; top:8px; left:10px;
     background:rgba(13,17,23,.55); border:1px solid var(--line); border-radius:11px;
     padding:4px 11px; text-align:left; display:none; backdrop-filter:blur(5px);}
@@ -466,6 +471,7 @@
     </div>
 
     <div id="bigLight"></div>
+    <div id="govSt"></div>
     <div id="timerHud">
       <div class="ph" id="thPhase">SESIÓN</div>
       <div class="tc" id="thClock">00:00</div>
@@ -826,7 +832,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v27.4', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v27.5', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1333,13 +1339,52 @@
   }
   async function galDirect(src){
     $('#suStatus').textContent='Abriendo '+src+'…';
-    const c=await galCentral(); if(c&&c.has(src)){ location.href='pc.html?ver='+encodeURIComponent(src); return; }
+    const c=await galCentral(), gov=!!(c&&c.has(src));
     try{
       const g=await pullGo2rtc('',src); GAL.pc=g.pc; GAL.src=src; watchGalPc(g.pc);
       video.srcObject=g.stream; await video.play().catch(()=>{});
       S.puesto='d:'+src; LINK.mode='direct'; VQ.lastFrame=performance.now();
       $('#startup').style.display='none'; beginSession(); LINK.active=true; puestoApply();
+      if(gov) govStart(src);
     }catch(e){ $('#suStatus').textContent='No se pudo abrir '+src+': '+e.message; }
+  }
+  /* (v27.5) PUESTO GOBERNADO POR EL PC CENTRAL (Tirofijo PC): el PC detecta y lo maneja todo; esta pantalla recibe
+     en directo la diana, los impactos, la puntuación, las luces y el reloj, con el aspecto de la app y sin controles */
+  let GOV=null;
+  function govStart(src){
+    GOV={src, last:0, n:-1, cfg:'', l:null, on:false}; document.body.classList.add('gov');
+    try{ $('#menu')&&$('#menu').classList.remove('open'); }catch(e){}
+    $('#pill').style.display='block'; $('#pill').innerHTML='🖥 Este puesto lo gobierna el <b>PC central</b>';
+    const st=$('#govSt'); let es=null;
+    const open=()=>{ try{ if(es) es.close(); }catch(e){} es=new EventSource('http://'+location.hostname+':1985/sub?p='+encodeURIComponent(src));
+      es.onmessage=e=>{ let d; try{ d=JSON.parse(e.data); }catch(err){ return; } GOV.last=Date.now(); govApply(d); }; };
+    open();
+    setInterval(()=>{ const ok=Date.now()-GOV.last<7000; st.textContent=ok?'🖥 PC central':'⚠ Sin conexión con el PC central'; st.classList.toggle('err',!ok);
+      if(!ok && Date.now()-GOV.last>15000){ GOV.last=Date.now()-7000; open(); } },1000);
+    document.addEventListener('click',()=>{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); });
+  }
+  function govApply(d){
+    const x=d.p, g=d.g||{};
+    if(x){
+      const cj=JSON.stringify(x.cfg||{}); if(cj!==GOV.cfg){ GOV.cfg=cj; applySnapshot({S:x.cfg||{}}); buildPersp(); }
+      S.modInfo=x.ints?(x.mod||{key:''}):null;
+      const sh=x.shots||[], n0=GOV.n; S.shots=sh.map(o=>Object.assign({t:Date.now()},o)); GOV.n=sh.length;
+      S.phase=x.phase==='review'?'review':(x.armed?'running':'ready');
+      renderStats();
+      if(n0>=0 && sh.length>n0){ const s1=sh[sh.length-1]; flashScore(s1.late?'✕':(INTS()?s1.ring:f1(s1.dec))); if(navigator.vibrate) navigator.vibrate(60); }
+      const who=(x.shooter?x.shooter+' · ':'')+GOV.src, m=x.msg||'';
+      $('#pill').style.display='block';
+      $('#pill').innerHTML=esc(who)+(x.mod&&x.mod.key?' · '+esc(x.mod.key):'')+(m?'<br>'+esc(m):(x.phase==='review'?'<br>Revisión de impactos':x.armed?'':'<br>Esperando al PC central'));
+    } else { $('#pill').style.display='block'; $('#pill').innerHTML='🖥 El PC central todavía no gobierna <b>'+esc(GOV.src)+'</b>'; }
+    // luces y reloj de la tirada, como en la app
+    const l=g.on?g.light:null, hud=$('#timerHud'), stg=$('#stage'), b=$('#bigLight');
+    hud.style.display=g.on?'block':'none';
+    if(g.on){ hud.querySelector('.ph').textContent=(l==='green'?'🟢 FUEGO · ':l==='red'?'🔴 ALTO · ':'')+(g.lbl||'SESIÓN'); hud.querySelector('.tc').textContent=g.clk||''; }
+    hud.classList.toggle('lt-green',l==='green'); hud.classList.toggle('lt-red',l==='red');
+    stg.classList.toggle('lt-green',l==='green'); stg.classList.toggle('lt-red',l==='red');
+    if(GOV.on && !g.on){ b.className=''; void b.offsetWidth; b.textContent='ALTO'; b.className='r fade'; }
+    else if(l && l!==GOV.l){ b.className=''; void b.offsetWidth; b.textContent=l==='green'?'FUEGO':'ALTO'; b.className=(l==='green'?'g':'r')+' fade'; }
+    GOV.l=l; GOV.on=!!g.on;
   }
   function watchGalPc(pc){ pc.addEventListener('iceconnectionstatechange',()=>{ const st=pc.iceConnectionState;
     if((st==='failed'||st==='disconnected') && GAL.pc===pc) linkLost('Se ha cortado el vídeo de la cámara.'); }); }
@@ -2205,6 +2250,7 @@
   /* ---------- bucle ---------- */
   function loop(){
     if(!S.running) return; drawDiana();
+    if(GOV){ requestAnimationFrame(loop); return; }          // (v27.5) gobernado por el PC central: él detecta
     const adjHoles = $('#adjustBar').classList.contains('open') && $('#adjustBar').dataset.kind==='holes';
     const live = S.phase==='running' && S.fireMode==='auto';
     const adjLaser = $('#adjustBar').classList.contains('open') && $('#adjustBar').dataset.kind==='laser';
