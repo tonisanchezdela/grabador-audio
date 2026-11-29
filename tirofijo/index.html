@@ -835,7 +835,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v27.7', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v27.8', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1394,10 +1394,21 @@
       if(!ok && Date.now()-GOV.last>15000){ GOV.last=Date.now()-7000; open(); } },1000);
     document.addEventListener('click',()=>{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); });
   }
+  /* (v27.8) la colocación de la diana del máster va en fracciones del FOTOGRAMA de la cámara; esta pantalla usa la caja
+     del vídeo (object-fit: contain, con bandas negras). Se convierte, y se rehace al girar la tablet o cambiar el vídeo.
+     Los aros no se dibujan: el tirador ve su diana real y solo los impactos. */
+  function govFrame(o){ const vw=video.videoWidth, vh=video.videoHeight; if(!o||!vw||!vh||!S.W||!S.H) return o;
+    const sc=Math.min(S.W/vw,S.H/vh), ox=(S.W-vw*sc)/2, oy=(S.H-vh*sc)/2;
+    return {x:(ox+o.x*vw*sc)/S.W, y:(oy+o.y*vh*sc)/S.H}; }
+  function govGeom(){ if(!GOV||!GOV.cfgO) return; const c=GOV.cfgO, p=c.persp||{};
+    S.persp={}; ['top','right','bottom','left','center'].forEach(k=>{ S.persp[k]=p[k]?govFrame(p[k]):null; });
+    if(c.center) S.center=govFrame(c.center); if(c.edge) S.edge=govFrame(c.edge);
+    S.showRings=false; GOV.geo=[video.videoWidth,video.videoHeight,S.W,S.H].join(); buildPersp(); }
   function govApply(d){
     const x=d.p, g=d.g||{};
     if(x){
-      const cj=JSON.stringify(x.cfg||{}); if(cj!==GOV.cfg){ GOV.cfg=cj; applySnapshot({S:x.cfg||{}}); buildPersp(); }
+      const cj=JSON.stringify(x.cfg||{}); if(cj!==GOV.cfg){ GOV.cfg=cj; GOV.cfgO=x.cfg||{}; applySnapshot({S:GOV.cfgO}); govGeom(); }
+      else if(GOV.geo!==[video.videoWidth,video.videoHeight,S.W,S.H].join()) govGeom();   // giro de pantalla o vídeo nuevo
       S.modInfo=x.ints?(x.mod||{key:''}):null;
       const sh=x.shots||[], n0=GOV.n; S.shots=sh.map(o=>Object.assign({t:Date.now()},o)); GOV.n=sh.length;
       S.phase=x.phase==='review'?'review':(x.armed?'running':'ready');
@@ -1438,7 +1449,7 @@
   }
   function puestoSave(){ if(!S.puesto) return; try{ localStorage.setItem('tirofijo_puesto_'+S.puesto, JSON.stringify(snapshot())); }catch(e){} }
 
-  function resize(){ const r=video.getBoundingClientRect(); S.W=overlay.width=r.width; S.H=overlay.height=r.height; buildPersp(); }
+  function resize(){ const r=video.getBoundingClientRect(); S.W=overlay.width=r.width; S.H=overlay.height=r.height; buildPersp(); if(GOV) govGeom(); }
   window.addEventListener('resize', resize);
 
   /* ---------- geometría ---------- */
