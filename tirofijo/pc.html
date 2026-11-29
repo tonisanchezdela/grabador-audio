@@ -150,6 +150,23 @@
   #govP .gl{display:flex; flex-wrap:wrap; gap:6px 14px; width:100%;} #govP .gl label{flex-direction:row; align-items:center; gap:6px; text-transform:none; letter-spacing:0; font-size:13px; color:var(--txt);}
   #govP .gl small{color:var(--muted); font-size:11px;}
   .tile:not(.big) .stage canvas{cursor:zoom-in; pointer-events:auto;} body.view .stage canvas{pointer-events:none !important;}
+  /* (v2.1) pantalla de clasificación para proyectar en la sala */
+  body.rank > header, body.rank > main, body.rank .log, body.rank .cfg, body.rank #hud, body.rank .modal{display:none !important;}
+  #rankView{display:none;} body.rank #rankView{display:flex; flex-direction:column; position:fixed; inset:0; background:#05080d; color:#e6edf3; padding:2.2vh 2.4vw; gap:1.6vh;}
+  #rankView .rh{display:flex; align-items:center; gap:2vw;} #rankView .rh h2{margin:0; font-size:4.6vh; font-weight:900; letter-spacing:.5px;} #rankView .rh h2 b{color:#ffd60a;}
+  #rankView .rsub{font-size:2.4vh; color:#9aa6b2;} #rankView .rsp{flex:1;}
+  #rankView .rlt{font-size:3.2vh; font-weight:900; padding:.6vh 1.6vw; border-radius:1.2vh; background:#30363d; display:none;} #rankView .rlt.g{background:#1f883d; display:block;} #rankView .rlt.r{background:#cf222e; display:block;}
+  #rankView .rclk{font-size:4.4vh; font-weight:900; font-variant-numeric:tabular-nums;} #rankView .rpg{font-size:2.2vh; color:#9aa6b2; min-width:6vw; text-align:right;}
+  #rankView table{width:100%; border-collapse:separate; border-spacing:0 .7vh; font-variant-numeric:tabular-nums;}
+  #rankView th{font-size:1.9vh; color:#9aa6b2; font-weight:700; text-transform:uppercase; letter-spacing:.5px; padding:0 .7vw; text-align:right; white-space:nowrap;}
+  #rankView th.l,#rankView td.l{text-align:left;}
+  #rankView td{background:#0f151d; font-size:3.4vh; padding:1vh .7vw; text-align:right; white-space:nowrap;} #rankView td:first-child{border-radius:1vh 0 0 1vh;} #rankView td:last-child{border-radius:0 1vh 1vh 0;}
+  #rankView td.pos{font-weight:900; font-size:4vh; width:5vw; text-align:center;} #rankView td.tir{font-weight:800; max-width:24vw; overflow:hidden; text-overflow:ellipsis;} #rankView td.tir small{display:block; font-size:1.8vh; color:#9aa6b2; font-weight:600;}
+  #rankView td.tot{font-size:4.6vh; font-weight:900; color:#fff;} #rankView td.ser{color:#c9d1d9; font-size:2.8vh;} #rankView td.cnt{color:#9be9f5; font-size:2.8vh;} #rankView td.cnt.z{color:#3a4450;}
+  #rankView tr.p1 td{background:#3a2f00;} #rankView tr.p1 td.pos{color:#ffd60a;} #rankView tr.p2 td{background:#262b33;} #rankView tr.p2 td.pos{color:#d0d7de;} #rankView tr.p3 td{background:#2e1d10;} #rankView tr.p3 td.pos{color:#e3964a;}
+  #rankView .ld{color:#3fb950; font-size:2.2vh; vertical-align:middle; margin-left:.6vw;}
+  #rkBody{flex:1; min-height:0; overflow:hidden;}
+  #rankView .rft{font-size:1.9vh; color:#6e7681; display:flex; gap:2vw;} #rankView .rempty{font-size:4vh; color:#6e7681; text-align:center; margin-top:20vh;}
   .log{color:var(--muted); font:11px ui-monospace,monospace; max-height:90px; overflow:auto; white-space:pre-wrap; padding:4px 16px; border-top:1px solid var(--line);}
 </style>
 </head>
@@ -164,6 +181,7 @@
   <button id="allStop" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>
   <button id="allNew">⟲ Nueva tirada en todos</button>
  <button id="govBtn" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
+  <button id="rankBtn" title="Abrir la pantalla de clasificación para proyectar en la sala (se actualiza sola)">📺 Pantalla</button>
   <button id="clsBtn" title="Guardar los informes de todos los puestos y hacer la clasificación">🏆 Clasificación</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
@@ -224,6 +242,8 @@
 <main><div class="grid" id="grid"></div><div class="empty" id="empty">Pulsa <b>Leer cámaras de go2rtc</b> (una cámara IP por puesto) o añade una webcam para probar.</div></main>
 <div class="log" id="log"></div>
 
+<div id="rankView"><div class="rh"><h2>🏆 <b>Clasificación</b></h2><span class="rsub" id="rkSub"></span><span class="rsp"></span><span class="rlt" id="rkLt"></span><span class="rclk" id="rkClk"></span><span class="rpg" id="rkPg"></span></div>
+  <div id="rkBody"></div><div class="rft"><span id="rkFt">Tirofijo</span><span class="rsp"></span><span id="rkSt"></span></div></div>
 <div class="modal" id="clsModal"><div class="box"><button class="x" id="clsClose">✕</button><div id="clsBody"></div></div></div>
 <div class="modal" id="repModal"><div class="box"><button class="x" id="repClose">✕</button><div id="repBody"></div></div></div>
 
@@ -1564,7 +1584,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v2.0', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v2.1', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1577,6 +1597,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 
   const servedByG2r = location.port==='1984';
   const VIEW=new URLSearchParams(location.search).get('ver');      // (v1.9) pantalla de un puesto: pc.html?ver=Puesto%201
+  const RANK=new URLSearchParams(location.search).get('pantalla')==='clasificacion';   // (v2.1) pantalla de clasificación para la sala
   $('#g2r').value = LS('pc_g2r') || LS('galeria_g2r') || (servedByG2r ? location.origin : 'http://localhost:1984');
   $('#colsSel').value = LS('pc_cols') || '0';
 
@@ -2708,16 +2729,64 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   async function tabPoll(){ try{ const r=await fetch(CAMSRV+'/estado'); if(r.ok){ const j=await r.json(); TABS={tablets:j.tablets||{}, pantallas:j.pantallas||{}}; } }catch(e){ TABS={tablets:{}, pantallas:{}}; }
     govUI(); if(!$('#govP').classList.contains('hide')){ const ck=[...$('#govList').querySelectorAll('input')].map(i=>i.checked); govList(); $('#govList').querySelectorAll('input').forEach((i,k)=>{ if(ck[k]!=null) i.checked=ck[k]; }); } }
   const PUB={last:'', t:0};
+  /* (v2.1) CLASIFICACIÓN EN DIRECTO para las pantallas grandes de la sala: puntos por serie, total y cuántos X, 10, 9, 8… */
+  function rankRows(){
+    const rows=[]; P.forEach(p=>{ const m=p.m, S=m.S; if(!S.shots.length && !p.inProg && !m.armed) return;
+      const T=m.totals(), I=!!S.ints, ok=S.shots.filter(s=>!s.drop&&!s.late), v=s=>I?s.ring:s.dec, xr=m.xRadius();
+      const ser=serieGroups(p).filter(g=>!/^Sin orden/.test(g.t)).map(g=>{ const c=g.sh.filter(s=>!s.drop&&!s.late); return I?c.reduce((a,s)=>a+s.ring,0):Math.round(c.reduce((a,s)=>a+s.dec,0)*10)/10; });
+      const c={}; [10,9,8,7,6].forEach(k=>c[k]=ok.filter(s=>s.ring===k).length); c.low=ok.filter(s=>s.ring<=5).length;
+      rows.push({n:p.n, puesto:p.src.kind==='g2r'?p.src.name:'Puesto '+p.n, tirador:p.shooter||'', I, total:I?T.sumInt:T.sum, x:ok.filter(s=>s.dRel<=xr).length, c, ser,
+        nSer:p.modInfo?p.modInfo.nSer:0, val:ok.length, tiros:S.shots.length, media:ok.length?Math.round(ok.reduce((a,s)=>a+v(s),0)/ok.length*100)/100:0,
+        live:!!m.armed, mod:p.modInfo?p.modInfo.key:''}); });
+    rows.sort((a,b)=>(b.total-a.total)||(b.x-a.x)||(b.c[10]-a.c[10])||(b.c[9]-a.c[9])||(a.n-b.n));
+    rows.forEach((r,i)=>{ r.pos=(i>0&&r.total===rows[i-1].total&&r.x===rows[i-1].x&&r.c[10]===rows[i-1].c[10]&&r.c[9]===rows[i-1].c[9])?rows[i-1].pos:i+1; });
+    return rows;
+  }
+  const RK={rows:[], g:{}, page:0, t:0, seg:Math.max(4,+(new URLSearchParams(location.search).get('seg'))||12)};
+  function rankRender(){
+    const rows=RK.rows, g=RK.g||{}, body=$('#rkBody');
+    const mods=[...new Set(rows.map(r=>r.mod).filter(Boolean))];
+    $('#rkSub').textContent=(mods.length?mods.join(' · '):rows.length?'Tirada libre':'')+(rows.length?' · '+rows.length+' tirador'+(rows.length===1?'':'es'):'');
+    const l=g.on?g.light:null, lt=$('#rkLt'); lt.className='rlt'+(l==='green'?' g':l==='red'?' r':''); lt.textContent=l==='green'?'FUEGO':l==='red'?'ALTO':'';
+    $('#rkClk').textContent=g.on?(g.clk||''):new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+    if(!rows.length){ body.innerHTML='<div class="rempty">Esperando disparos…</div>'; $('#rkPg').textContent=''; return; }
+    // cuántas filas caben: si son muchos tiradores, varias pantallas que van pasando solas
+    let per=RK.per||14; const draw=()=>{ const pages=Math.ceil(rows.length/per); if(RK.page>=pages) RK.page=0; $('#rkPg').textContent=pages>1?(RK.page+1)+' / '+pages:'';
+    const ns=Math.min(12,Math.max(0,...rows.map(r=>Math.max(r.ser.length,r.nSer||0)))), cut=rows.slice(RK.page*per,RK.page*per+per);
+    const fv=(v,I)=>I?String(v):f1(v), cn=v=>'<td class="cnt'+(v?'':' z')+'">'+v+'</td>';
+    body.innerHTML='<table><tr><th>Pos.</th><th class="l">Tirador</th>'+Array.from({length:ns},(_,i)=>'<th>S'+(i+1)+'</th>').join('')+'<th>Total</th><th>X</th><th>10</th><th>9</th><th>8</th><th>7</th><th>6</th><th>≤5</th><th>Tiros</th><th>Media</th></tr>'+
+      cut.map(r=>'<tr class="'+(r.pos<=3?'p'+r.pos:'')+(r.live?' live':'')+'"><td class="pos">'+r.pos+'º</td><td class="l tir">'+esc(r.tirador||r.puesto)+(r.live?'<span class="ld">●</span>':'')+'<small>Puesto '+r.n+(r.puesto!=='Puesto '+r.n?' · '+esc(r.puesto):'')+'</small></td>'+
+        Array.from({length:ns},(_,i)=>'<td class="ser">'+(r.ser[i]!=null?fv(r.ser[i],r.I):'')+'</td>').join('')+'<td class="tot">'+fv(r.total,r.I)+'</td>'+
+        cn(r.x)+cn(r.c[10])+cn(r.c[9])+cn(r.c[8])+cn(r.c[7])+cn(r.c[6])+cn(r.c.low)+'<td class="ser">'+r.val+(r.val<r.tiros?'/'+r.tiros:'')+'</td><td class="ser">'+f1(r.media)+'</td></tr>').join('')+'</table>';
+      $('#rkFt').textContent='Tirofijo · orden: total, X, dieces y nueves'+(pages>1?' · cambia de pantalla cada '+RK.seg+' s':''); };
+    draw(); while(per>3 && body.scrollHeight>body.clientHeight+2){ per--; draw(); }    // las filas que caben en la pantalla
+    if(!RK.per || per<RK.per) RK.per=per;
+  }
+  function rankStart(){
+    document.body.classList.add('rank'); document.title='Tirofijo · Clasificación';
+    let last=0, es=null; const st=$('#rkSt');
+    const open=()=>{ try{ if(es) es.close(); }catch(e){} es=new EventSource('http://'+location.hostname+':1985/sub?p=__clasificacion');
+      es.onmessage=e=>{ let d; try{ d=JSON.parse(e.data); }catch(err){ return; } last=Date.now(); RK.g=d.g||{}; RK.rows=(d.g&&d.g.rank)||[]; rankRender(); }; };
+    open(); RK.t=Date.now(); rankRender();
+    setInterval(()=>{ const ok=Date.now()-last<7000; st.textContent=ok?'● en directo':'⚠ sin conexión con el PC central'; st.style.color=ok?'#3fb950':'#f85149';
+      if(!ok && Date.now()-last>15000){ last=Date.now()-7000; open(); }
+      if(Date.now()-RK.t>RK.seg*1000){ RK.t=Date.now(); RK.page++; rankRender(); } },1000);
+    addEventListener('resize',()=>{ RK.per=null; rankRender(); });
+    document.addEventListener('click',()=>{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); });
+  }
+  $('#rankBtn').onclick=()=>{ const w=window.open('pc.html?pantalla=clasificacion','tirofijo_clasificacion','popup,width=1280,height=720');
+    if(!w) say('El navegador ha bloqueado la ventana: permite las ventanas emergentes de esta página',1);
+    else log('📺 Pantalla de clasificación abierta: llévala al proyector o a la tele y tócala para pantalla completa. En otro equipo de la red: http://IP-DE-ESTE-PC:1984/pc.html?pantalla=clasificacion'); };
   function pubState(){
     const g={ver:PCVER, on:GP.on, phase:GP.phase, light:lightState(), lbl:$('#hLbl').textContent, sub:$('#hSub').textContent, clk:$('#hClk').textContent,
-      gov:[...GOVSET].filter(n=>P.some(p=>p.src.kind==='g2r'&&p.src.name===n))};
+      gov:[...GOVSET].filter(n=>P.some(p=>p.src.kind==='g2r'&&p.src.name===n)), rank:rankRows()};
     const ps={}; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const m=p.m, S=m.S;
       ps[p.src.name]={n:p.n, shooter:p.shooter||'', cfg:m.save(), phase:S.phase, armed:!!m.armed, inProg:!!p.inProg, ints:!!S.ints, msg:p.msgTxt||'',
         mod:p.modInfo?{key:p.modInfo.key, name:p.modInfo.name, lbl:p.modInfo.lbl, nSer:p.modInfo.nSer}:null,
         shots:S.shots.map(s=>({rx:s.rx, ry:s.ry, ring:s.ring, dec:s.dec, dRel:s.dRel, drop:!!s.drop, late:!!s.late, over:!!s.over, manual:!!s.manual, rec:!!s.rec, dud:!!s.dud, ser:s.ser||null}))}; });
     return {g, p:ps};
   }
-  function pubTick(){ if(!P.some(p=>p.src.kind==='g2r')) return; const js=JSON.stringify(pubState()), now=Date.now();
+  function pubTick(){ if(!P.length) return; const js=JSON.stringify(pubState()), now=Date.now();
     if(js===PUB.last && now-PUB.t<3000) return; PUB.last=js; PUB.t=now;
     fetch(CAMSRV+'/pub',{method:'POST', headers:{'Content-Type':'application/json'}, body:js}).catch(()=>{}); }
 
@@ -2753,6 +2822,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   }
 
   if(VIEW) viewStart();
+  else if(RANK) rankStart();
   else {
   setInterval(pubTick,400); setInterval(tabPoll,2000);
   // arranque: webcams guardadas y, si ya se usó, las cámaras de go2rtc
