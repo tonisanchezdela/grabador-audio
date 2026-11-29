@@ -826,7 +826,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v27.3', APPDATE='28-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v27.4', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1297,9 +1297,10 @@
       try{
         const ac=new AbortController(), t=setTimeout(()=>ac.abort(),2000);
         const r=await fetch('/api/streams',{signal:ac.signal}); clearTimeout(t);
-        if(r.ok){ const names=Object.keys(await r.json()); $('#galCodeRow').style.display='none';
+        if(r.ok){ const names=Object.keys(await r.json()).filter(n=>!/\s+foto$/i.test(n)); $('#galCodeRow').style.display='none';   // (v27.4) «Puesto N foto» no es un puesto
           $('#suStatus').textContent=names.length?'Elige tu puesto:':'El PC de la galería no tiene cámaras configuradas.';
           $('#galList').innerHTML=names.map(n=>'<button class="galItem free" data-src="'+esc(n)+'"><span>'+esc(n)+'</span><small>cable</small></button>').join('');
+          galCentral().then(c=>{ if(c) $('#galList').querySelectorAll('.galItem').forEach(b=>{ if(c.has(b.dataset.src)) b.querySelector('small').textContent='🖥 PC central'; }); });
           return; }
       }catch(e){}
     }
@@ -1324,8 +1325,15 @@
     $('#galList').innerHTML=list.map(x=>'<button class="galItem '+(x.busy?'busy':'free')+'" data-code="'+esc(x.code)+'" data-name="'+esc(x.name)+'"><span>'+esc(x.name)+'</span><small>'+
       (x.error?'sin imagen':x.busy?'ocupado'+(x.busy>1?' ('+x.busy+')':''):'libre')+'</small></button>').join('');
   }
+  // (v27.4) ¿lo gobierna el PC central (Tirofijo PC con su servidor)? Entonces esta pantalla solo muestra el puesto
+  async function galCentral(){
+    try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),1500);
+      const r=await fetch('http://'+location.hostname+':1985/estado',{signal:ac.signal}); clearTimeout(t); if(!r.ok) return null;
+      const j=await r.json(); return new Set(Object.keys(j.puestos||{}).filter(k=>j.puestos[k]<10)); }catch(e){ return null; }
+  }
   async function galDirect(src){
     $('#suStatus').textContent='Abriendo '+src+'…';
+    const c=await galCentral(); if(c&&c.has(src)){ location.href='pc.html?ver='+encodeURIComponent(src); return; }
     try{
       const g=await pullGo2rtc('',src); GAL.pc=g.pc; GAL.src=src; watchGalPc(g.pc);
       video.srcObject=g.stream; await video.play().catch(()=>{});

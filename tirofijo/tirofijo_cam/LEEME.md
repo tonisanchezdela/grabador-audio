@@ -1,8 +1,11 @@
 # tirofijo_cam
 
-Programa pequeño que usa Tirofijo PC (`pc.html`) para controlar las cámaras IP Reolink: zoom, enfoque, foco blanco, infrarrojos, color y brillo. Hace falta porque el navegador no puede mandar órdenes directamente a la cámara.
+Servidor pequeño de la galería que usa Tirofijo PC (`pc.html`):
 
-- Escucha solo en este PC (`127.0.0.1:1985`) y solo reenvía órdenes a cámaras de la red local.
+1. **Control de cámaras IP Reolink**: zoom, enfoque, foco blanco, infrarrojos, color y brillo. Hace falta porque el navegador no puede mandar órdenes directamente a la cámara. Solo acepta órdenes de este mismo PC y solo las reenvía a cámaras de la red local.
+2. **Pantallas de los puestos** (v2): `pc.html` publica el estado de cada puesto (`POST /pub`, solo desde este PC) y la tablet de cada puesto lo recibe en directo (`GET /sub?p=<puesto>`, eventos SSE; `GET /estado`), de solo lectura, desde la red local. La tablet abre `pc.html?ver=<puesto>`.
+
+- Escucha en el puerto 1985 (todas las interfaces, para las tablets).
 - `pc.html` saca la IP, el usuario y la clave de cada cámara de go2rtc (`go2rtc.yaml`).
 - Los lanzadores de los kits (`Iniciar_galeria.bat` / `.command`) lo arrancan solos.
 

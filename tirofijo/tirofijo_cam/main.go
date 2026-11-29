@@ -1,6 +1,8 @@
-// Tirofijo · control de cámaras IP (Reolink) para la galería del PC (pc.html).
-// Escucha solo en este PC (127.0.0.1:1985). La galería le manda la orden y él la pasa a la API de la cámara,
-// porque el navegador no puede hablar directamente con la cámara.
+// Tirofijo · servidor de la galería para el PC central (pc.html).
+//  1. Control de cámaras IP Reolink: pc.html le manda la orden y él la pasa a la API de la cámara
+//     (el navegador no puede hablar directamente con la cámara). Solo desde este PC.
+//  2. Pantallas de los puestos (v2): pc.html publica el estado de cada puesto (/pub, solo desde este PC) y las
+//     tablets de los puestos lo reciben en directo (/sub, red local, solo lectura).
 package main
 
 import (
@@ -19,9 +21,9 @@ import (
 	"time"
 )
 
-const version = "1.0"
+const version = "2.0"
 
-var listen = "127.0.0.1:1985"
+var listen = ":1985"
 
 type session struct {
 	token string
@@ -35,6 +37,120 @@ var (
 )
 
 // Solo cámaras de la red local (o este mismo PC, para pruebas).
+// la petición viene de este mismo PC
+func local(r *http.Request) bool {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}
+
+// ---------- estado de los puestos para sus pantallas ----------
+type sub struct {
+	name string
+	ch   chan []byte
+}
+
+var (
+	hubMu   sync.Mutex
+	glob    json.RawMessage
+	puestos = map[string]json.RawMessage{}
+	seen    = map[string]time.Time{}
+	subs    = map[*sub]bool{}
+)
+
+func frame(name string) []byte {
+	b, _ := json.Marshal(map[string]any{"g": glob, "p": puestos[name], "t": time.Now().UnixMilli()})
+	return b
+}
+
+func publish(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		G json.RawMessage            `json:"g"`
+		P map[string]json.RawMessage `json:"p"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in); err != nil {
+		fail(w, 400, "estado no válido")
+		return
+	}
+	hubMu.Lock()
+	if len(in.G) > 0 {
+		glob = in.G
+	}
+	now := time.Now()
+	for k, v := range in.P {
+		puestos[k] = v
+		seen[k] = now
+	}
+	for s := range subs {
+		f := frame(s.name)
+		select {
+		case s.ch <- f:
+		default: // pantalla lenta: se descarta el más viejo
+			select {
+			case <-s.ch:
+			default:
+			}
+			select {
+			case s.ch <- f:
+			default:
+			}
+		}
+	}
+	n := len(subs)
+	hubMu.Unlock()
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "pantallas": n})
+}
+
+func estado(w http.ResponseWriter, r *http.Request) {
+	hubMu.Lock()
+	ps := map[string]float64{}
+	for k, t := range seen {
+		ps[k] = time.Since(t).Seconds()
+	}
+	n := map[string]int{}
+	for s := range subs {
+		n[s.name]++
+	}
+	hubMu.Unlock()
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "app": "tirofijo_cam", "ver": version, "puestos": ps, "pantallas": n})
+}
+
+func subscribe(w http.ResponseWriter, r *http.Request) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		fail(w, 500, "sin streaming")
+		return
+	}
+	name := r.URL.Query().Get("p")
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	s := &sub{name, make(chan []byte, 4)}
+	hubMu.Lock()
+	subs[s] = true
+	first := frame(name)
+	hubMu.Unlock()
+	defer func() { hubMu.Lock(); delete(subs, s); hubMu.Unlock() }()
+	fmt.Fprintf(w, "retry: 2000\ndata: %s\n\n", first)
+	fl.Flush()
+	ping := time.NewTicker(15 * time.Second)
+	defer ping.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case f := <-s.ch:
+			fmt.Fprintf(w, "data: %s\n\n", f)
+			fl.Flush()
+		case <-ping.C:
+			fmt.Fprint(w, ": ping\n\n")
+			fl.Flush()
+		}
+	}
+}
+
 func hostOK(h string) bool {
 	host := h
 	if hh, _, err := net.SplitHostPort(h); err == nil {
@@ -168,8 +284,25 @@ func call(host, user, pass, cmd string, body []byte) ([]byte, error) {
 	return b, err
 }
 
+// pantallas de los puestos: lectura desde cualquier equipo de la red local
+func corsAll(w http.ResponseWriter, r *http.Request) bool {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Private-Network", "true")
+	if r.Method == http.MethodOptions {
+		w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+		w.WriteHeader(http.StatusNoContent)
+		return false
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	return true
+}
+
 func cors(w http.ResponseWriter, r *http.Request) bool {
 	o := r.Header.Get("Origin")
+	if !local(r) {
+		http.Error(w, `{"error":"solo desde este PC"}`, http.StatusForbidden)
+		return false
+	}
 	if !originOK(o) {
 		http.Error(w, `{"error":"origen no permitido"}`, http.StatusForbidden)
 		return false
@@ -199,10 +332,30 @@ func main() {
 		listen = os.Args[1]
 	}
 	http.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
-		if !cors(w, r) {
+		if !corsAll(w, r) {
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "app": "tirofijo_cam", "ver": version})
+	})
+	http.HandleFunc("/pub", func(w http.ResponseWriter, r *http.Request) {
+		if !cors(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
+			fail(w, 405, "usa POST")
+			return
+		}
+		publish(w, r)
+	})
+	http.HandleFunc("/estado", func(w http.ResponseWriter, r *http.Request) {
+		if corsAll(w, r) {
+			estado(w, r)
+		}
+	})
+	http.HandleFunc("/sub", func(w http.ResponseWriter, r *http.Request) {
+		if corsAll(w, r) {
+			subscribe(w, r)
+		}
 	})
 	http.HandleFunc("/reolink", func(w http.ResponseWriter, r *http.Request) {
 		if !cors(w, r) {
@@ -242,6 +395,6 @@ func main() {
 		log.Printf("%s %s", in.Host, cmds[0].Cmd)
 		w.Write(b)
 	})
-	log.Printf("Tirofijo · control de cámaras %s en http://%s (deja esta ventana abierta)", version, listen)
+	log.Printf("Tirofijo · servidor de la galería %s en el puerto %s (deja esta ventana abierta)", version, listen)
 	log.Fatal(http.ListenAndServe(listen, nil))
 }

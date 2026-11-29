@@ -135,6 +135,17 @@
   .fxMsg{font-size:12px; color:#9be9f5; white-space:normal;}
   .btns button.off{opacity:.55;}
   .more label.chk,.cfg label.chk{flex-direction:row; align-items:center; text-transform:none; letter-spacing:0; font-size:12px; color:var(--txt);}
+  /* (v1.9) pantalla de un puesto (tablet), gobernada por el PC central: sin controles */
+  body.view header button, body.view .log, body.view #cfg, body.view #prog, body.view #allP, body.view .btns, body.view .navP, body.view #hud button, body.view .empty{display:none !important;}
+  body.view .tile.big .more > *{display:none !important;} body.view .tile.big .more > .vShow{display:block !important;}
+  body.view .tile.big .stage canvas{pointer-events:none;} body.view .shooter{pointer-events:none; border-color:transparent; background:transparent; font-weight:800;}
+  body.view .tile.big{grid-template-columns:1fr 270px;} body.view .tile.big .sc b{font-size:52px;}
+  body.view #hud{position:fixed; top:0; left:0; right:0; z-index:60;} body.view.hudOn .tile.big{top:66px;}
+  .vInfo{font-size:14px; line-height:1.5;} .vInfo b{font-size:16px;} #viewSt{font-size:13px; color:var(--ok);} #viewSt.err{color:var(--accent);}
+  .vShow .shots{font-size:15px;}
+  #clsModal table{border-collapse:collapse; width:100%; font-size:14px;} #clsModal th,#clsModal td{border-bottom:1px solid var(--line); padding:6px 8px; text-align:left;}
+  #clsModal td.n{text-align:right; font-variant-numeric:tabular-nums;} #clsModal tr.p1 td{color:#ffd60a; font-weight:800;}
+  .clsSum{display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; margin:10px 0;} .clsSum div{background:#0d1117; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13px;} .clsSum b{display:block; font-size:18px;}
   .log{color:var(--muted); font:11px ui-monospace,monospace; max-height:90px; overflow:auto; white-space:pre-wrap; padding:4px 16px; border-top:1px solid var(--line);}
 </style>
 </head>
@@ -142,11 +153,13 @@
 <header>
   <h1><b>◎</b> Tirofijo PC</h1>
   <span class="ver" id="appVer"></span>
+  <span id="viewSt"></span>
   <span class="sp"></span>
   <button class="primary" id="progBtn" title="Programa de luces común a todos los puestos: modalidades y temporizador">🚦 Tirada común</button>
   <button class="go" id="allArm" title="Diámetro del aro 1 y calibre iguales para todos los puestos, y empiezan todos a la vez">▶ Comenzar todos</button>
   <button id="allStop" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>
   <button id="allNew">⟲ Nueva tirada en todos</button>
+  <button id="clsBtn" title="Guardar los informes de todos los puestos y hacer la clasificación">🏆 Clasificación</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
 </header>
@@ -199,6 +212,7 @@
 <main><div class="grid" id="grid"></div><div class="empty" id="empty">Pulsa <b>Leer cámaras de go2rtc</b> (una cámara IP por puesto) o añade una webcam para probar.</div></main>
 <div class="log" id="log"></div>
 
+<div class="modal" id="clsModal"><div class="box"><button class="x" id="clsClose">✕</button><div id="clsBody"></div></div></div>
 <div class="modal" id="repModal"><div class="box"><button class="x" id="repClose">✕</button><div id="repBody"></div></div></div>
 
 <template id="tileTpl">
@@ -273,7 +287,8 @@
         <div class="fxRow"><button data-a="fxRedo">🔬 Repetir análisis</button><button data-a="fxUndo">↩ Deshacer análisis</button><button data-a="fxSug">✓ Añadir sugeridos</button></div></div>
       <button data-a="redl" class="redl" style="display:none">⬇ Volver a descargar lo guardado</button>
       <button data-a="repLast">🎬 Ver la última tirada de este puesto</button>
-      <div><small class="hint">Disparos (tachado: luz roja o de más, no cuenta · * a mano · azul: recuperado por la foto · naranja: dudoso)</small><div class="shots"></div><div class="serTot"></div></div>
+      <div class="vInfo vShow"></div>
+      <div class="vShow"><small class="hint">Disparos (tachado: luz roja o de más, no cuenta · * a mano · azul: recuperado por la foto · naranja: dudoso)</small><div class="shots"></div><div class="serTot"></div></div>
       <div class="hint">Mayús + clic en la imagen: añadir un impacto a mano · clic derecho: quitar el impacto más cercano · Esc: volver.</div>
       <button data-a="remove">✕ Quitar este puesto</button>
     </div>
@@ -1248,6 +1263,7 @@ function create(video, overlay){
   function step(){
     if(!setSize()){ octx.clearRect(0,0,overlay.width,overlay.height); return; }
     drawDiana();
+    if(E.viewOnly) return;                                   // (v1.9) pantalla del puesto: el PC central detecta
     const z=1/(Z.s||1);
     if(S.detectType==='laser'){
       const p=detectRed();
@@ -1536,7 +1552,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v1.8', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v1.9', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1548,6 +1564,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   const {TARGETS, MODALS}=TirofijoMotor;
 
   const servedByG2r = location.port==='1984';
+  const VIEW=new URLSearchParams(location.search).get('ver');      // (v1.9) pantalla de un puesto: pc.html?ver=Puesto%201
   $('#g2r').value = LS('pc_g2r') || LS('galeria_g2r') || (servedByG2r ? location.origin : 'http://localhost:1984');
   $('#colsSel').value = LS('pc_cols') || '0';
 
@@ -1663,7 +1680,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     p.preOk=false; preFill(p);
     p.m.onBig=()=>{ msg(p,'⚠ Los impactos se ven más grandes que el calibre: revisa calibre y diámetro real del aro 1'); setTimeout(()=>msg(p,''),9000); };
     if(src.kind!=='cam') el.querySelector('.qcamT').textContent='Enfoque y exposición se ajustan en la propia cámara IP.';
-    if(src.kind==='g2r') ipWire(p);
+    if(src.kind==='g2r' && !VIEW) ipWire(p);
     if(src.kind==='g2r'){ p.photoSrc=G2R_PHOTO.get(src.name)||null; }
     const cO=el.querySelector('.cOut'), cA=el.querySelector('.cAsk');
     cO.onchange=()=>{ p.m.S.countOut=cO.checked; p.m.resetRef(); persist(p); syncFrom(p); };
@@ -1884,12 +1901,13 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function endProgram(){
     if(!GP.on) return; clearTickG(); const parts=progParts();
     GP.on=false; GP.phase='done'; beepG(880,0.15); setTimeout(()=>beepG(880,0.15),180); setTimeout(()=>beepG(1200,0.3),380);
-    parts.forEach(p=>leaveProg(p)); hudUI(); showEnd(); focoUpdate(); log('Tirada terminada');
+    const prs=parts.map(p=>leaveProg(p)); hudUI(); showEnd(); focoUpdate(); log('Tirada terminada');
+    Promise.all(prs).then(()=>saveAll(parts,true)).catch(e=>log('⚠ Guardado automático: '+e.message));
     say('Tirada terminada: revisa cada puesto (⛶) y guárdala con 💾');
   }
   function leaveProg(p){
     p.inProg=false; p.el.classList.remove('inprog'); p.m.armed=false; askClose(p); p.preOk=false;
-    focoHold(p,()=>p.m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); }); paint(p);
+    const pr=focoHold(p,()=>p.m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); }); paint(p); return pr;
   }
   // panel del programa
   function progUI(){
@@ -1989,9 +2007,10 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       '<h2>Total: '+(I?meta.total:f1(meta.total))+' pts · '+meta.validos+' de '+meta.disparos+' disparos cuentan</h2><img src="'+targetPNG(p,700)+'" width="420">'+rows+
       '<p style="color:#777;font-size:12px">x: luz roja o de más (no cuenta) · *: a mano · R: recuperado por la foto · ?: dudoso. Imprime esta página para guardarla en PDF.</p></body>'],{type:'text/html'});
   }
-  async function saveSession(p){
-    const m=p.m; if(m.S.phase==='running'||p.inProg){ msg(p,'Termina la tirada primero (⏹)'); setTimeout(()=>msg(p,''),3000); return; }
-    if(!m.S.shots.length){ msg(p,'No hay disparos que guardar'); setTimeout(()=>msg(p,''),3000); return; }
+  // opt.keep: no limpia la diana · opt.quiet: sin avisos · opt.noDl: sin carpeta elegida no descarga (va en la clasificación)
+  async function saveSession(p,opt={}){
+    const m=p.m; if(m.S.phase==='running'||p.inProg){ if(!opt.quiet){ msg(p,'Termina la tirada primero (⏹)'); setTimeout(()=>msg(p,''),3000); } return null; }
+    if(!m.S.shots.length){ if(!opt.quiet){ msg(p,'No hay disparos que guardar'); setTimeout(()=>msg(p,''),3000); } return null; }
     if(p.rec) recStop(p);
     const meta=sessionMeta(p), d0=new Date(), pu=safeName(meta.puesto)||('Puesto '+p.n);
     const base=locStamp(d0)+'_'+pu.replace(/ /g,'_')+(p.shooter?'_'+safeName(p.shooter).replace(/ /g,'_'):'')+'_informe';
@@ -2000,13 +2019,83 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(await dirReady()){ try{ const d1=await REC.dir.getDirectoryHandle(pu,{create:true}), d2=await d1.getDirectoryHandle(locStamp(d0).slice(0,8),{create:true});
         for(const [b,nm] of [[rep,base+'.'+ext],[json,base+'.json']]){ const fh=await d2.getFileHandle(nm,{create:true}), w=await fh.createWritable(); await w.write(b); await w.close(); }
         where=REC.dir.name+'/'+pu+'/'+locStamp(d0).slice(0,8)+'/'; }catch(e){ where=''; log(p.label+': no se pudo guardar en la carpeta ('+e.message+')'); } }
-    if(!where){ dl(rep,base+'.'+ext); dl(json,base+'.json'); where='Descargas'; }
+    if(!where&&!opt.noDl){ dl(rep,base+'.'+ext); dl(json,base+'.json'); where='Descargas'; }
     p.lastSave={rep, json, nRep:base+'.'+ext, nJson:base+'.json'};
-    log(p.label+': sesión guardada en '+where+' ('+base+'.'+ext+' + .json)');
+    if(where) log(p.label+': sesión guardada en '+where+' ('+base+'.'+ext+' + .json)');
+    if(opt.keep){ const t='💾 Guardado'+(where?' en '+where:'')+' · sigue en revisión'; msg(p,t); setTimeout(()=>{ if(p.msgTxt===t) msg(p,''); },6000); return {meta, where}; }
     m.clear(); m.S.showRings=true; p.modInfo=null; p.preOk=false; persist(p);             // la diana vuelve a quedar limpia
     msg(p,'💾 Sesión guardada en '+where+(pdf?'':' (informe en HTML: ábrelo e imprímelo a PDF)')+' · diana limpia'); setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('💾')) msg(p,''); },9000);
-    paint(p);
+    paint(p); return {meta, where};
   }
+
+  /* ---------- (v1.9) CLASIFICACIÓN: al acabar la tirada se guardan los informes de cada puesto y la clasificación
+     con estadísticas de todos, en el PC central (carpeta de grabaciones › Clasificaciones › AAAAMMDD) ---------- */
+  const CLS={last:null};
+  function clsStats(meta){
+    const ok=meta.shots.filter(s=>s.cuenta), mm=(+meta.aro1mm||0)/2, n10=ok.filter(s=>s.anillo>=10).length;
+    let disp=0; for(let i=0;i<ok.length;i++) for(let j=i+1;j<ok.length;j++) disp=Math.max(disp,Math.hypot(ok[i].x-ok[j].x,ok[i].y-ok[j].y));
+    const cx=ok.length?ok.reduce((a,s)=>a+s.x,0)/ok.length:0, cy=ok.length?ok.reduce((a,s)=>a+s.y,0)/ok.length:0, off=Math.hypot(cx,cy)*mm;
+    const v=cy<-0.02?'arriba':cy>0.02?'abajo':'', h=Math.abs(cx)>0.02?(cx>0?'derecha':'izquierda'):'';
+    const dir=off<0.5?'centrado':([v,h].filter(Boolean).join('-')||'centrado');
+    return {n10, disp:Math.round(disp*mm*10)/10, off:Math.round(off*10)/10, dir};
+  }
+  function clsRank(metas){
+    const L=metas.map(m=>Object.assign({},m,{st:clsStats(m)}));
+    L.sort((a,b)=>(b.total-a.total)||(b.x-a.x)||(b.st.n10-a.st.n10)||(a.st.disp-b.st.disp));
+    L.forEach((m,i)=>m.pos=i+1); return L;
+  }
+  function clsSummary(L){
+    if(!L.length) return {};
+    const tot=L.map(m=>m.total), best=L[0], bx=L.reduce((a,m)=>m.x>a.x?m:a,L[0]), bd=L.filter(m=>m.validos>1).reduce((a,m)=>!a||m.st.disp<a.st.disp?m:a,null),
+      bm=L.reduce((a,m)=>m.media>a.media?m:a,L[0]);
+    return {n:L.length, media:Math.round(tot.reduce((a,b)=>a+b,0)/L.length*10)/10, best, bx, bd, bm};
+  }
+  const who=m=>m.puesto+(m.tirador?' · '+m.tirador:'');
+  const nf=(v,I)=>I?String(v):f1(v);
+  function clsTable(L){ return '<table><tr><th>Pos.</th><th>Puesto</th><th>Tirador</th><th class="n">Total</th><th class="n">X</th><th class="n">10</th><th class="n">Disparos</th><th class="n">Media</th><th class="n">Agrupación</th><th>Centro del grupo</th></tr>'+
+    L.map(m=>'<tr class="'+(m.pos===1?'p1':'')+'"><td>'+m.pos+'º</td><td>'+esc(m.puesto)+'</td><td>'+esc(m.tirador||'—')+'</td><td class="n"><b>'+nf(m.total,m.enteros)+'</b></td><td class="n">'+m.x+'</td><td class="n">'+m.st.n10+'</td><td class="n">'+m.validos+(m.validos<m.disparos?' / '+m.disparos:'')+'</td><td class="n">'+f1(m.media)+'</td><td class="n">'+f1(m.st.disp)+' mm</td><td>'+(m.st.dir==='centrado'?'centrado':esc(m.st.dir)+' '+f1(m.st.off)+' mm')+'</td></tr>').join('')+'</table>'; }
+  function clsSumHTML(Sm){ if(!Sm.n) return ''; return '<div class="clsSum"><div>Tiradores<b>'+Sm.n+'</b></div><div>Media de la galería<b>'+f1(Sm.media)+'</b></div><div>Ganador<b>'+esc(who(Sm.best))+'</b></div>'+
+    '<div>Más dieces interiores (X)<b>'+esc(who(Sm.bx))+' · '+Sm.bx.x+'</b></div>'+(Sm.bd?'<div>Grupo más cerrado<b>'+esc(who(Sm.bd))+' · '+f1(Sm.bd.st.disp)+' mm</b></div>':'')+'<div>Mejor media por disparo<b>'+esc(who(Sm.bm))+' · '+f1(Sm.bm.media)+'</b></div></div>'; }
+  async function clsPDF(L,Sm,d0,title){
+    const J=window.jspdf&&window.jspdf.jsPDF; if(!J) return null;
+    const d=new J({unit:'mm',format:'a4',orientation:'landscape'}); let y=16;
+    d.setFont('helvetica','bold'); d.setFontSize(17); d.text('Tirofijo · clasificación',14,y); y+=7;
+    d.setFont('helvetica','normal'); d.setFontSize(10.5); d.text(title+' · '+d0.toLocaleDateString('es-ES')+' '+d0.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),14,y); y+=6;
+    if(Sm.n){ d.text('Tiradores: '+Sm.n+' · media de la galería: '+f1(Sm.media)+' · más X: '+who(Sm.bx)+' ('+Sm.bx.x+')'+(Sm.bd?' · grupo más cerrado: '+who(Sm.bd)+' ('+f1(Sm.bd.st.disp)+' mm)':''),14,y,{maxWidth:268}); y+=10; }
+    const C=[14,28,62,112,138,152,166,190,210,238], H=['Pos.','Puesto','Tirador','Total','X','10','Disparos','Media','Agrupación','Centro del grupo'];
+    d.setFont('helvetica','bold'); H.forEach((h,i)=>d.text(h,C[i],y)); y+=2; d.line(14,y,283,y); y+=5; d.setFont('helvetica','normal');
+    L.forEach(m=>{ if(y>195){ d.addPage(); y=16; } if(m.pos===1) d.setFont('helvetica','bold');
+      [m.pos+'º',m.puesto,m.tirador||'—',nf(m.total,m.enteros),String(m.x),String(m.st.n10),m.validos+(m.validos<m.disparos?'/'+m.disparos:''),f1(m.media),f1(m.st.disp)+' mm',m.st.dir==='centrado'?'centrado':m.st.dir+' '+f1(m.st.off)+' mm']
+        .forEach((t,i)=>d.text(String(t),C[i],y,{maxWidth:(C[i+1]||283)-C[i]-2})); d.setFont('helvetica','normal'); y+=7; });
+    d.setTextColor(110); d.setFontSize(8.5); d.text('Orden: total, X, número de dieces y agrupación (menor es mejor). Agrupación: distancia entre los dos impactos más separados. Generado por Tirofijo PC '+PCVER+'.',14,Math.min(y+4,200),{maxWidth:268});
+    return d.output('blob');
+  }
+  // guarda los informes de los puestos (sin limpiar la diana) y la clasificación de todos
+  async function saveAll(list,auto){
+    const ps=(list||P).filter(p=>p.m.S.shots.length && !p.inProg && p.m.S.phase!=='running'); if(!ps.length){ if(!auto) say('No hay disparos que clasificar',1); return null; }
+    const metas=[]; for(const p of ps){ const r=await saveSession(p,{keep:true, quiet:true, noDl:true}); if(r) metas.push(r.meta); }
+    const d0=new Date(), L=clsRank(metas), Sm=clsSummary(L), mods=[...new Set(metas.map(m=>m.modalidad?m.modalidad.clave:'Tirada libre'))], title=mods.join(' · ');
+    const data={app:'Tirofijo PC', ver:PCVER, fecha:d0.toISOString(), titulo:title, resumen:Sm.n?{tiradores:Sm.n, media:Sm.media, ganador:who(Sm.best), mas_x:who(Sm.bx), grupo_mas_cerrado:Sm.bd?who(Sm.bd):null}:null,
+      clasificacion:L.map(m=>({pos:m.pos, puesto:m.puesto, tirador:m.tirador, total:m.total, x:m.x, dieces:m.st.n10, validos:m.validos, disparos:m.disparos, media:m.media, agrupacion_mm:m.st.disp, centro_mm:m.st.off, centro:m.st.dir})),
+      puestos:metas};
+    const pdf=await clsPDF(L,Sm,d0,title), html='<!DOCTYPE html><meta charset="utf-8"><title>Clasificación</title><body style="font-family:sans-serif;max-width:1100px;margin:20px auto"><h1>Tirofijo · clasificación</h1><p>'+esc(title)+' · '+d0.toLocaleString('es-ES')+'</p>'+
+      clsSumHTML(Sm).replace(/class="clsSum"/,'style="display:flex;gap:14px;flex-wrap:wrap"')+clsTable(L).replace('<table>','<table border="1" cellpadding="6" style="border-collapse:collapse">')+'</body>';
+    const rep=pdf||new Blob([html],{type:'text/html'}), ext=pdf?'pdf':'html', js=new Blob([JSON.stringify(data,null,1)],{type:'application/json'}), base=locStamp(d0)+'_clasificacion';
+    let where='';
+    if(await dirReady()){ try{ const d1=await REC.dir.getDirectoryHandle('Clasificaciones',{create:true}), d2=await d1.getDirectoryHandle(locStamp(d0).slice(0,8),{create:true});
+        for(const [b,nm] of [[rep,base+'.'+ext],[js,base+'.json']]){ const fh=await d2.getFileHandle(nm,{create:true}), w=await fh.createWritable(); await w.write(b); await w.close(); }
+        where=REC.dir.name+'/Clasificaciones/'+locStamp(d0).slice(0,8)+'/'; }catch(e){ log('Clasificación: no se pudo guardar en la carpeta ('+e.message+')'); } }
+    if(!where){ dl(rep,base+'.'+ext); dl(js,base+'.json'); where='Descargas'; }
+    CLS.last={rep, js, nRep:base+'.'+ext, nJs:base+'.json', L, Sm, title, d0, where};
+    log('🏆 Clasificación de '+L.length+' puesto'+(L.length===1?'':'s')+' guardada en '+where); clsShow(); return CLS.last;
+  }
+  function clsShow(){ const c=CLS.last; if(!c){ return; }
+    $('#clsBody').innerHTML='<h3>🏆 Clasificación · '+esc(c.title)+' · '+c.d0.toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})+'</h3>'+clsSumHTML(c.Sm)+clsTable(c.L)+
+      '<p class="hint">Guardado en '+esc(c.where)+(c.where==='Descargas'?' (los datos de cada puesto van dentro del .json de la clasificación; elige una carpeta en ⚙ para guardar también el informe de cada puesto)':' (informe de cada puesto + clasificación y datos .json)')+'. Los puestos siguen en revisión: si corriges impactos, pulsa 🏆 Clasificación otra vez.</p>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="clsDl">⬇ Descargar la clasificación</button><button class="go" id="clsOk">✓ Cerrar</button></div>';
+    $('#clsModal').classList.add('open'); $('#clsOk').onclick=()=>$('#clsModal').classList.remove('open'); $('#clsDl').onclick=()=>{ dl(c.rep,c.nRep); dl(c.js,c.nJs); }; }
+  $('#clsClose').onclick=()=>$('#clsModal').classList.remove('open');
+  $('#clsBtn').onclick=()=>{ if(GP.on){ say('Acaba antes la tirada en marcha',1); return; } saveAll(null,false); };
 
   /* ---------- «¿disparo?» (v25.9): la tarjeta se movió pero no apareció agujero nuevo ---------- */
   function askOpen(p){
@@ -2277,12 +2366,13 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       el.querySelector('.serTot').textContent=p.modInfo?serieGroups(p).map(G=>(G.t.split(' · ')[0])+': '+G.sh.filter(s=>!s.drop).reduce((a,s)=>a+(I?s.ring:s.dec),0)).join(' · '):''; }
   }
   function paintStatus(p){
-    const s=p.m.status(), c=p.el.querySelector('.st');
+    const s=VIEW?(p.m.armed?{st:'ok',txt:'● Contando impactos'}:{st:'wait',txt:p.m.S.phase==='review'?'Revisión':'Parado'}):p.m.status(), c=p.el.querySelector('.st');
     if(c.textContent!==s.txt) c.textContent=s.txt; c.className='chip st '+s.st;
     if(p.el.classList.contains('big')){ const h=p.el.querySelector('.hinfo'), t=p.m.S.detectType==='holes'?p.m.holeInfo():p.m.liveRed; if(h.textContent!==t) h.textContent=t; }
   }
 
   $('#grid').addEventListener('click',e=>{
+    if(VIEW) return;
     const b=e.target.closest('[data-a]'); if(!b) return;
     const p=P.find(x=>x.id===+b.closest('.tile').dataset.id); if(!p) return;
     const a=b.dataset.a, m=p.m;
@@ -2350,7 +2440,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function setBig(p){ P.forEach(x=>{ x.el.classList.toggle('big',x===p); if(x!==p&&x.adjOn) adjSet(x,false); if(x!==p&&(x.uz||1)>1) zoomSet(x,1,0,0); });
     focoUpdate();
     if(p){ const sp=p.el.querySelector('.selP'); sp.innerHTML=P.map(x=>'<option value="'+x.id+'">'+esc('Puesto '+x.n+(x.shooter?' · '+x.shooter:''))+'</option>').join(''); sp.value=String(p.id);
-      p.el.querySelector('.cSync').checked=syncOn(); } if(p){ paint(p); if(p.src.kind==='g2r') ipLoad(p,true); } }
+      p.el.querySelector('.cSync').checked=syncOn(); } if(p){ paint(p); if(p.src.kind==='g2r' && !VIEW) ipLoad(p,true); } }
   // (v1.6) teclado en el ajuste manual: flechas mueven el punto (Mayús ×5), Tab pasa al siguiente, Esc termina
   function adjSet(p,on){ p.adjOn=!!on; p.m.adjust=p.adjOn; p.adjPick=null; p.drag=null; p.el.classList.toggle('adj',p.adjOn); focoUpdate();
     if(on){ p.m.S.showRings=true; msg(p,''); } else persist(p); adjUI(p); }
@@ -2400,8 +2490,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     log('▶ Comienzan todos · '+(min>0?String(min).replace('.',',')+' min':'sin límite de tiempo')+' · aro 1 '+String(v.aro).replace('.',',')+' mm · calibre '+String(v.cal).replace('.',',')+' mm'); };
   $('#allStop').onclick=()=>{
     if(GP.on){ endProgram(); return; }
-    let n=0; P.forEach(p=>{ if(p.m.armed||p.m.S.phase==='running'){ n++; p.m.armed=false; askClose(p); p.preOk=false; focoHold(p,()=>p.m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); }); paint(p); } });
-    if(n){ showEnd(); focoUpdate(); } };
+    const prs=[], parts=[]; P.forEach(p=>{ if(p.m.armed||p.m.S.phase==='running'){ parts.push(p); p.m.armed=false; askClose(p); p.preOk=false; prs.push(focoHold(p,()=>p.m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); })); paint(p); } });
+    if(parts.length){ showEnd(); focoUpdate(); Promise.all(prs).then(()=>saveAll(parts,true)).catch(e=>log('⚠ Guardado automático: '+e.message)); } };
   $('#allNew').onclick=()=>{ const n=P.reduce((a,p)=>a+p.m.S.shots.length,0);
     if(GP.on){ say('Hay una tirada común en marcha: termínala antes (⏹ arriba)',1); return; }
     if(n && !confirm('¿Borrar los disparos de todos los puestos ('+n+' en total)?')) return; P.forEach(p=>{ recStop(p); askClose(p); p.m.clear(); p.m.armed=false; p.preOk=false; p.modInfo=null; persist(p); paint(p); }); };
@@ -2499,7 +2589,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)||p.ledV!==v){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },4000); }
   function focoWant(p){ return (p.inProg && lightState()==='green') || !!p.adjOn || (p.focoHold>0) || !!p.focoPrev
     || (p.el.classList.contains('big') && p.m.S.phase==='review'); }
-  function focoUpdate(){ P.forEach(p=>{ if(p.src.kind!=='g2r') return; const c=ipInfo(p); if(!c||!c.reo) return;
+  function focoUpdate(){ if(VIEW) return; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const c=ipInfo(p); if(!c||!c.reo) return;
     const br=ledBr(p), v=(br>0&&focoWant(p))?br:0; if(p.ledV===v) return; p.ledV=v; ledKeep(p,v); }); }
   // enciende el foco, espera a que la imagen se asiente y hace la tarea (foto, autocalibrado); luego vuelve a lo que toque
   const fxWait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -2577,12 +2667,63 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   wake(); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') wake(); });
   addEventListener('beforeunload',e=>{ P.forEach(persist); if(P.some(p=>p.rec)){ P.forEach(recStop); e.preventDefault(); e.returnValue=''; } });
 
+  /* ---------- (v1.9) PANTALLAS DE LOS PUESTOS ----------
+     El PC central publica cada 0,4 s (si algo cambia, y cada 3 s igualmente) el estado de cada puesto de go2rtc en
+     tirofijo_cam; la tablet de cada puesto abre pc.html?ver=<puesto> y lo muestra sin poder tocar nada. */
+  const PUB={last:'', t:0};
+  function pubState(){
+    const g={ver:PCVER, on:GP.on, phase:GP.phase, light:lightState(), lbl:$('#hLbl').textContent, sub:$('#hSub').textContent, clk:$('#hClk').textContent};
+    const ps={}; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const m=p.m, S=m.S;
+      ps[p.src.name]={n:p.n, shooter:p.shooter||'', cfg:m.save(), phase:S.phase, armed:!!m.armed, inProg:!!p.inProg, ints:!!S.ints, msg:p.msgTxt||'',
+        mod:p.modInfo?{key:p.modInfo.key, name:p.modInfo.name, lbl:p.modInfo.lbl, nSer:p.modInfo.nSer}:null,
+        shots:S.shots.map(s=>({rx:s.rx, ry:s.ry, ring:s.ring, dec:s.dec, dRel:s.dRel, drop:!!s.drop, late:!!s.late, over:!!s.over, manual:!!s.manual, rec:!!s.rec, dud:!!s.dud, ser:s.ser||null}))}; });
+    return {g, p:ps};
+  }
+  function pubTick(){ if(!P.some(p=>p.src.kind==='g2r')) return; const js=JSON.stringify(pubState()), now=Date.now();
+    if(js===PUB.last && now-PUB.t<3000) return; PUB.last=js; PUB.t=now;
+    fetch(CAMSRV+'/pub',{method:'POST', headers:{'Content-Type':'application/json'}, body:js}).catch(()=>{}); }
+
+  function viewApply(p,d){
+    const x=d.p, g=d.g||{}, m=p.m, S=m.S;
+    if(x){ const cj=JSON.stringify(x.cfg||{}); if(cj!==p.vCfg){ p.vCfg=cj; m.load(x.cfg); }
+      S.shots=x.shots||[]; S.phase=x.phase||'idle'; S.ints=!!x.ints; m.armed=!!x.armed; p.inProg=!!x.inProg; p.el.classList.toggle('inprog',p.inProg); p.modInfo=x.mod||null;
+      p.shooter=x.shooter||''; p.el.querySelector('.shooter').value=p.shooter||'Tirador'; p.el.querySelector('.pn').textContent='Puesto '+(x.n||'');
+      if((x.msg||'')!==(p.msgTxt||'')) msg(p,x.msg||'');
+      p.el.querySelector('.vInfo').innerHTML='<b>'+esc(p.shooter||VIEW)+'</b><br>'+(p.modInfo?esc(p.modInfo.key+' · '+p.modInfo.name):'Tirada libre')+'<br>'+
+        esc((TARGETS[S.target]||{name:'Diana de '+S.rings+' aros'}).name)+'<br>aro 1 '+f1(m.targetD())+' mm · calibre '+f1(+S.caliber||0)+' mm';
+      paint(p);
+    } else { p.el.querySelector('.vInfo').innerHTML='<b>'+esc(VIEW)+'</b><br>El PC central todavía no gobierna este puesto.'; }
+    // luces y reloj de la tirada
+    const l=g.on?g.light:null; document.body.classList.toggle('lt-green',l==='green'); document.body.classList.toggle('lt-red',l==='red');
+    document.body.classList.toggle('hudOn',!!g.on); $('#hud').classList.toggle('on',!!g.on);
+    const L=$('#hLt'); L.className='lt '+(l==='green'?'g':l==='red'?'r':'n'); L.textContent=l==='green'?'FUEGO':l==='red'?'ALTO':(g.phase==='paused'?'PAUSA':'SESIÓN');
+    $('#hLbl').textContent=g.lbl||''; $('#hSub').textContent=''; $('#hClk').textContent=g.clk||'';
+    if(p.vOn===true && !g.on) showEnd();
+    else if(l!==p.vL && l){ const b=$('#bigLight'); b.className=''; void b.offsetWidth; b.textContent=l==='green'?'FUEGO':'ALTO'; b.className=(l==='green'?'g':'r')+' fade'; }
+    p.vL=l; p.vOn=!!g.on;
+  }
+  function viewStart(){
+    document.body.classList.add('view'); document.title='Tirofijo · '+VIEW; $('#cfg').classList.add('hide'); $('#g2r').value=location.origin;
+    addPuesto({kind:'g2r', name:VIEW}, VIEW); const p=P[0]; if(!p) return; p.m.viewOnly=true; setBig(p); layout();
+    let last=0, es=null; const st=$('#viewSt');
+    const open=()=>{ try{ if(es) es.close(); }catch(e){} es=new EventSource('http://'+location.hostname+':1985/sub?p='+encodeURIComponent(VIEW));
+      es.onmessage=e=>{ let d; try{ d=JSON.parse(e.data); }catch(err){ return; } last=Date.now(); viewApply(p,d); }; };
+    open(); setInterval(()=>{ const ok=Date.now()-last<7000; st.textContent=ok?'🖥 Gobernado por el PC central':'⚠ Sin conexión con el PC central';
+      st.classList.toggle('err',!ok); if(!ok && Date.now()-last>15000){ last=Date.now()-7000; open(); } },1000);
+    // tocar la pantalla: pantalla completa
+    document.addEventListener('click',()=>{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); });
+  }
+
+  if(VIEW) viewStart();
+  else {
+  setInterval(pubTick,400);
   // arranque: webcams guardadas y, si ya se usó, las cámaras de go2rtc
   try{ (JSON.parse(LS('pc_cams')||'[]')||[]).forEach(s=>addPuesto(s, s.label||'Webcam')); }catch(e){}
   const autoG=LS('pc_auto')==='1' || servedByG2r;     // abierta desde go2rtc: lee las cámaras sola
   if(autoG) readG2r();
   if(P.length || autoG) $('#cfg').classList.add('hide');
   layout();
+  }
 })();
 </script>
 </body>
