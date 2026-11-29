@@ -126,6 +126,9 @@
   .adjRow{display:flex; gap:5px; flex-wrap:wrap;} .adjRow button{font-size:12px; padding:6px 8px;}
   .adjRow button.sel{background:var(--gold); border-color:var(--gold); color:#1a1200;} .adjRow button.cur{border-color:#fff;}
   .tile.adj .stage canvas{cursor:move;}
+  .navP{display:none; gap:4px; align-items:center;} .tile.big .navP{display:flex;} .navP select{font-size:13px; padding:5px 6px; max-width:200px;} .navP button{padding:5px 10px;}
+  .tile.big .stage{overflow:hidden;} .tile.big .stage video,.tile.big .stage canvas{transform-origin:0 0;}
+  .tile.panning .stage canvas{cursor:grabbing !important;}
   .ipc .ipR{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;} .ipc .ipR button{font-size:12px; padding:6px 4px; white-space:normal;}
   .ipc label input[type=range]{width:100%;}
   .fxRow{display:flex; gap:6px; flex-wrap:wrap;} .fxRow button{font-size:12px; padding:6px 8px;}
@@ -200,7 +203,7 @@
 
 <template id="tileTpl">
   <div class="tile">
-    <div class="th"><b class="pn"></b><span class="src"></span><input class="shooter" placeholder="Tirador"><span class="chip st wait">…</span></div>
+    <div class="th"><b class="pn"></b><span class="src"></span><input class="shooter" placeholder="Tirador"><span class="navP"><button data-a="prevP" title="Puesto anterior (RePág)">◀</button><select class="selP" title="Ir a otro puesto"></select><button data-a="nextP" title="Puesto siguiente (AvPág)">▶</button></span><span class="chip st wait">…</span></div>
     <div class="stage"><video muted playsinline autoplay></video><canvas></canvas><div class="badge">PARADO</div><div class="flash"></div>
       <div class="ask"><span class="askTxt"></span><div class="row"><button class="y" data-a="askAdd">➕ Marcar dónde fue</button><button data-a="askZero">0 · fuera</button><button data-a="askNo">✕ No</button></div></div><div class="msg"></div></div>
     <div class="tf">
@@ -221,6 +224,7 @@
     </div>
     <div class="more">
       <button class="go" data-a="ok">✓ Aceptar y volver a la cuadrícula</button>
+      <label class="chk" title="Diana, aros, diámetro del aro 1, calibre, modalidad, láser/cartón, sensibilidad y casillas. La colocación de la diana y la cámara son de cada puesto."><input type="checkbox" class="cSync"> 🔗 Mismos ajustes en todos los puestos (menos la colocación de la diana y la cámara)</label>
       <div class="pre">
         <label>Diámetro aro 1<select class="qAro"><option value="155.5">Pistola aire 10 m · 155,5</option><option value="45.5">Carabina aire 10 m · 45,5</option>
           <option value="154.4">Carabina 50 m · 154,4</option><option value="500">Pistola 25/50 m · 500</option>
@@ -237,9 +241,9 @@
       <label class="lRings" style="display:none">Nº de aros (diana personalizada)<select class="selRings"><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
       <button data-a="adj" class="adjBtn" title="Colocar los aros a mano sobre la diana">✋ Ajustar la diana a mano</button>
       <div class="adjBox"><b style="font-size:13px">✋ Ajuste manual de la diana</b>
-        <div class="hint">Arrastra con el ratón los puntos ①–④ (donde el borde del aro 1 cruza la línea de números) y ⑤ el centro. Para poner uno nuevo, elígelo y haz clic en la imagen. Flechas del teclado: ajuste fino (Mayús ×5) · Tab: siguiente punto.</div>
+        <div class="hint">Arrastra con el ratón los puntos ①–④ (donde el borde del aro 1 cruza la línea de números) y ⑤ el centro. Para poner uno nuevo, elígelo y haz clic en la imagen. Flechas del teclado: ajuste fino (Mayús ×5) · Tab: siguiente punto.<br>🔍 Rueda del ratón: zoom donde está el puntero · arrastra el fondo para moverte · doble clic: zoom 1×.</div>
         <div class="adjRow"><button data-a="aj" data-k="top">① Arr</button><button data-a="aj" data-k="right">② Der</button><button data-a="aj" data-k="bottom">③ Abj</button><button data-a="aj" data-k="left">④ Izq</button><button data-a="aj" data-k="center">⑤ Centro</button></div>
-        <div class="adjRow"><button data-a="ajN" data-dx="-1" data-dy="0">◀</button><button data-a="ajN" data-dx="0" data-dy="-1">▲</button><button data-a="ajN" data-dx="0" data-dy="1">▼</button><button data-a="ajN" data-dx="1" data-dy="0">▶</button><button data-a="ajNext">Sig. punto</button></div>
+        <div class="adjRow"><button data-a="ajN" data-dx="-1" data-dy="0">◀</button><button data-a="ajN" data-dx="0" data-dy="-1">▲</button><button data-a="ajN" data-dx="0" data-dy="1">▼</button><button data-a="ajN" data-dx="1" data-dy="0">▶</button><button data-a="ajNext">Sig. punto</button><button data-a="zoom1" title="Quitar el zoom">🔍 1×</button></div>
         <div class="adjRow"><button data-a="cal">🎯 Auto</button><button data-a="ajRot" title="La diana está girada en la imagen">↻ 90°</button><button data-a="ajClr">Borrar puntos</button><button data-a="adj" class="go">✓ Hecho</button></div>
         <div class="hint adjInfo"></div></div>
       <label>Modalidad<select class="selModal"></select></label>
@@ -252,7 +256,8 @@
         <div class="ipR"><button data-a="ipZ" data-d="-1">Zoom −</button><button data-a="ipZ" data-d="1">Zoom +</button><button data-a="ipAF">Autoenfoque</button>
           <button data-a="ipF" data-d="-1">Enfoque −</button><button data-a="ipF" data-d="1">Enfoque +</button><button data-a="ipLoad" title="Volver a leer los ajustes de la cámara">↻ Leer</button></div>
         <div class="hint ipZT"></div>
-        <label>Foco blanco: <b class="vLed"></b><input type="range" class="ipLed" min="0" max="100" step="5"></label>
+        <label>Brillo del foco blanco: <b class="vLed"></b><input type="range" class="ipLed" min="0" max="100" step="5"></label>
+        <div class="hint">El foco solo se enciende con luz verde, al ajustar la diana, en la revisión de impactos y para las fotos del análisis final (0 = no usarlo).</div>
         <label class="chk"><input type="checkbox" class="ipIr"> Infrarrojos (déjalos apagados: pasan la imagen a blanco y negro)</label>
         <label>Color / blanco y negro<select class="ipDn"><option value="Color">Color (recomendado)</option><option value="Auto">Automático</option><option value="Black&amp;White">Blanco y negro</option></select></label>
         <label>Brillo: <b class="vIp" data-k="bright"></b><input type="range" class="ipImg" data-k="bright" min="0" max="255"></label>
@@ -1170,7 +1175,7 @@ function create(video, overlay){
     if(S.W!==W||S.H!==H){ S.W=W; S.H=H; buildPersp(); resetHoles(); }
     // grosor de línea constante en pantalla: escala entre el lienzo y lo que se ve
     const cw=overlay.clientWidth||W, ch=overlay.clientHeight||H, shown=Math.min(cw, ch*W/H);
-    Z.s=Math.max(0.05, shown/W);
+    Z.s=Math.max(0.05, shown/W)*(E.uz||1);          // (v1.7.1) con el zoom de la rueda, líneas y puntos siguen finos
     return true;
   }
 
@@ -1315,11 +1320,11 @@ function create(video, overlay){
   function cssK(){ const cw=overlay.clientWidth, ch=overlay.clientHeight; return S.W?Math.min(cw/S.W, ch/S.H):1; }
   function perspCss(k,cx,cy){ if(!S.W||!PK.includes(k)) return; const p=cssToCanvas(cx,cy);
     S.persp[k]={x:Math.max(0,Math.min(1,p.x/S.W)), y:Math.max(0,Math.min(1,p.y/S.H))}; S.selP=k; perspChanged(); }
-  function perspNear(cx,cy){ if(!S.W) return null; const p=cssToCanvas(cx,cy), lim=22/cssK(); let bk=null, bd=1e9;
+  function perspNear(cx,cy){ if(!S.W) return null; const p=cssToCanvas(cx,cy), lim=22/(Z.s||cssK()); let bk=null, bd=1e9;
     PK.forEach(k=>{ const q=S.persp[k]; if(!q) return; const d=Math.hypot(q.x*S.W-p.x, q.y*S.H-p.y); if(d<bd){ bd=d; bk=k; } });
     return bd<=lim?bk:null; }
   function perspNudge(dx,dy){ const q=S.persp[S.selP]; if(!q||!S.W) return false;   // dx, dy en píxeles de la imagen
-    q.x=Math.max(0,Math.min(1,q.x+dx/S.W)); q.y=Math.max(0,Math.min(1,q.y+dy/S.H)); perspChanged(); return true; }
+    const k=E.uz||1; q.x=Math.max(0,Math.min(1,q.x+dx/(S.W*k))); q.y=Math.max(0,Math.min(1,q.y+dy/(S.H*k))); perspChanged(); return true; }   // con zoom, más fino
   function perspNext(){ const ks=PK.filter(k=>S.persp[k]); if(ks.length) S.selP=ks[(ks.indexOf(S.selP)+1)%ks.length]; }
   function perspRot(){ const p=S.persp; if(!(p.top&&p.right&&p.bottom&&p.left)) return false;
     S.persp={top:p.left, right:p.top, bottom:p.right, left:p.bottom, center:p.center}; perspChanged(); return true; }
@@ -1328,7 +1333,7 @@ function create(video, overlay){
     return 'Bordes: '+n+' / 4 · Centro: '+(p.center?'✓':'—')+(n===4&&S.Hf?' — ✓ perspectiva corregida':n?' — faltan bordes':'')+(p[S.selP]?' · Flechas mueven: '+PNAME[S.selP]:''); }
   function setRings(n){ n=Math.max(5,Math.min(10,Math.round(+n)||10)); if(S.rings===n) return; S.rings=n; rescoreAll(); resetHoles(); }
 
-  Object.assign(E,{ perspCss, perspNear, perspNudge, perspNext, perspRot, perspClear, perspInfo, setRings, adjust:false,
+  Object.assign(E,{ perspCss, perspNear, perspNudge, perspNext, perspRot, perspClear, perspInfo, setRings, adjust:false, uz:1,
     parseCal, step, status, totals, save, load, setTarget, setModal, setDetect, setAroCal, targetCenterVid, targetD, autoCalib:runAutoCalib, ringRadii, scoreShot,
     clear(){ S.shots=[]; HD.recent=[]; resetHoles(); ASK.evt=null; ASK.okOff=null; FX.A=null; FX.res=null; FX.sug=[]; FX.msg=''; S.phase='idle'; }, addZero,
     // sesión: «running» mientras se tira; «review» al terminar (números, recuperados y dudosos a la vista)
@@ -1531,7 +1536,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v1.7', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v1.8', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1624,7 +1629,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const key=src.kind==='g2r' ? 'g2r:'+src.name : 'cam:'+(src.label||src.deviceId);
     if(P.some(p=>p.key===key)) return;
     const el=$('#tileTpl').content.firstElementChild.cloneNode(true);
-    const p={id:++seq, key, src, label:label||src.name, el, video:el.querySelector('video'), canvas:el.querySelector('canvas')};
+    const p={id:++seq, key, src, label:label||src.name, el, video:el.querySelector('video'), canvas:el.querySelector('canvas'), stage:el.querySelector('.stage')};
     p.m=TirofijoMotor.create(p.video, p.canvas);
     try{ const o=JSON.parse(LS(cfgKey(p))||'null'); if(o){ p.m.load(o.m); p.shooter=o.shooter||''; } }catch(e){}
     p.m.onShot=sh=>onShot(p,sh);
@@ -1643,41 +1648,54 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     // selectores de la vista ampliada
     const st=el.querySelector('.selTarget');
     st.innerHTML=Object.entries(TARGETS).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('')+'<option value="custom">Personalizada</option>';
-    st.onchange=()=>{ p.m.setTarget(st.value); preFill(p); persist(p); paint(p); };
-    const sr=el.querySelector('.selRings'); sr.onchange=()=>{ p.m.setRings(sr.value); persist(p); paint(p); };
+    st.onchange=()=>{ p.m.setTarget(st.value); preFill(p); persist(p); paint(p); syncFrom(p); };
+    const sr=el.querySelector('.selRings'); sr.onchange=()=>{ p.m.setRings(sr.value); persist(p); paint(p); syncFrom(p); };
+    const sp=el.querySelector('.selP'); sp.onchange=()=>{ const q=P.find(x=>x.id===+sp.value); if(q) bigGo(p,0,q); };
+    const cS=el.querySelector('.cSync'); cS.checked=syncOn(); cS.onchange=()=>{ LS('pc_sync',cS.checked?'1':'0'); if(cS.checked) syncFrom(p); };
     const sm=el.querySelector('.selModal');
     sm.innerHTML=Object.entries(MODALS).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('');
-    sm.onchange=()=>{ p.m.setModal(sm.value); preFill(p); persist(p); paint(p); };
-    const ss=el.querySelector('.selSens'); ss.oninput=()=>{ p.m.S.holeSens=+ss.value; persist(p); paint(p); };
+    sm.onchange=()=>{ p.m.setModal(sm.value); preFill(p); persist(p); paint(p); syncFrom(p); };
+    const ss=el.querySelector('.selSens'); ss.oninput=()=>{ p.m.S.holeSens=+ss.value; persist(p); paint(p); }; ss.onchange=()=>syncFrom(p);
     // diámetro real del aro 1 y calibre (v25.6): se confirman antes de cada sesión
     [['.qAro','.qAroMm'],['.qCal','.qCalMm']].forEach(([sel,inp])=>{ const S_=el.querySelector(sel), I_=el.querySelector(inp);
-      S_.onchange=()=>{ I_.style.display=S_.value==='otro'?'':'none'; if(S_.value==='otro') I_.focus(); else preApply(p,true); };
-      I_.onchange=()=>preApply(p,true); });
+      S_.onchange=()=>{ I_.style.display=S_.value==='otro'?'':'none'; if(S_.value==='otro') I_.focus(); else if(preApply(p,true)!==false) syncFrom(p); };
+      I_.onchange=()=>{ if(preApply(p,true)!==false) syncFrom(p); }; });
     p.preOk=false; preFill(p);
     p.m.onBig=()=>{ msg(p,'⚠ Los impactos se ven más grandes que el calibre: revisa calibre y diámetro real del aro 1'); setTimeout(()=>msg(p,''),9000); };
     if(src.kind!=='cam') el.querySelector('.qcamT').textContent='Enfoque y exposición se ajustan en la propia cámara IP.';
     if(src.kind==='g2r') ipWire(p);
     if(src.kind==='g2r'){ p.photoSrc=G2R_PHOTO.get(src.name)||null; }
     const cO=el.querySelector('.cOut'), cA=el.querySelector('.cAsk');
-    cO.onchange=()=>{ p.m.S.countOut=cO.checked; p.m.resetRef(); persist(p); };
-    cA.onchange=()=>{ p.m.S.askShot=cA.checked; if(!cA.checked) askClose(p); persist(p); };
-    const cF=el.querySelector('.cFx'); cF.onchange=()=>{ p.m.S.fxOn=cF.checked; persist(p); };
+    cO.onchange=()=>{ p.m.S.countOut=cO.checked; p.m.resetRef(); persist(p); syncFrom(p); };
+    cA.onchange=()=>{ p.m.S.askShot=cA.checked; if(!cA.checked) askClose(p); persist(p); syncFrom(p); };
+    const cF=el.querySelector('.cFx'); cF.onchange=()=>{ p.m.S.fxOn=cF.checked; persist(p); syncFrom(p); };
     // marcar / quitar impactos a mano en la vista ampliada
     // (v1.6) ajuste manual de la diana: arrastrar los puntos, o colocar el elegido con un clic
-    p.canvas.addEventListener('pointerdown',e=>{ if(!p.adjOn||e.button!==0) return; const r=p.canvas.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
-      if(p.adjPick){ p.m.perspCss(p.adjPick,x,y); p.adjPick=null; p.drag=null; adjUI(p); persist(p); return; }
-      const k=p.m.perspNear(x,y); if(!k) return; p.m.S.selP=k; p.drag=k; try{ p.canvas.setPointerCapture(e.pointerId); }catch(err){} adjUI(p); });
-    p.canvas.addEventListener('pointermove',e=>{ if(!p.adjOn||!p.drag) return; const r=p.canvas.getBoundingClientRect();
-      p.m.perspCss(p.drag,e.clientX-r.left,e.clientY-r.top); adjUI(p); });
-    const dragEnd=()=>{ if(p.drag){ p.drag=null; persist(p); adjUI(p); } };
+    // (v1.7.1) con zoom (rueda del ratón): arrastrar el fondo mueve la vista; las coordenadas se pasan a las del lienzo sin zoom
+    const cxy=e=>{ const r=p.canvas.getBoundingClientRect(), k=p.canvas.clientWidth/(r.width||1); return {x:(e.clientX-r.left)*k, y:(e.clientY-r.top)*k}; };
+    p.canvas.addEventListener('pointerdown',e=>{ if(!el.classList.contains('big')) return; const {x,y}=cxy(e); p.panMoved=false;
+      if(p.adjOn && e.button===0 && p.adjPick){ p.m.perspCss(p.adjPick,x,y); p.adjPick=null; p.drag=null; adjUI(p); persist(p); return; }
+      const k=(p.adjOn && e.button===0)?p.m.perspNear(x,y):null;
+      if(k){ p.m.S.selP=k; p.drag=k; try{ p.canvas.setPointerCapture(e.pointerId); }catch(err){} adjUI(p); return; }
+      if((e.button===1 || (e.button===0 && !e.shiftKey && !p.addNext)) && (p.uz||1)>1){ e.preventDefault(); p.pan={x:e.clientX, y:e.clientY, tx:p.tx, ty:p.ty}; el.classList.add('panning');
+        try{ p.canvas.setPointerCapture(e.pointerId); }catch(err){} } });
+    p.canvas.addEventListener('pointermove',e=>{
+      if(p.pan){ const dx=e.clientX-p.pan.x, dy=e.clientY-p.pan.y; if(Math.abs(dx)+Math.abs(dy)>3) p.panMoved=true; zoomSet(p,p.uz,p.pan.tx+dx,p.pan.ty+dy); return; }
+      if(!p.adjOn||!p.drag) return; const {x,y}=cxy(e); p.m.perspCss(p.drag,x,y); adjUI(p); });
+    const dragEnd=()=>{ if(p.pan){ p.pan=null; el.classList.remove('panning'); } if(p.drag){ p.drag=null; persist(p); adjUI(p); } };
     p.canvas.addEventListener('pointerup',dragEnd); p.canvas.addEventListener('pointercancel',dragEnd);
+    p.canvas.addEventListener('wheel',e=>{ if(!el.classList.contains('big')) return; e.preventDefault();
+      const r=p.stage.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top, s0=p.uz||1, s1=Math.max(1,Math.min(10,s0*Math.exp(-e.deltaY*0.0018)));
+      zoomSet(p,s1, mx-(mx-(p.tx||0))*s1/s0, my-(my-(p.ty||0))*s1/s0); },{passive:false});
+    p.canvas.addEventListener('dblclick',e=>{ if(el.classList.contains('big')&&!p.adjPick) zoomSet(p,1,0,0); });
     p.canvas.addEventListener('click',e=>{ const r=p.canvas.getBoundingClientRect();
-      if(p.adjOn) return;
-      if(p.addNext){ askClose(p); p.m.addShotCss(e.clientX-r.left,e.clientY-r.top); persist(p); return; }   // tras «¿disparo?» → ➕
+      if(p.adjOn||p.panMoved){ p.panMoved=false; return; }
+      const q=cxy(e);
+      if(p.addNext){ askClose(p); p.m.addShotCss(q.x,q.y); persist(p); return; }   // tras «¿disparo?» → ➕
       if(!el.classList.contains('big')||!e.shiftKey) return;
-      p.m.addShotCss(e.clientX-r.left,e.clientY-r.top); persist(p); });
-    p.canvas.addEventListener('contextmenu',e=>{ if(!el.classList.contains('big')) return; e.preventDefault(); if(p.adjOn) return; const r=p.canvas.getBoundingClientRect();
-      if(p.m.delNearCss(e.clientX-r.left,e.clientY-r.top)) paint(p); });
+      p.m.addShotCss(q.x,q.y); persist(p); });
+    p.canvas.addEventListener('contextmenu',e=>{ if(!el.classList.contains('big')) return; e.preventDefault(); if(p.adjOn) return; const q=cxy(e);
+      if(p.m.delNearCss(q.x,q.y)) paint(p); });
     P.push(p); renumber(); $('#grid').appendChild(el); paint(p); layout(); connect(p);
   }
   function removePuesto(p){ clearInterval(p.ledT); if(p.inProg){ p.inProg=false; } recStop(p); closeMedia(p); p.el.remove(); P.splice(P.indexOf(p),1); renumber(); layout(); saveList(); }
@@ -1765,16 +1783,13 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   let lastLight=null;
   // (v1.7) al acabar la tirada: luz roja (ALTO) un momento en grande
   function showEnd(){ const b=$('#bigLight'); b.className=''; void b.offsetWidth; b.textContent='ALTO'; b.className='r fade'; }
-  // (v1.7) foco blanco de las cámaras Reolink: encendido con luz verde; apagado con luz roja y al acabar
-  function focoLight(l){ P.forEach(p=>{ if(p.src.kind!=='g2r') return; const c=ipInfo(p); if(!c||!c.reo) return;
-    if(l==='green'){ if(p.inProg) ledKeep(p,ledBr(p)); } else if(p.ledT||l===null||p.inProg) ledKeep(p,0); }); }
   function lightUI(){
     const l=lightState();
     if(l){ const last=GP.lh[GP.lh.length-1], i=GP.isMod?GP.mi:-1; if(!last||last.c!==l||last.i!==i) GP.lh.push({t:performance.now(), c:l, i}); }
     document.body.classList.toggle('lt-green',l==='green'); document.body.classList.toggle('lt-red',l==='red');
     const L=$('#hLt'); L.className='lt '+(l==='green'?'g':l==='red'?'r':'n'); L.textContent=l==='green'?'FUEGO':l==='red'?'ALTO':(GP.phase==='paused'?'PAUSA':'SESIÓN');
     // semáforo grande: al cambiar se ve fuerte y luego se atenúa para no tapar los puestos
-    if(l!==lastLight){ focoLight(l); lastLight=l; const b=$('#bigLight'); b.className=''; void b.offsetWidth; if(l){ b.textContent=l==='green'?'FUEGO':'ALTO'; b.className=(l==='green'?'g':'r')+' fade'; } }
+    if(l!==lastLight){ lastLight=l; focoUpdate(); const b=$('#bigLight'); b.className=''; void b.offsetWidth; if(l){ b.textContent=l==='green'?'FUEGO':'ALTO'; b.className=(l==='green'?'g':'r')+' fade'; } }
   }
   function hudUI(){
     const h=$('#hud'); h.classList.toggle('on',GP.on);
@@ -1800,7 +1815,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(GP.isMod && S.modal==='avancarga') m.setModal('issf');
     if(!GP.isMod) S.shotLimit=(+RT.maxShots>0)?+RT.maxShots:(S.modal==='avancarga'?13:0);
     m.clear(); S.ints=GP.isMod; S.showRings=false; p.modInfo=GP.info; m.armed=false; askClose(p);
-    m.sessionStart();                                         // foto inicial para el análisis final
+    focoHold(p,()=>m.sessionStart());                         // foto inicial para el análisis final (con el foco encendido)
     if(GP.phase==='running'){ m.armed=true; recGo(p); }
     paint(p);
   }
@@ -1869,12 +1884,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function endProgram(){
     if(!GP.on) return; clearTickG(); const parts=progParts();
     GP.on=false; GP.phase='done'; beepG(880,0.15); setTimeout(()=>beepG(880,0.15),180); setTimeout(()=>beepG(1200,0.3),380);
-    parts.forEach(p=>leaveProg(p)); hudUI(); showEnd(); focoLight(null); log('Tirada terminada');
+    parts.forEach(p=>leaveProg(p)); hudUI(); showEnd(); focoUpdate(); log('Tirada terminada');
     say('Tirada terminada: revisa cada puesto (⛶) y guárdala con 💾');
   }
   function leaveProg(p){
     p.inProg=false; p.el.classList.remove('inprog'); p.m.armed=false; askClose(p); p.preOk=false;
-    p.m.sessionEnd().then(()=>{ recStop(p); paint(p); persist(p); }); paint(p);
+    focoHold(p,()=>p.m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); }); paint(p);
   }
   // panel del programa
   function progUI(){
@@ -2236,6 +2251,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   }
   function paint(p){
     const T=p.m.totals(), S=p.m.S, el=p.el;
+    if(p.focoPh!==S.phase){ p.focoPh=S.phase; focoUpdate(); }    // revisión de impactos: foco encendido en la vista grande
     const I=!!S.ints;                                           // modalidades: enteros, sin décimas
     el.querySelector('.last').textContent=T.last?(T.last.late?'✕':I?String(T.last.ring):f1(T.last.dec)):'—';
     el.querySelector('.tot').textContent=I?String(T.sumInt):f1(T.sum);
@@ -2271,14 +2287,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const p=P.find(x=>x.id===+b.closest('.tile').dataset.id); if(!p) return;
     const a=b.dataset.a, m=p.m;
     if(a==='arm'){ if(!arm(p,!m.armed) && !p.el.classList.contains('big')) setBig(p); }
-    else if(a==='preGo'){ if(preApply(p)){ p.preOk=true; p.el.classList.remove('needPre'); if(GP.on){ msg(p,'🚦 Entra en la tirada común'); setTimeout(()=>msg(p,''),2500); joinProg(p); hudUI(); } else arm(p,true); } }
+    else if(a==='preGo'){ if(preApply(p)){ syncFrom(p); p.preOk=true; p.el.classList.remove('needPre'); if(GP.on){ msg(p,'🚦 Entra en la tirada común'); setTimeout(()=>msg(p,''),2500); joinProg(p); hudUI(); } else arm(p,true); } }
     else if(['focusC','af','mf','expM','expP'].includes(a)){ camCmd(p,a); }
     else if(a==='askAdd'){ p.addNext=true; clearTimeout(p.askT); p.el.classList.add('adding'); p.el.querySelector('.askTxt').innerHTML='<b>Haz clic en la diana donde fue el disparo</b>';
       p.askT=setTimeout(()=>askClose(p),25000); return; }
     else if(a==='askZero'){ askClose(p); m.addZero(); persist(p); }
     else if(a==='askNo'){ askClose(p); }
     else if(a==='fin'){ if(p.inProg){ if(!confirm('¿Sacar a '+(p.shooter||'Puesto '+p.n)+' de la tirada común y terminar la suya?')) return; leaveProg(p); }
-      else { m.armed=false; askClose(p); p.preOk=false; if(m.S.phase==='running'||p.rec) m.sessionEnd().then(()=>{ recStop(p); paint(p); persist(p); }); } }
+      else { m.armed=false; askClose(p); p.preOk=false; if(m.S.phase==='running'||p.rec) focoHold(p,()=>m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); }); } }
     else if(a==='rings'){ m.S.showRings=m.S.showRings===false; persist(p); }
     else if(a==='save'){ saveSession(p); return; }
     else if(a==='ok'){ persist(p); setBig(null); return; }
@@ -2287,20 +2303,23 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(a==='fxSug'){ m.fxAddSug(); persist(p); }
     else if(a==='redl'){ if(p.lastSave){ dl(p.lastSave.rep,p.lastSave.nRep); dl(p.lastSave.json,p.lastSave.nJson); } return; }
     else if(a==='repLast'){ if(p.lastRep) repView(p.lastRep); else { repList(); } return; }
-    else if(a==='cal'){ msg(p,'Analizando la diana…'); setTimeout(()=>{ const r=m.autoCalib();
-      msg(p, r.ok ? '🎯 '+r.name+(r.hint?' · '+r.hint:'')+' · comprueba los aros' : '🎯 '+r.msg);
+    else if(a==='cal'){ msg(p,'Analizando la diana…');                // (v1.8) con el foco encendido mientras se analiza
+      focoHold(p,()=>fxWait(30).then(()=>{ const r=m.autoCalib(); if(r.ok){ if(!p.el.classList.contains('big')) setBig(p); if(!p.adjOn) adjSet(p,true); else adjUI(p); } return r; })).then(r=>{   // (v1.7.1) tras el autocalibrado, ajuste manual
+      msg(p, r.ok ? '🎯 '+r.name+(r.hint?' · '+r.hint:'')+' · ajusta los puntos si hace falta (rueda del ratón: zoom)' : '🎯 '+r.msg);
       if(r.ok && p.src.kind==='cam') setTimeout(()=>camCmd(p,'focusC'),300);
-      setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('🎯')) msg(p,''); },6000); persist(p); paint(p); },30); }
+      setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('🎯')) msg(p,''); },6000); persist(p); paint(p); }); }
     else if(a==='adj'){ adjSet(p,!p.adjOn); }
     else if(a==='aj'){ const k=b.dataset.k; p.adjPick=p.adjPick===k?null:k; if(m.S.persp[k]) m.S.selP=k; adjUI(p); return; }
     else if(a==='ajN'){ if(m.perspNudge(+b.dataset.dx,+b.dataset.dy)) persist(p); adjUI(p); return; }
     else if(a==='ajNext'){ m.perspNext(); adjUI(p); return; }
+    else if(a==='zoom1'){ zoomSet(p,1,0,0); return; }
+    else if(a==='prevP'||a==='nextP'){ bigGo(p,a==='prevP'?-1:1); return; }
     else if(a==='ajRot'){ if(m.perspRot()) persist(p); else msg(p,'↻ 90° necesita los 4 bordes'); adjUI(p); }
     else if(a==='ajClr'){ if(confirm('¿Borrar los puntos de la diana? Vuelve a la diana centrada.')){ m.perspClear(); p.adjPick=null; persist(p); } }
     else if(a==='ipZ'||a==='ipF'){ ipZoomFocus(p,a==='ipZ'?'zoom':'focus',+b.dataset.d); return; }
     else if(a==='ipAF'){ ipAF(p); return; }
     else if(a==='ipLoad'){ ipLoad(p); return; }
-    else if(a==='type'){ m.setDetect(m.S.detectType==='laser'?'holes':'laser'); persist(p); }
+    else if(a==='type'){ m.setDetect(m.S.detectType==='laser'?'holes':'laser'); persist(p); syncFrom(p); }
     else if(a==='undo'){ if(m.undo()) persist(p); }
     else if(a==='new'){ if(!m.S.shots.length || confirm('¿Borrar los '+m.S.shots.length+' disparos de '+(p.shooter||'Puesto '+p.n)+'?')){ recStop(p); askClose(p); m.clear(); m.armed=false; p.preOk=false; persist(p); } }
     else if(a==='big'){ setBig(p.el.classList.contains('big')?null:p); }
@@ -2308,13 +2327,36 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(a==='remove'){ if(confirm('¿Quitar '+p.label+' de la galería?')){ setBig(null); removePuesto(p); } return; }
     paint(p);
   });
-  function setBig(p){ P.forEach(x=>{ x.el.classList.toggle('big',x===p); if(x!==p&&x.adjOn) adjSet(x,false); }); if(p){ paint(p); if(p.src.kind==='g2r') ipLoad(p,true); } }
+  // (v1.7.1) zoom de la vista grande (rueda del ratón): vídeo y lienzo se amplían juntos; la vista no se sale de la imagen
+  function zoomSet(p,s,tx,ty){ const st=p.stage, W=st.clientWidth, H=st.clientHeight; s=Math.max(1,Math.min(10,s||1));
+    tx=Math.min(0,Math.max(W*(1-s),tx||0)); ty=Math.min(0,Math.max(H*(1-s),ty||0)); p.uz=s; p.tx=tx; p.ty=ty; p.m.uz=s;
+    const t=s>1?'translate('+tx+'px,'+ty+'px) scale('+s+')':''; p.video.style.transform=t; p.canvas.style.transform=t;
+    if(p.adjOn) adjUI(p); }
+  /* (v1.8) ajustes comunes: lo que se cambia en un puesto pasa a todos, menos la colocación de la diana (persp) y la cámara */
+  const syncOn=()=>LS('pc_sync')!=='0';
+  function syncFrom(p){ if(!syncOn()) return; const A=p.m.S;
+    P.forEach(q=>{ if(q===p||q.inProg) return; const m=q.m, B=m.S;
+      if(B.target!==A.target) m.setTarget(A.target);
+      if(B.modal!==A.modal) m.setModal(A.modal);
+      if(!TARGETS[A.target]) m.setRings(A.rings);
+      m.setAroCal(+A.realmm||m.targetD(), +A.caliber||B.caliber);
+      if(B.detectType!==A.detectType) m.setDetect(A.detectType);
+      ['holeSens','countOut','askShot','fxOn'].forEach(k=>{ B[k]=A[k]; });
+      if(!A.askShot) askClose(q);
+      preFill(q); persist(q); paint(q); }); }
+  // pasar de un puesto a otro en la vista grande (el ajuste manual sigue abierto si lo estaba)
+  function bigGo(p,d,target){ const i=P.indexOf(p); if(i<0||!P.length) return; const q=target||P[(i+d+P.length)%P.length]; if(!q||q===p) return;
+    const adj=!!p.adjOn; persist(p); setBig(q); if(adj) adjSet(q,true); }
+  function setBig(p){ P.forEach(x=>{ x.el.classList.toggle('big',x===p); if(x!==p&&x.adjOn) adjSet(x,false); if(x!==p&&(x.uz||1)>1) zoomSet(x,1,0,0); });
+    focoUpdate();
+    if(p){ const sp=p.el.querySelector('.selP'); sp.innerHTML=P.map(x=>'<option value="'+x.id+'">'+esc('Puesto '+x.n+(x.shooter?' · '+x.shooter:''))+'</option>').join(''); sp.value=String(p.id);
+      p.el.querySelector('.cSync').checked=syncOn(); } if(p){ paint(p); if(p.src.kind==='g2r') ipLoad(p,true); } }
   // (v1.6) teclado en el ajuste manual: flechas mueven el punto (Mayús ×5), Tab pasa al siguiente, Esc termina
-  function adjSet(p,on){ p.adjOn=!!on; p.m.adjust=p.adjOn; p.adjPick=null; p.drag=null; p.el.classList.toggle('adj',p.adjOn);
+  function adjSet(p,on){ p.adjOn=!!on; p.m.adjust=p.adjOn; p.adjPick=null; p.drag=null; p.el.classList.toggle('adj',p.adjOn); focoUpdate();
     if(on){ p.m.S.showRings=true; msg(p,''); } else persist(p); adjUI(p); }
   function adjUI(p){ const el=p.el; if(!p.adjOn) return; const S=p.m.S;
     el.querySelectorAll('.adjRow [data-k]').forEach(b=>{ b.classList.toggle('sel',p.adjPick===b.dataset.k); b.classList.toggle('cur',!p.adjPick&&S.selP===b.dataset.k&&!!S.persp[b.dataset.k]); });
-    el.querySelector('.adjInfo').textContent=p.adjPick?'Haz clic en la imagen para colocar '+{top:'① arriba',right:'② derecha',bottom:'③ abajo',left:'④ izquierda',center:'⑤ centro'}[p.adjPick]:p.m.perspInfo(); }
+    el.querySelector('.adjInfo').textContent=((p.uz||1)>1?'🔍 '+(p.uz).toFixed(1).replace('.',',')+'× · ':'')+(p.adjPick?'Haz clic en la imagen para colocar '+{top:'① arriba',right:'② derecha',bottom:'③ abajo',left:'④ izquierda',center:'⑤ centro'}[p.adjPick]:p.m.perspInfo()); }
   addEventListener('keydown',e=>{
     const p=P.find(x=>x.adjOn&&x.el.classList.contains('big'));
     if(p && !/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||'')){
@@ -2323,6 +2365,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(e.key==='Tab'){ e.preventDefault(); p.m.perspNext(); adjUI(p); return; }
       if(e.key==='Escape'){ adjSet(p,false); paint(p); return; }
     }
+    const bp=P.find(x=>x.el.classList.contains('big'));
+    if(bp && (e.key==='PageUp'||e.key==='PageDown') && !/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||'')){ e.preventDefault(); bigGo(bp,e.key==='PageUp'?-1:1); return; }
     if(e.key==='Escape') setBig(null); });
 
   /* (v1.6.2) aro 1 y calibre comunes, puestos desde el PC central: «▶ Comenzar todos» y la tirada común */
@@ -2356,8 +2400,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     log('▶ Comienzan todos · '+(min>0?String(min).replace('.',',')+' min':'sin límite de tiempo')+' · aro 1 '+String(v.aro).replace('.',',')+' mm · calibre '+String(v.cal).replace('.',',')+' mm'); };
   $('#allStop').onclick=()=>{
     if(GP.on){ endProgram(); return; }
-    let n=0; P.forEach(p=>{ if(p.m.armed||p.m.S.phase==='running'){ n++; p.m.armed=false; askClose(p); p.preOk=false; p.m.sessionEnd().then(()=>{ recStop(p); paint(p); persist(p); }); paint(p); } });
-    if(n){ showEnd(); focoLight(null); } };
+    let n=0; P.forEach(p=>{ if(p.m.armed||p.m.S.phase==='running'){ n++; p.m.armed=false; askClose(p); p.preOk=false; focoHold(p,()=>p.m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); }); paint(p); } });
+    if(n){ showEnd(); focoUpdate(); } };
   $('#allNew').onclick=()=>{ const n=P.reduce((a,p)=>a+p.m.S.shots.length,0);
     if(GP.on){ say('Hay una tirada común en marcha: termínala antes (⏹ arriba)',1); return; }
     if(n && !confirm('¿Borrar los disparos de todos los puestos ('+n+' en total)?')) return; P.forEach(p=>{ recStop(p); askClose(p); p.m.clear(); p.m.armed=false; p.preOk=false; p.modInfo=null; persist(p); paint(p); }); };
@@ -2410,7 +2454,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     e.textContent=I.zf?'Zoom '+I.zf.zoom.pos+' / '+I.zf.zoom.max+' · enfoque '+I.zf.focus.pos+' / '+I.zf.focus.max:'';
     p.el.querySelectorAll('[data-a="ipZ"],[data-a="ipF"],[data-a="ipAF"]').forEach(b=>b.disabled=!I.zf); }
   function ipShow(p){ const I=p.ip||{}, el=p.el;
-    const led=el.querySelector('.ipLed'); led.disabled=!I.led; if(I.led){ const v=I.led.state?(+I.led.bright||0):0; led.value=v; el.querySelector('.vLed').textContent=v?v+' %':'apagado'; } else el.querySelector('.vLed').textContent='—';
+    const led=el.querySelector('.ipLed'); led.disabled=!I.led; if(I.led){ const v=ledBr(p); led.value=v; el.querySelector('.vLed').textContent=v?v+' %':'no se usa'; } else el.querySelector('.vLed').textContent='—';
     const ir=el.querySelector('.ipIr'); ir.disabled=!I.ir; ir.checked=I.ir?I.ir!=='Off':false;
     const dn=el.querySelector('.ipDn'); dn.disabled=!I.isp; if(I.isp) dn.value=I.isp.dayNight;
     el.querySelectorAll('.ipImg').forEach(r=>{ const k=r.dataset.k, v=I.img&&I.img[k]; r.disabled=v==null; if(v!=null) r.value=v;
@@ -2444,21 +2488,32 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
         I.zf.zoom.pos=v.zoom.pos; I.zf.focus.pos=v.focus.pos; ipZT(p); p.m.resetRef(); }catch(e){} },3000); }
   }
   async function ipAF(p){ if(await ipSet(p,[{cmd:'SetAutoFocus',action:0,param:{AutoFocus:{channel:ipCh(p), disable:0}}}],'Autoenfoque activado')) setTimeout(()=>p.m.resetRef(),2500); }
-  // (v1.6.1) el foco blanco encendido a mano se apaga solo al rato (en la RLC-811A a los ~10 s): mientras la galería esté
-  // abierta se vuelve a encender cada 4 s (v1.6.3), y se recuerda por cámara para encenderlo al abrir la galería
-  const ledBody=(p,v)=>[{cmd:'SetWhiteLed',param:{WhiteLed:v?{channel:ipCh(p), state:1, bright:v}:{channel:ipCh(p), state:0}}}];
-  const ledBr=p=>+(LS('pc_ledBr:'+p.src.name)||100);         // brillo del foco cuando se enciende con la luz verde
-  function ledKeep(p,v,noSend){ LS('pc_led:'+p.src.name,String(v||0)); if(v>0) LS('pc_ledBr:'+p.src.name,String(v)); clearInterval(p.ledT); p.ledT=null;
-    if(!noSend) ipCall(p,ledBody(p,v)).catch(()=>{});
-    const I=p.ip=p.ip||{}; I.led=Object.assign(I.led||{},{state:v?1:0},v?{bright:v}:{}); if(p.el.classList.contains('big')) ipShow(p);
-    if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },4000); }
+  // (v1.8) foco blanco de las cámaras Reolink, gobernado por Tirofijo: SOLO encendido con luz verde, durante el ajuste
+  // de la diana (y el autocalibrado), en la revisión de impactos (vista grande) y para las fotos del análisis final.
+  // El resto del tiempo, apagado y con el modo de la cámara en «apagado» (mode 0) para que no se encienda sola por
+  // movimiento de noche. El encendido manual de Reolink se apaga solo a los ~10 s: mientras deba estar encendido se
+  // repite la orden cada 4 s.
+  const ledBody=(p,v)=>[{cmd:'SetWhiteLed',param:{WhiteLed:v?{channel:ipCh(p), mode:0, state:1, bright:v}:{channel:ipCh(p), mode:0, state:0}}}];
+  const ledBr=p=>{ const v=LS('pc_ledBr:'+p.src.name); return v==null?100:+v; };   // 0 = no usar el foco
+  function ledKeep(p,v){ clearInterval(p.ledT); p.ledT=null; ipCall(p,ledBody(p,v)).catch(()=>{});
+    if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)||p.ledV!==v){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },4000); }
+  function focoWant(p){ return (p.inProg && lightState()==='green') || !!p.adjOn || (p.focoHold>0) || !!p.focoPrev
+    || (p.el.classList.contains('big') && p.m.S.phase==='review'); }
+  function focoUpdate(){ P.forEach(p=>{ if(p.src.kind!=='g2r') return; const c=ipInfo(p); if(!c||!c.reo) return;
+    const br=ledBr(p), v=(br>0&&focoWant(p))?br:0; if(p.ledV===v) return; p.ledV=v; ledKeep(p,v); }); }
+  // enciende el foco, espera a que la imagen se asiente y hace la tarea (foto, autocalibrado); luego vuelve a lo que toque
+  const fxWait=ms=>new Promise(r=>setTimeout(r,ms));
+  function focoHold(p,task){ const c=p.src.kind==='g2r'&&ipInfo(p); if(!(c&&c.reo&&ledBr(p)>0)) return Promise.resolve().then(task);
+    const on=p.ledV>0; p.focoHold=(p.focoHold||0)+1; focoUpdate();
+    return (on?Promise.resolve():fxWait(1500)).then(task).finally(()=>{ p.focoHold--; focoUpdate(); }); }
   function ipWire(p){ const el=p.el;
-    const sv=+(LS('pc_led:'+p.src.name)||0);
-    if(sv>0) setTimeout(()=>ledKeep(p,sv),1500);
+    setTimeout(()=>{ p.ledV=undefined; focoUpdate(); },1500);       // al abrir: apagado (salvo que toque encenderlo)
     const led=el.querySelector('.ipLed');
-    led.oninput=()=>{ el.querySelector('.vLed').textContent=+led.value?led.value+' %':'apagado'; };
-    led.onchange=async()=>{ const v=+led.value, I=p.ip||{};
-      if(await ipSet(p,ledBody(p,v), v?'Foco blanco encendido al '+v+' % (se mantiene encendido mientras la galería esté abierta)':'Foco blanco apagado')){ ledKeep(p,v,true); p.m.resetRef(); } };
+    led.oninput=()=>{ el.querySelector('.vLed').textContent=+led.value?led.value+' %':'no se usa'; };
+    led.onchange=()=>{ const v=+led.value; LS('pc_ledBr:'+p.src.name,String(v));
+      ipSay(p, v?'Foco al '+v+' % · se enciende 5 s para verlo':'El foco no se usará en este puesto');
+      clearTimeout(p.focoPrevT); p.focoPrev=v>0; p.ledV=null; focoUpdate();
+      p.focoPrevT=setTimeout(()=>{ p.focoPrev=false; focoUpdate(); },5000); p.m.resetRef(); };
     const ir=el.querySelector('.ipIr');
     ir.onchange=async()=>{ const st=ir.checked?'Auto':'Off';
       if(await ipSet(p,[{cmd:'SetIrLights',action:0,param:{IrLights:{channel:ipCh(p), state:st}}}], ir.checked?'Infrarrojos automáticos (de noche la imagen pasa a blanco y negro)':'Infrarrojos apagados')) (p.ip||{}).ir=st; else ir.checked=!ir.checked; };
