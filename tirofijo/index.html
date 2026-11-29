@@ -835,7 +835,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v27.8', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v27.9', APPDATE='29-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1306,7 +1306,7 @@
       try{
         const ac=new AbortController(), t=setTimeout(()=>ac.abort(),2000);
         const r=await fetch('/api/streams',{signal:ac.signal}); clearTimeout(t);
-        if(r.ok){ const names=Object.keys(await r.json()).filter(n=>!/\s+foto$/i.test(n)); $('#galCodeRow').style.display='none';   // (v27.4) «Puesto N foto» no es un puesto
+        if(r.ok){ const names=Object.keys(await r.json()).filter(n=>!/\s+(foto|pantalla)$/i.test(n)); $('#galCodeRow').style.display='none';   // (v27.4) «Puesto N foto» no es un puesto
           $('#suStatus').textContent=names.length?'Elige tu puesto:':'El PC de la galería no tiene cámaras configuradas.';
           $('#galList').innerHTML=names.map(n=>'<button class="galItem free" data-src="'+esc(n)+'"><span>'+esc(n)+'</span><small>cable</small></button>').join('');
           galCentral().then(c=>{ if(c) $('#galList').querySelectorAll('.galItem').forEach(b=>{ if(c.has(b.dataset.src)) b.querySelector('small').textContent='🖥 máster'; }); });
@@ -1345,7 +1345,8 @@
     if(!auto){ try{ localStorage.setItem(MIP,src); }catch(e){} }      // (v27.6) esta tablet es de ese puesto
     const c=await galCentral(), gov=!!(c&&c.has(src));
     try{
-      const g=await pullGo2rtc('',src); GAL.pc=g.pc; GAL.src=src; watchGalPc(g.pc);
+      GAL.src=src; GAL.vsrc=gov?await galScreenSrc(src):src;
+      const g=await pullGo2rtc('',GAL.vsrc); GAL.pc=g.pc; watchGalPc(g.pc);
       video.srcObject=g.stream; await video.play().catch(()=>{});
       S.puesto='d:'+src; LINK.mode='direct'; VQ.lastFrame=performance.now();
       $('#startup').style.display='none'; beginSession(); LINK.active=true; puestoApply();
@@ -1355,6 +1356,10 @@
   /* (v27.5) PUESTO GOBERNADO POR EL PC CENTRAL (Tirofijo PC): el PC detecta y lo maneja todo; esta pantalla recibe
      en directo la diana, los impactos, la puntuación, las luces y el reloj, con el aspecto de la app y sin controles */
   let GOV=null;
+  /* (v27.9) pantalla gobernada por el máster: si go2rtc tiene «<puesto> pantalla» (el vídeo secundario, ligero, de la
+     cámara), la tablet usa ese: solo muestra, y así no satura la wifi. La detección la hace el máster con el principal. */
+  async function galScreenSrc(src){
+    try{ const r=await fetch('/api/streams'); const n=Object.keys(await r.json()); const alt=n.find(k=>k.toLowerCase()===(src+' pantalla').toLowerCase()); return alt||src; }catch(e){ return src; } }
   /* (v27.6) la tablet recuerda su puesto; cuando el PC pone ese puesto en «Modo galería», entra sola como pantalla
      gobernada, y solo el PC la devuelve al menú principal (quitándolo de la lista) */
   const MIP='tirofijo_mipuesto';
@@ -1375,7 +1380,7 @@
         const r=await fetch('http://'+location.hostname+':1985/estado'+(mi?'?p='+encodeURIComponent(mi):''),{signal:ac.signal}); clearTimeout(t); j=await r.json(); }catch(e){ return; }
       const gov=(j&&j.g&&j.g.gov)||[]; if(!mi||!gov.includes(mi)) return;
       busy=true;
-      try{ if(S.running && GAL.src===mi) govStart(mi);
+      try{ if(S.running && GAL.src===mi){ const v=await galScreenSrc(mi); if(v!==GAL.vsrc){ GAL.vsrc=v; galDirectReconnect(); } govStart(mi); }
         else if(!S.running && getComputedStyle($('#startup')).display!=='none') await galDirect(mi,true);
         else location.reload(); }
       finally{ busy=false; } },2000);
@@ -1432,7 +1437,7 @@
     if((st==='failed'||st==='disconnected') && GAL.pc===pc) linkLost('Se ha cortado el vídeo de la cámara.'); }); }
   async function galDirectReconnect(){
     try{ if(GAL.pc) GAL.pc.close(); }catch(e){}
-    try{ const g=await pullGo2rtc('',GAL.src); GAL.pc=g.pc; watchGalPc(g.pc); video.srcObject=g.stream; video.play().catch(()=>{}); }catch(e){}
+    try{ const g=await pullGo2rtc('',GAL.vsrc||GAL.src); GAL.pc=g.pc; watchGalPc(g.pc); video.srcObject=g.stream; video.play().catch(()=>{}); }catch(e){}
   }
   $('#suGal').onclick=galOpen; galAuto();
   $('#galFind').onclick=galFind;

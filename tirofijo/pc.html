@@ -1584,7 +1584,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v2.2', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v2.3', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2660,7 +2660,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       const js=await r.json(), all=Object.keys(js);
       G2R_URL.clear(); all.forEach(n=>{ const pr=js[n]&&js[n].producers, u=pr&&pr[0]&&pr[0].url; if(u) G2R_URL.set(n,u); });
       // «Puesto 1 foto» no es un puesto: es el enlace de foto de la cámara de «Puesto 1»
-      const isPh=n=>/\s+foto$/i.test(n), names=all.filter(n=>!isPh(n));
+      const isPh=n=>/\s+foto$/i.test(n), names=all.filter(n=>!isPh(n)&&!/\s+pantalla$/i.test(n));   // (v2.3) «Puesto N pantalla»: vídeo ligero para la tablet
       G2R_PHOTO.clear(); all.filter(isPh).forEach(n=>{ const cam=n.replace(/\s+foto$/i,''); if(all.includes(cam)) G2R_PHOTO.set(cam,n); });
       if(!names.length){ say('go2rtc no tiene cámaras configuradas',1); return; }
       names.forEach(n=>addPuesto({kind:'g2r', name:n}, n));
