@@ -1520,7 +1520,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v1.6', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v1.6.1', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1669,7 +1669,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(p.m.delNearCss(e.clientX-r.left,e.clientY-r.top)) paint(p); });
     P.push(p); renumber(); $('#grid').appendChild(el); paint(p); layout(); connect(p);
   }
-  function removePuesto(p){ if(p.inProg){ p.inProg=false; } recStop(p); closeMedia(p); p.el.remove(); P.splice(P.indexOf(p),1); renumber(); layout(); saveList(); }
+  function removePuesto(p){ clearInterval(p.ledT); if(p.inProg){ p.inProg=false; } recStop(p); closeMedia(p); p.el.remove(); P.splice(P.indexOf(p),1); renumber(); layout(); saveList(); }
   function renumber(){ P.forEach((p,i)=>{ p.n=i+1; p.el.querySelector('.pn').textContent='Puesto '+(i+1); }); }
   function saveList(){ LS('pc_cams', JSON.stringify(P.filter(p=>p.src.kind==='cam').map(p=>p.src))); }
   function msg(p,t){ p.msgTxt=t; const m=p.el.querySelector('.msg'); m.textContent=t; m.classList.toggle('show',!!t); }
@@ -2394,11 +2394,18 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
         I.zf.zoom.pos=v.zoom.pos; I.zf.focus.pos=v.focus.pos; ipZT(p); p.m.resetRef(); }catch(e){} },3000); }
   }
   async function ipAF(p){ if(await ipSet(p,[{cmd:'SetAutoFocus',action:0,param:{AutoFocus:{channel:ipCh(p), disable:0}}}],'Autoenfoque activado')) setTimeout(()=>p.m.resetRef(),2500); }
+  // (v1.6.1) el foco blanco encendido a mano se apaga solo al rato: mientras la galería esté abierta se vuelve a encender
+  // cada 20 s, y se recuerda por cámara para encenderlo al abrir la galería
+  const ledBody=(p,v)=>[{cmd:'SetWhiteLed',param:{WhiteLed:v?{channel:ipCh(p), state:1, bright:v}:{channel:ipCh(p), state:0}}}];
+  function ledKeep(p,v){ LS('pc_led:'+p.src.name,String(v||0)); clearInterval(p.ledT); p.ledT=null;
+    if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },20000); }
   function ipWire(p){ const el=p.el;
+    const sv=+(LS('pc_led:'+p.src.name)||0);
+    if(sv>0) setTimeout(()=>{ ipCall(p,ledBody(p,sv)).then(()=>{ (p.ip=p.ip||{}).led=Object.assign((p.ip||{}).led||{},{state:1,bright:sv}); ipShow(p); }).catch(()=>{}); ledKeep(p,sv); },1500);
     const led=el.querySelector('.ipLed');
     led.oninput=()=>{ el.querySelector('.vLed').textContent=+led.value?led.value+' %':'apagado'; };
     led.onchange=async()=>{ const v=+led.value, I=p.ip||{};
-      if(await ipSet(p,[{cmd:'SetWhiteLed',param:{WhiteLed:v?{channel:ipCh(p), state:1, bright:v}:{channel:ipCh(p), state:0}}}], v?'Foco blanco encendido al '+v+' %':'Foco blanco apagado')){ I.led=Object.assign(I.led||{},{state:v?1:0},v?{bright:v}:{}); p.m.resetRef(); } };
+      if(await ipSet(p,ledBody(p,v), v?'Foco blanco encendido al '+v+' % (se mantiene encendido mientras la galería esté abierta)':'Foco blanco apagado')){ I.led=Object.assign(I.led||{},{state:v?1:0},v?{bright:v}:{}); ledKeep(p,v); p.m.resetRef(); } };
     const ir=el.querySelector('.ipIr');
     ir.onchange=async()=>{ const st=ir.checked?'Auto':'Off';
       if(await ipSet(p,[{cmd:'SetIrLights',action:0,param:{IrLights:{channel:ipCh(p), state:st}}}], ir.checked?'Infrarrojos automáticos (de noche la imagen pasa a blanco y negro)':'Infrarrojos apagados')) (p.ip||{}).ir=st; else ir.checked=!ir.checked; };
