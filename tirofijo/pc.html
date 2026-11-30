@@ -1037,6 +1037,7 @@ function create(video, overlay){
      se hace en cuanto acaba la comparación. Con varios puestos se analiza de uno en uno (PMG) para no bloquear el PC. */
   const PM={on:false, A:null, run:null, n:0, tPrev:0, fails:0, ms:0, st:'', pend:[], paused:false, vid:false, pf:0, tOk:0};
   const pmClose=o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} };
+  const elog=t=>{ try{ if(E.onLog) E.onLog(t); }catch(e){} };
   function pmStart(){ PM.on=false; if(S.detectType!=='holes'||S.fxOn===false||!FX.A) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
   // (v30.1) la tarjeta se mueve en su soporte: la posición actual sale de las fotos y los aros y los impactos la siguen en pantalla
   function pmCurA(A){ const f=A.fix||{dx:0,dy:0}, F=A.F;
@@ -1044,24 +1045,26 @@ function create(video, overlay){
   function pmTrack(){ if(PM.A && HD.R===PM.A.R) HD.curA=pmCurA(PM.A); }
   function pmStop(){ PM.on=false; const r=PM.run; PM.run=null; return r||Promise.resolve(); }
   async function pmLoop(){
-    PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.paused=false; PM.st='📸 Modo foto'; PM.vid=false; PM.pf=0; PM.tOk=performance.now();
+    PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.paused=false; PM.st='📸 Modo foto'; PM.vid=false; PM.pf=0; PM.tOk=performance.now(); PM.lastLog=0;
+    elog('modo foto en marcha · referencia '+FX.A.src+' '+FX.A.w+'×'+FX.A.h+(FX.A.fix?' · centro corregido '+FX.A.fix.mm+' mm':''));
     while(PM.on && S.phase==='running'){
       if(!E.armed){ PM.paused=true; PM.st='📸 Modo foto · en pausa'; await fxSleep(200); PM.tOk=performance.now(); continue; }
       // (v3.0) red de seguridad: si en 8 s no sale ninguna comparación, se vuelve a detectar con el vídeo
-      if(performance.now()-PM.tOk>8000){ PM.on=false; resetHoles(); break; }
+      if(performance.now()-PM.tOk>8000){ PM.on=false; resetHoles(); elog('⚠ modo foto: 8 s sin poder comparar fotos → se detecta con el vídeo'); break; }
       if(PM.paused){ PM.paused=false; const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } PM.tPrev=performance.now(); PM.pend=[]; continue; }   // tras la pausa: referencia nueva
       const tp=performance.now(); PM.st='📸 Foto '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s por foto':'');
       let P=await fxCapture(PM.vid); if(!PM.on||S.phase!=='running'||!E.armed){ pmClose(P); continue; }
       if(!P){ await fxSleep(300); continue; }
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P);                                       // la cámara no dio la foto
-        if(++PM.pf>=2){ PM.vid=true; const A=await fxStart(true); if(A){ PM.A=A; PM.pend=[]; PM.tPrev=performance.now(); FX.A=null; pmTrack(); } }   // (v3.0) se sigue con la imagen del vídeo
+        if(++PM.pf>=2){ PM.vid=true; elog('⚠ la cámara no da la foto → se sigue con la imagen del vídeo'); const A=await fxStart(true); if(A){ PM.A=A; PM.pend=[]; PM.tPrev=performance.now(); FX.A=null; pmTrack(); } }   // (v3.0) se sigue con la imagen del vídeo
         else await fxSleep(300); continue; }
       PM.pf=0;
       if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); if(!P) continue; }
       while(PMG.busy) await fxSleep(15); PMG.busy=true;
       let res=null; try{ res=fxCmp(PM.A,P,true); }catch(e){ res=null; } finally{ PMG.busy=false; }
       PM.ms=Math.round(performance.now()-tp); PM.n++;
-      if(!res){ if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); } } PM.tPrev=tp; continue; }
+      if(!res){ elog('foto '+PM.n+': no se parece a la anterior (¿diana tapada o movida?)'); if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); elog('referencia nueva'); } } PM.tPrev=tp; continue; }
+      if(res.holes.length || performance.now()-PM.lastLog>15000){ PM.lastLog=performance.now(); elog('foto '+PM.n+' ('+res.src+', '+(PM.ms/1000).toFixed(1).replace('.',',')+' s): '+res.holes.length+' agujero'+(res.holes.length===1?'':'s')+' nuevo'+(res.holes.length===1?'':'s')+(res.holes.length?' [cen '+res.holes.map(h=>h.cen).join(',')+']':'')+' · parecido '+res.ncc.toFixed(2)); }
       PM.fails=0; PM.tOk=performance.now();
       const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;           // el disparo fue entre las dos fotos
       const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol;
@@ -1108,7 +1111,7 @@ function create(video, overlay){
     return {nr,nd,sug:FX.sug.length};
   }
   function fxUI(t){ FX.msg=t; if(E.onFx) try{ E.onFx(t); }catch(e){} }
-  async function fxRun(){ if(!FX.A){ fxUI(''); return; } const r=await fxEnd(); if(S.phase!=='review'){ fxUI(''); return; } if(r) fxApply(r); }
+  async function fxRun(){ if(!FX.A){ fxUI(''); return; } const r=await fxEnd(); if(S.phase!=='review'){ fxUI(''); return; } if(r) fxApply(r); if(FX.msg) elog(FX.msg); }
   function resetHoles(){ HD.avg=null; HD.burstSince=0; HD.base=null; HD.prevHalf=null; HD.stableSince=0; HD.quietSince=0; HD.key=''; HD.recent=[]; HD.cands=[]; HD.view=null; }
   function detectHole(){
     if(video.videoWidth===0||!S.W) return null;
@@ -1772,7 +1775,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v3.0', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.1', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1871,6 +1874,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     p.m=TirofijoMotor.create(p.video, p.canvas);
     try{ const o=JSON.parse(LS(cfgKey(p))||'null'); if(o){ p.m.load(o.m); p.shooter=o.shooter||''; } }catch(e){}
     p.m.onShot=sh=>onShot(p,sh);
+    p.m.onLog=t=>log(p.label+': '+t);                          // (v3.1) registro del modo foto y del análisis
     // número máximo de disparos alcanzado: la tirada del puesto se cierra sola (en la común, cuando acaban todos, termina el programa)
     p.m.onEnd=()=>{ msg(p,'Tirada completa ('+p.m.S.shotLimit+' disparos)'); setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('Tirada completa')) msg(p,''); },5000);
       if(p.inProg){ leaveProg(p); if(GP.on && !progParts().length) endProgram(); else hudUI(); }
