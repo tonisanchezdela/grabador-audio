@@ -1270,6 +1270,15 @@ function create(video, overlay){
     if(S.dianaMode==='persp' && S.Hinv){ return applyH(S.Hinv,rx,ry); }
     const {cx,cy,rOuter}=dianaGeom(); return {x:cx+rx*rOuter, y:cy+ry*rOuter};
   }
+  // los aros siguen a la tarjeta si se ha movido: pantalla(calibración) → pantalla(ahora): S∘curA⁻¹∘S⁻¹ (roiToScreen es lineal)
+  function trackT(){
+    if(!(S.detectType==='holes' && HD.R && HD.curA && HD.curA!==AFF_I)) return null;
+    const R=HD.R, Ai=affInv(HD.curA), o=roiToScreen(R,0,0), ux=roiToScreen(R,1,0), uy=roiToScreen(R,0,1);
+    const sx=ux.x-o.x, sy=uy.y-o.y;
+    return [Ai[0], Ai[1]*sx/sy, (Ai[2]+Ai[0]*(-o.x/sx)+Ai[1]*(-o.y/sy))*sx+o.x, Ai[3]*sy/sx, Ai[4], (Ai[5]+Ai[3]*(-o.x/sx)+Ai[4]*(-o.y/sy))*sy+o.y];
+  }
+  // (v30.3) un toque en pantalla (imagen de ahora) → la posición de la calibración, donde se guardan los impactos
+  function untrack(x,y){ const T=trackT(); if(!T) return {x,y}; const u=affApply(affInv(T),x,y); return {x:u.x,y:u.y}; }
   function drawDiana(){
     octx.clearRect(0,0,S.W,S.H);
     if(S.phase==='camera'){ // móvil-cámara remoto: solo cruz central, sin diana
@@ -1281,11 +1290,7 @@ function create(video, overlay){
     }
     const RAD=ringRadii(), NR=RAD.length-1;
     // los aros siguen a la tarjeta si se ha movido en su soporte (modo cartón)
-    let offS=null; if(S.detectType==='holes' && HD.R && HD.curA && HD.curA!==AFF_I){
-      // pantalla(calibración) → pantalla(ahora): S∘curA⁻¹∘S⁻¹ (roiToScreen es lineal)
-      const R=HD.R, Ai=affInv(HD.curA), o=roiToScreen(R,0,0), ux=roiToScreen(R,1,0), uy=roiToScreen(R,0,1);
-      const sx=ux.x-o.x, sy=uy.y-o.y, T=[Ai[0], Ai[1]*sx/sy, (Ai[2]+Ai[0]*(-o.x/sx)+Ai[1]*(-o.y/sy))*sx+o.x, Ai[3]*sy/sx, Ai[4], (Ai[5]+Ai[3]*(-o.x/sx)+Ai[4]*(-o.y/sy))*sy+o.y];
-      offS=1; octx.save(); octx.transform(T[0],T[3],T[1],T[4],T[2],T[5]); }
+    let offS=null; const T=trackT(); if(T){ offS=1; octx.save(); octx.transform(T[0],T[3],T[1],T[4],T[2],T[5]); }
     drawRings(RAD,NR); if(offS) octx.restore();
   }
   function drawRings(RAD,NR){
@@ -1512,13 +1517,13 @@ function create(video, overlay){
   // punto del lienzo (coordenadas CSS dentro del elemento) -> coordenadas del lienzo de trabajo
   function cssToCanvas(cx,cy){ const cw=overlay.clientWidth, ch=overlay.clientHeight, sc=Math.min(cw/S.W, ch/S.H);
     return {x:(cx-(cw-S.W*sc)/2)/sc, y:(cy-(ch-S.H*sc)/2)/sc}; }
-  function addShotCss(cx,cy){ if(!S.W) return null; const p=cssToCanvas(cx,cy);
+  function addShotCss(cx,cy){ if(!S.W) return null; const p=untrack(...Object.values(cssToCanvas(cx,cy)));
     if(FX.sug&&FX.sug.length){ const c0=normToScreen(0,0), e1=normToScreen(1,0), Rs=Math.hypot(e1.x-c0.x,e1.y-c0.y), lim=Math.max(bulletR()*Rs*2.5, 26/(Z.s||1));
       let bi=-1,bd=1e9; FX.sug.forEach((o,i)=>{ const q=normToScreen(o.rx,o.ry), d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){bd=d;bi=i;} });
       if(bi>=0&&bd<=lim){ const s={...FX.sug[bi]}; S.shots.push(s); FX.sug.splice(bi,1); markBest(); if(E.changed) try{ E.changed(); }catch(e){} return s; } }
     const prevT=S.shots.length?S.shots[S.shots.length-1].t:Date.now();
     const s=registerShot(p.x,p.y,{manual:true}); if(S.phase==='review') s.t=prevT; return s; }
-  function delNearCss(cx,cy){ if(!S.W||!S.shots.length) return null; const p=cssToCanvas(cx,cy); let bi=-1,bd=1e9;
+  function delNearCss(cx,cy){ if(!S.W||!S.shots.length) return null; const p=untrack(...Object.values(cssToCanvas(cx,cy))); let bi=-1,bd=1e9;
     S.shots.forEach((s,i)=>{ const q=normToScreen(s.rx,s.ry), d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){ bd=d; bi=i; } });
     if(bi<0||bd>40/(Z.s||1)) return null; const s=S.shots.splice(bi,1)[0]; markBest(); return s; }
 
@@ -1756,7 +1761,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v2.7', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v2.8', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -937,7 +937,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v30.2', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v30.3', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2528,6 +2528,15 @@
     if(S.dianaMode==='persp' && S.Hinv){ return applyH(S.Hinv,rx,ry); }
     const {cx,cy,rOuter}=dianaGeom(); return {x:cx+rx*rOuter, y:cy+ry*rOuter};
   }
+  // los aros siguen a la tarjeta si se ha movido: pantalla(calibración) → pantalla(ahora): S∘curA⁻¹∘S⁻¹ (roiToScreen es lineal)
+  function trackT(){
+    if(!(S.detectType==='holes' && HD.R && HD.curA && HD.curA!==AFF_I)) return null;
+    const R=HD.R, Ai=affInv(HD.curA), o=roiToScreen(R,0,0), ux=roiToScreen(R,1,0), uy=roiToScreen(R,0,1);
+    const sx=ux.x-o.x, sy=uy.y-o.y;
+    return [Ai[0], Ai[1]*sx/sy, (Ai[2]+Ai[0]*(-o.x/sx)+Ai[1]*(-o.y/sy))*sx+o.x, Ai[3]*sy/sx, Ai[4], (Ai[5]+Ai[3]*(-o.x/sx)+Ai[4]*(-o.y/sy))*sy+o.y];
+  }
+  // (v30.3) un toque en pantalla (imagen de ahora) → la posición de la calibración, donde se guardan los impactos
+  function untrack(x,y){ const T=trackT(); if(!T) return {x,y}; const u=affApply(affInv(T),x,y); return {x:u.x,y:u.y}; }
   function drawDiana(){
     octx.clearRect(0,0,S.W,S.H);
     if(S.phase==='camera'){ // móvil-cámara remoto: solo cruz central, sin diana
@@ -2539,11 +2548,7 @@
     }
     const RAD=ringRadii(), NR=RAD.length-1;
     // los aros siguen a la tarjeta si se ha movido en su soporte (modo cartón)
-    let offS=null; if(S.detectType==='holes' && HD.R && HD.curA && HD.curA!==AFF_I){
-      // pantalla(calibración) → pantalla(ahora): S∘curA⁻¹∘S⁻¹ (roiToScreen es lineal)
-      const R=HD.R, Ai=affInv(HD.curA), o=roiToScreen(R,0,0), ux=roiToScreen(R,1,0), uy=roiToScreen(R,0,1);
-      const sx=ux.x-o.x, sy=uy.y-o.y, T=[Ai[0], Ai[1]*sx/sy, (Ai[2]+Ai[0]*(-o.x/sx)+Ai[1]*(-o.y/sy))*sx+o.x, Ai[3]*sy/sx, Ai[4], (Ai[5]+Ai[3]*(-o.x/sx)+Ai[4]*(-o.y/sy))*sy+o.y];
-      offS=1; octx.save(); octx.transform(T[0],T[3],T[1],T[4],T[2],T[5]); }
+    let offS=null; const T=trackT(); if(T){ offS=1; octx.save(); octx.transform(T[0],T[3],T[1],T[4],T[2],T[5]); }
     drawRings(RAD,NR); if(offS) octx.restore();
   }
   function drawRings(RAD,NR){
@@ -3832,6 +3837,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
 
   function handleTap(x,y){
     if(S.phase==='camera'){ focusNow(); return; } // móvil-cámara: tocar = enfocar
+    if(S.addNext||calMode==='rvAdd'||calMode==='rvDel'){ const u=untrack(x,y); x=u.x; y=u.y; }   // (v30.3) donde se toca, aunque la tarjeta se haya movido
     if(S.addNext && S.phase==='running'){ S.addNext=false; askClose(); registerShot(x,y); S.shots[S.shots.length-1].manual=true; diagLog('add'); return; }
     if(calMode==='rvAdd'){ addShotAt(x,y); abInfo(); return; }
     if(calMode==='rvDel'){ delShotAt(x,y); abInfo(); return; }
