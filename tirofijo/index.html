@@ -501,13 +501,13 @@
 
     <div id="hud">
       <div class="row iconrow" style="margin-bottom:10px">
+        <button class="btn" id="btnHome" aria-label="Volver al inicio">🏠</button>
         <button class="btn" id="btnCfg">⚙︎</button>
         <button class="btn" id="btnDiana">◎</button>
         <button class="btn" id="btnTimer">⏱</button>
         <button class="btn" id="btnReport">📄</button>
         <button class="btn" id="btnTorch" style="display:none">🔦</button>
         <button class="btn" id="btnQuick" aria-label="Ajustes rápidos">⚡</button>
-        <button class="btn" id="btnHome" aria-label="Volver al inicio">🏠</button>
       </div>
       <div class="row" style="margin:-4px 0 10px">
         <button class="btn sm" id="btnRings" style="flex:1">◎ Mostrar diana y puntos</button>
@@ -516,7 +516,8 @@
         <button class="btn primary" id="btnStart">▶ Iniciar cámara</button>
       </div>
       <div class="row" id="rowReady" style="display:none">
-        <button class="btn" id="btnType" style="flex:0 0 42%">🔴 Láser ⇄</button>
+        <button class="btn" id="btnType" style="display:none">🔴 Láser ⇄</button>
+        <button class="btn" id="btnAutoCal" style="flex:0 0 42%">🎯 Autocalibrar</button>
         <button class="btn primary" id="btnSession">▶ Nueva sesión</button>
       </div>
       <div class="row" id="rowRun" style="display:none">
@@ -641,7 +642,7 @@
     </div>
     <div class="card" id="cardPersp" style="display:none">
       <h3>Bordes y centro a mano</h3>
-      <p>Si algún aro no coincide después del autocalibrado (o quieres colocarla tú), pulsa «Ajustar sobre la imagen», <b>amplía con dos dedos</b> y toca el borde del aro 1 <b>donde lo cruza la línea de los números</b>: ① arriba, ② derecha, ③ abajo, ④ izquierda, y después el ⑤ centro. Para retocar, elige el punto y muévelo con las flechas. Si la cámara está ladeada, se corrige sola.</p>
+      <p>Después del autocalibrado puedes retocar a mano: pulsa «Ajustar sobre la imagen», <b>amplía con dos dedos</b> y <b>arrastra</b> los 8 puntos del borde del aro 1 (cada 45°) y el del centro hasta que coincidan con tu diana. Las flechas mueven el último punto tocado. Si la cámara está ladeada, se corrige sola.</p>
       <p style="margin-top:8px" id="perspState">Puntos: 0 / 4</p>
       <button class="btn primary" id="pAdjust" style="margin-top:6px">Ajustar sobre la imagen</button>
     </div>
@@ -863,7 +864,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v29.5', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v29.6', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -928,17 +929,19 @@
     for(let r=0;r<3;r++)for(let c=0;c<3;c++) for(let q=0;q<3;q++) H[r][c]+=Hn[r][q]*Tn[q][c];
     return H;
   }
+  // (v29.6) tiradores del aro 1 cada 45° (8) + centro. Destino normalizado de cada uno (radio 1)
+  const PK=['top','tr','right','br','bottom','bl','left','tl'], R2=Math.SQRT1_2;
+  const PDST={top:{x:0,y:-1},tr:{x:R2,y:-R2},right:{x:1,y:0},br:{x:R2,y:R2},bottom:{x:0,y:1},bl:{x:-R2,y:R2},left:{x:-1,y:0},tl:{x:-R2,y:-R2},center:{x:0,y:0}};
+  const PLBL={top:'1',tr:'2',right:'3',br:'4',bottom:'5',bl:'6',left:'7',tl:'8',center:'C'};
   function buildPersp(){
-    const p=S.persp;
-    if(!(p.top&&p.right&&p.bottom&&p.left) || !S.W || !S.H){ S.Hf=null; S.Hinv=null; return; }
-    const src=[p.top,p.right,p.bottom,p.left].map(o=>({x:o.x*S.W,y:o.y*S.H}));
-    // destino: borde exterior (radio 1) arriba, derecha, abajo, izquierda
-    const dst=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+    const p=S.persp, ks=PK.filter(k=>p[k]);
+    if(ks.length<4 || !S.W || !S.H){ S.Hf=null; S.Hinv=null; return; }
+    const src=ks.map(k=>({x:p[k].x*S.W,y:p[k].y*S.H})), dst=ks.map(k=>PDST[k]), w=ks.map(()=>1);
     if(p.center){
-      // con centro marcado: el centro manda (peso alto) y los bordes se ajustan lo mejor posible
-      src.push({x:p.center.x*S.W, y:p.center.y*S.H}); dst.push({x:0,y:0});
-      S.Hf=homographyLS(src,dst,[1,1,1,1,25]);
-    } else S.Hf=homography(src,dst);   // imagen -> normalizado
+      // con centro marcado: el centro pesa más y los bordes se ajustan lo mejor posible (mínimos cuadrados)
+      src.push({x:p.center.x*S.W, y:p.center.y*S.H}); dst.push({x:0,y:0}); w.push(ks.length>4?8:25);
+      S.Hf=homographyLS(src,dst,w);
+    } else S.Hf = ks.length===4 ? homography(src,dst) : homographyLS(src,dst,w);   // imagen -> normalizado
     S.Hinv=inv3(S.Hf);                // normalizado -> imagen
   }
 
@@ -1467,7 +1470,7 @@
     const sc=Math.min(S.W/vw,S.H/vh), ox=(S.W-vw*sc)/2, oy=(S.H-vh*sc)/2;
     return {x:(ox+o.x*vw*sc)/S.W, y:(oy+o.y*vh*sc)/S.H}; }
   function govGeom(){ if(!GOV||!GOV.cfgO) return; const c=GOV.cfgO, p=c.persp||{};
-    S.persp={}; ['top','right','bottom','left','center'].forEach(k=>{ S.persp[k]=p[k]?govFrame(p[k]):null; });
+    S.persp={}; ['top','tr','right','br','bottom','bl','left','tl','center'].forEach(k=>{ S.persp[k]=p[k]?govFrame(p[k]):null; });
     if(c.center) S.center=govFrame(c.center); if(c.edge) S.edge=govFrame(c.edge);
     S.showRings=false; GOV.geo=[video.videoWidth,video.videoHeight,S.W,S.H].join(); buildPersp(); }
   function govApply(d){
@@ -2368,12 +2371,18 @@
     }
     if(S.dianaMode==='calib'){ if(S.center)mark(S.center.x*S.W,S.center.y*S.H,'#3fb950','C'); if(S.edge)mark(S.edge.x*S.W,S.edge.y*S.H,'#d29922','B'); }
     if(S.dianaMode==='persp'){ const p=S.persp;
-      [['top','①'],['right','②'],['bottom','③'],['left','④'],['center','⑤']].forEach(([k,t])=>{
-        if(!p[k]) return; const sel=$('#adjustBar').classList.contains('open') && S.selP===k;
+      const adj=$('#adjustBar').classList.contains('open') && $('#adjustBar').dataset.kind==='persp';
+      [...PK,'center'].forEach(k=>{
+        if(!p[k]) return; const sel=adj && S.selP===k;
         const x=p[k].x*S.W, y=p[k].y*S.H;
+        if(adj){ // tiradores para arrastrar (tamaño fijo en pantalla aunque se amplíe)
+          const r=(sel?13:11)/Z.s; octx.beginPath(); octx.arc(x,y,r,0,7); octx.fillStyle=sel?'rgba(255,255,255,.28)':'rgba(210,153,34,.22)'; octx.fill();
+          octx.lineWidth=2/Z.s; octx.strokeStyle=sel?'#ffffff':'#d29922'; octx.stroke();
+          octx.beginPath(); octx.moveTo(x-r*0.55,y); octx.lineTo(x+r*0.55,y); octx.moveTo(x,y-r*0.55); octx.lineTo(x,y+r*0.55); octx.lineWidth=1/Z.s; octx.stroke();
+          return; }
         if(k==='center'){ octx.beginPath(); octx.moveTo(x-7,y); octx.lineTo(x+7,y); octx.moveTo(x,y-7); octx.lineTo(x,y+7);
           octx.strokeStyle='#d29922'; octx.lineWidth=1.5; octx.stroke(); }
-        mark(x,y, sel?'#ffffff':'#d29922', t); }); }
+        else if(['top','right','bottom','left'].includes(k)) mark(x,y,'#d29922',{top:'①',right:'②',bottom:'③',left:'④'}[k]); }); }
     }
     // todos los impactos de la sesión, a su tamaño real (calibre) en la diana
     const c0=normToScreen(0,0), ex=normToScreen(1,0), ey=normToScreen(0,1);
@@ -3162,6 +3171,8 @@
   }
   document.querySelectorAll('#targetType button, #cfgType button').forEach(b=>b.onclick=()=>setDetectType(b.dataset.tt));
   $('#btnType').onclick=()=>setDetectType(S.detectType==='laser'?'holes':'laser');
+  // (v29.6) el tipo de diana se elige al inicio; aquí va el autocalibrado (después se pueden arrastrar los puntos)
+  $('#btnAutoCal').onclick=()=>runAutoCalib();
   $('#suLocal').onclick=()=>{ $('#startup').style.display='none'; start(); };
   $('#suCam').onclick=startAsCamera;
   $('#suView').onclick=()=>{ $('#suViewBox').style.display='block'; $('#suCode').focus(); };
@@ -3499,7 +3510,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     const ap=(M,x,y)=>{ const w=M[6]*x+M[7]*y+M[8]; return [(M[0]*x+M[1]*y+M[2])/w,(M[3]*x+M[4]*y+M[5])/w]; };
     const c=ap(inv,0,0), up=ap(Hm,c[0],c[1]-10), phi=Math.atan2(up[1],up[0]), d=-Math.PI/2-phi, cd=Math.cos(-d), sd=Math.sin(-d);
     const toScr=(X,Y)=>{ const xr=X*cd-Y*sd, yr=X*sd+Y*cd, q=ap(inv,xr,yr), sp=mapCover(q[0]/W,q[1]/H); return {x:sp.x/S.W, y:sp.y/S.H}; };
-    S.persp={top:toScr(0,-1), right:toScr(1,0), bottom:toScr(0,1), left:toScr(-1,0), center:toScr(0,0)}; S.selP='center';
+    S.persp={center:toScr(0,0)}; PK.forEach(k=>{ S.persp[k]=toScr(PDST[k].x,PDST[k].y); }); S.selP='center';
     S.dianaMode='persp'; document.querySelectorAll('#dianaMode button').forEach(x=>x.classList.toggle('sel',x.dataset.dm==='persp'));
     $('#cardStd').style.display='none'; $('#cardCal').style.display='none'; $('#cardPersp').style.display='block';
     buildPersp(); resetHoles(); puestoSave();
@@ -3512,10 +3523,16 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   $('#autoCal').onclick=()=>{ document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open')); setTimeout(runAutoCalib,150); };
 
   let calMode=null;
-  function perspCount(){ const p=S.persp; return ['top','right','bottom','left'].filter(k=>p[k]).length; }
-  const PNAME={top:'① arriba',right:'② derecha',bottom:'③ abajo',left:'④ izquierda',center:'⑤ centro'};
-  function perspTxt(){ return 'Bordes: '+perspCount()+' / 4 · Centro: '+(S.persp.center?'✓':'—')+
-    (perspCount()===4?' — ✓ corrección activa':''); }
+  function perspCount(){ const p=S.persp; return PK.filter(k=>p[k]).length; }
+  const PNAME={top:'arriba',tr:'arriba-derecha',right:'derecha',br:'abajo-derecha',bottom:'abajo',bl:'abajo-izquierda',left:'izquierda',tl:'arriba-izquierda',center:'centro'};
+  function perspTxt(){ return 'Arrastra los puntos al borde del aro 1 y el centro · amplía con dos dedos'+(S.persp[S.selP]?' · flechas: '+PNAME[S.selP]:''); }
+  // si no hay puntos, se ponen en un círculo en el centro de la imagen para poder arrastrarlos
+  function perspDefault(){ const p=S.persp||{}; if(PK.filter(k=>p[k]).length>=4 && p.center) return;
+    const a=0.32*Math.min(S.W,S.H), cx=S.W/2, cy=S.H/2; S.persp={center:{x:cx/S.W,y:cy/S.H}};
+    PK.forEach(k=>{ S.persp[k]={x:(cx+a*PDST[k].x)/S.W, y:(cy+a*PDST[k].y)/S.H}; }); S.selP='center'; buildPersp(); }
+  // tras ajustar 4 puntos antiguos (sin diagonales), se completan las diagonales con la corrección actual
+  function perspFill(){ const p=S.persp; if(!S.Hinv) return; PK.forEach(k=>{ if(!p[k]){ const q=applyH(S.Hinv,PDST[k].x,PDST[k].y); p[k]={x:q.x/S.W,y:q.y/S.H}; } });
+    if(!p.center){ const q=applyH(S.Hinv,0,0); p.center={x:q.x/S.W,y:q.y/S.H}; } buildPersp(); }
 
   /* ----- ZOOM con dos dedos (pellizco) ----- */
   const Z={s:1,tx:0,ty:0};
@@ -3524,11 +3541,23 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   const ptrs=new Map(); let pinch=null, tapCand=null;
   function stageXY(cx,cy){ const r=overlay.getBoundingClientRect();
     return { x:(cx-r.left)/r.width*S.W, y:(cy-r.top)/r.height*S.H }; }
+  // (v29.6) arrastre directo de los puntos de calibrado (ajuste a mano)
+  let drag=null;
+  function handleAt(cx,cy){
+    const bar=$('#adjustBar'); if(!bar.classList.contains('open')||bar.dataset.kind!=='persp') return null;
+    const r=overlay.getBoundingClientRect(); let best=null, bd=34;
+    [...PK,'center'].forEach(k=>{ const q=S.persp[k]; if(!q) return; const d=Math.hypot(r.left+q.x*r.width-cx, r.top+q.y*r.height-cy); if(d<bd){ bd=d; best=k; } });
+    return best;
+  }
   overlay.addEventListener('pointerdown',e=>{
     ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptrs.size===1){ const k=handleAt(e.clientX,e.clientY);
+      if(k){ const r=overlay.getBoundingClientRect(), q=S.persp[k];
+        drag={id:e.pointerId,k,ox:r.left+q.x*r.width-e.clientX,oy:r.top+q.y*r.height-e.clientY}; S.selP=k; tapCand=null; abInfo();
+        try{ overlay.setPointerCapture(e.pointerId); }catch(err){} return; } }
     if(ptrs.size===1){ tapCand={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}; }
     if(ptrs.size===2){
-      tapCand=null;
+      drag=null; tapCand=null;
       const p=[...ptrs.values()];
       const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
       const sr=$('#stage').getBoundingClientRect();
@@ -3539,6 +3568,9 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   overlay.addEventListener('pointermove',e=>{
     if(!ptrs.has(e.pointerId))return;
     ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(drag && e.pointerId===drag.id && ptrs.size===1){ const r=overlay.getBoundingClientRect();
+      S.persp[drag.k]={x:Math.max(0,Math.min(1,(e.clientX+drag.ox-r.left)/r.width)), y:Math.max(0,Math.min(1,(e.clientY+drag.oy-r.top)/r.height))};
+      buildPersp(); e.preventDefault(); return; }
     if(tapCand && e.pointerId===tapCand.id){
       if(Math.hypot(e.clientX-tapCand.x,e.clientY-tapCand.y)>12) tapCand.moved=true;
     }
@@ -3561,6 +3593,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     }
   });
   function endPtr(e){
+    if(drag && e.pointerId===drag.id){ drag=null; ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=null; abInfo(); return; }
     const wasTap = tapCand && e.pointerId===tapCand.id && !tapCand.moved && !pinch;
     ptrs.delete(e.pointerId);
     if(ptrs.size<2) pinch=null;
@@ -3568,7 +3601,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     if(ptrs.size===0) tapCand=null;
   }
   overlay.addEventListener('pointerup',endPtr);
-  overlay.addEventListener('pointercancel',e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2)pinch=null; });
+  overlay.addEventListener('pointercancel',e=>{ ptrs.delete(e.pointerId); if(drag&&drag.id===e.pointerId) drag=null; if(ptrs.size<2)pinch=null; });
 
   function handleTap(x,y){
     if(S.phase==='camera'){ focusNow(); return; } // móvil-cámara: tocar = enfocar
@@ -3603,7 +3636,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   }
   function abInfo(){
     const bar=$('#adjustBar'); if(!bar.classList.contains('open'))return;
-    if(bar.dataset.kind==='persp') $('#abInfo').textContent=perspTxt()+(S.persp[S.selP]?' · Flechas mueven: '+PNAME[S.selP]:'');
+    if(bar.dataset.kind==='persp') $('#abInfo').textContent=perspTxt();
     else if(bar.dataset.kind==='calib') $('#abInfo').textContent='Centro: '+(S.center?'✓':'—')+' · Borde: '+(S.edge?'✓':'—');
     else if(bar.dataset.kind==='holes') $('#abInfo').textContent='Sensibilidad '+S.holeSens+' · Conf '+confTxt()+' s · '+(HD.info||'');
     else if(bar.dataset.kind==='laser') $('#abInfo').textContent='Umbral '+S.thr+' · Mín '+S.minpx+' px · '+($('#liveRed').textContent||'');
@@ -3620,22 +3653,19 @@ function autoCalib(rgba, W, H, TARGETS, pref){
       if(cm)b.dataset.cm=cm; b.onclick=()=>{fn(b);refreshAbSel();abInfo();}; row.appendChild(b); return b; };
     const br=()=>{ const d=document.createElement('div'); d.className='abBr'; row.appendChild(d); };
     if(kind==='persp'){
-      $('#abT').textContent='Toca el borde donde lo cruza la línea de números (①–④) y el centro (⑤). Flechas = ajuste fino';
-      mk('① Arr',()=>calMode='pTop','pTop'); mk('② Der',()=>calMode='pRight','pRight');
-      mk('③ Abj',()=>calMode='pBottom','pBottom'); mk('④ Izq',()=>calMode='pLeft','pLeft');
-      mk('⑤ Centro',()=>calMode='pCenter','pCenter');
+      $('#abT').textContent='Ajuste a mano: arrastra los puntos sobre el borde del aro 1 y el centro';
+      if(S.W&&S.H){ if(S.Hinv) perspFill(); perspDefault(); }
       mk('🎯 Auto',()=>runAutoCalib());
-      mk('↻ 90°',()=>{ const p=S.persp; if(!(p.top&&p.right&&p.bottom&&p.left)) return;   // la diana está girada en la imagen
-        S.persp={top:p.left, right:p.top, bottom:p.right, left:p.bottom, center:p.center}; buildPersp(); abInfo(); });
+      mk('↻ 90°',()=>{ const p=S.persp; if(PK.some(k=>!p[k])) return;   // la diana está girada en la imagen
+        const n={center:p.center}; PK.forEach((k,i)=>{ n[k]=p[PK[(i+6)%8]]; }); S.persp=n; buildPersp(); abInfo(); });
       br();
       // ajuste fino: mueve el punto seleccionado 1 píxel de pantalla (más fino con zoom)
       const nudge=(dx,dy)=>{ const k=S.selP, q=S.persp[k]; if(!q) return;
         q.x+=dx/(S.W*Z.s); q.y+=dy/(S.H*Z.s); buildPersp(); abInfo(); };
       mk('◀',()=>nudge(-1,0)).classList.add('arr'); mk('▲',()=>nudge(0,-1)).classList.add('arr');
       mk('▼',()=>nudge(0,1)).classList.add('arr');  mk('▶',()=>nudge(1,0)).classList.add('arr');
-      mk('Sig. punto',()=>{ const ks=['top','right','bottom','left','center'].filter(k=>S.persp[k]);
+      mk('Sig. punto',()=>{ const ks=[...PK,'center'].filter(k=>S.persp[k]);
         if(!ks.length) return; S.selP=ks[(ks.indexOf(S.selP)+1)%ks.length]; abInfo(); });
-      mk('Borrar',()=>{S.persp={top:null,right:null,bottom:null,left:null,center:null};S.selP='center';buildPersp();abInfo();});
     } else if(kind==='calib'){
       $('#abT').textContent='Marca centro y borde (pellizca para ampliar)';
       mk('Centro',()=>calMode='center','center'); mk('Borde',()=>calMode='edge','edge');
