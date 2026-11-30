@@ -169,6 +169,8 @@
 
   /* pantalla inicial: elección de cámara */
   /* pantalla de inicio: sin MENÚ ni 🏆 arriba */
+  /* (v28.2) tablet de la galería (app servida por el máster): las competiciones se organizan desde el máster */
+  body.slave #btnComp, body.slave #suComps, body.slave #suComp, body.slave #compBanner, body.slave #compSend{display:none !important;}
   #app:has(#startup:not([style*="none"])) header #btnMenu, #app:has(#startup:not([style*="none"])) header #btnComp{display:none;}
   #startup{position:absolute; inset:0; z-index:30; background:rgba(13,17,23,.97);
     display:flex; align-items:center; justify-content:center; padding:22px;}
@@ -844,7 +846,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.1', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.2', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1389,7 +1391,7 @@
     if(!window.isSecureContext){ ['#suLocal','#suCam'].forEach(k=>{ const e=$(k); if(e) e.style.display='none'; }); }
     if(!galDirectAvail()) return;
     // tablet del puesto (slave) servida por el máster: primero la cámara IP del puesto
-    const gb=$('#suGal'), lb=$('#suLocal'); $('#suSlave').style.display='block';
+    const gb=$('#suGal'), lb=$('#suLocal'); $('#suSlave').style.display='block'; document.body.classList.add('slave');
     gb.textContent='🏟 Cámara IP del puesto (máster)'; gb.classList.add('primary'); if(lb) lb.classList.remove('primary');
     lb.parentNode.insertBefore(gb,lb); const gx=$('#suGalBox'), mi=$('#suMiP'); gb.after(mi); mi.after(gx);
     $('#suView').textContent='📱 Móvil del tirador como cámara'; $('#suViewHint').style.display='block';
