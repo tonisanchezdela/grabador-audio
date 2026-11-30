@@ -536,7 +536,7 @@
     <h2>Ajustes de detección</h2>
     <div class="card">
       <h3>Perfiles de ajustes</h3>
-      <p>Guarda con un nombre todos los ajustes (tipo de diana, perspectiva, detección, colores, temporizador y datos del tirador) y cárgalos cuando quieras. Se guardan en este móvil.</p>
+      <p>Guarda con un nombre todos los ajustes (perspectiva, detección, colores, modalidad y datos del tirador) y cárgalos cuando quieras. Cada perfil es del tipo de diana con que se guardó (<span id="pfType">láser</span>): solo salen los de ese tipo. Se guardan en este aparato.</p>
       <div class="row" style="margin-top:10px">
         <input type="text" id="pfName" placeholder="Nombre, p. ej. Galería 25 m" style="flex:1">
         <button class="btn sm" id="pfSave">Guardar</button>
@@ -544,14 +544,14 @@
       <div id="pfList" style="margin-top:10px"></div>
       <div class="warn" id="pfMsg"></div>
     </div>
-    <div class="card">
+    <div class="card" id="cfgTypeCard" style="display:none">
       <h3>Tipo de diana</h3>
       <div class="seg" id="cfgType">
         <button data-tt="laser" class="sel">🔴 Punteros láser</button>
         <button data-tt="holes">🎯 Impactos en cartón</button>
       </div>
     </div>
-    <div class="card">
+    <div class="card" id="cfgLaser">
       <h3>Punto láser</h3>
       <p>Solo cuenta un punto rojo <b>nuevo</b> que aparece y se apaga como un destello. Lo que ya era rojo en la imagen se ignora. Si marca disparos falsos, sube el umbral; si no detecta el punto, bájalo.</p>
       <label class="fld">Umbral de rojo: <span class="val" id="vThr">160</span></label>
@@ -566,7 +566,7 @@
       <button class="btn primary" id="laserAdjust" style="margin-top:8px">Ajustar sobre la imagen</button>
       <div class="warn" id="liveRed">Rojo detectado ahora: — </div>
     </div>
-    <div class="card">
+    <div class="card" id="cfgHoles">
       <h3>Impactos en cartón</h3>
       <p>Compara la imagen con la de hace un segundo y medio y busca manchas del tamaño de un impacto: fibras claras en la zona negra, agujero oscuro en la blanca. Los parches que ya estaban no cuentan. Indica el calibre y el <b>diámetro real del aro exterior (aro 1)</b> medido con una regla: si usas tarjetas reducidas (p. ej. 14×14 cm) y no lo cambias, la app busca impactos de un tamaño equivocado, falla los claros y da falsos.</p>
       <div class="grid2" style="margin-top:6px">
@@ -584,13 +584,16 @@
       <div class="switchrow"><span>Disparos fuera del aro 1 cuentan como 0</span><div class="sw on" id="swOut"></div></div>
       <div class="switchrow"><span>Preguntar «¿disparo?» si la tarjeta se mueve sin agujero nuevo</span><div class="sw on" id="swAsk"></div></div>
       <div class="switchrow"><span>🔬 Análisis final exhaustivo: foto a la máxima resolución al empezar y al terminar para encontrar impactos no detectados</span><div class="sw on" id="swFx"></div></div>
+      <button class="btn" id="btnRecalib" style="margin-top:10px">Rehacer referencia ahora</button>
+      <button class="btn primary" id="holeAdjust" style="margin-top:8px">Ajustar sobre la imagen</button>
+      <div class="warn" id="liveHole">Cambios detectados: — </div>
+    </div>
+    <div class="card">
+      <h3>Grabación</h3>
       <div class="switchrow"><span>🎬 Grabar cada tirada para verla después (repetición de cada disparo, cámara lenta)</span><div class="sw" id="swRep"></div></div>
       <button class="btn sm" id="btnRepList" style="width:100%; margin:2px 0 8px">🎬 Repeticiones guardadas</button>
       <div class="switchrow"><span>🎥 Grabar vídeo de diagnóstico</span><div class="sw" id="swDiag"></div></div>
       <p style="margin-top:-4px">Graba lo que ve la cámara durante la sesión y lo que detecta la app. Al terminar puedes descargarlo y enviarlo para ajustar la detección a tu galería.</p>
-      <button class="btn" id="btnRecalib" style="margin-top:10px">Rehacer referencia ahora</button>
-      <button class="btn primary" id="holeAdjust" style="margin-top:8px">Ajustar sobre la imagen</button>
-      <div class="warn" id="liveHole">Cambios detectados: — </div>
     </div>
     <p class="appVer" style="font-size:11px; color:var(--muted); text-align:center; margin:4px 0 10px"></p>
     <div class="card">
@@ -846,7 +849,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.3', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.4', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -3059,6 +3062,10 @@
     S.detectType=t; resetHoles();
     document.querySelectorAll('#targetType button, #cfgType button').forEach(x=>x.classList.toggle('sel', x.dataset.tt===t));
     $('#btnType').textContent = t==='laser' ? '🔴 Láser ⇄' : '🎯 Cartón ⇄';
+    // (v28.4) en ⚙ solo los ajustes del tipo elegido, y solo sus perfiles
+    const cl=$('#cfgLaser'), ch=$('#cfgHoles'); if(cl) cl.style.display=t==='laser'?'':'none'; if(ch) ch.style.display=t==='holes'?'':'none';
+    if($('#pfType')) $('#pfType').textContent=t==='laser'?'láser':'cartón';
+    try{ renderProfiles(); }catch(e){}
   }
   document.querySelectorAll('#targetType button, #cfgType button').forEach(b=>b.onclick=()=>setDetectType(b.dataset.tt));
   $('#btnType').onclick=()=>setDetectType(S.detectType==='laser'?'holes':'laser');
@@ -3794,21 +3801,23 @@ function autoCalib(rgba, W, H, TARGETS){
   }
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function renderProfiles(){
-    const P=loadProfiles(), names=Object.keys(P).sort((a,b)=>(P[b].saved||0)-(P[a].saved||0));
+    const P=loadProfiles(), names=Object.keys(P).filter(n=>pfOfType(P[n])).sort((a,b)=>(P[b].saved||0)-(P[a].saved||0));
     $('#pfList').innerHTML = names.length ? names.map(n=>
       '<div class="pfi"><div class="pfn">'+esc(n)+'<span>'+new Date(P[n].saved||0).toLocaleDateString('es-ES')+'</span></div>'+
       '<button class="btn sm" data-load="'+esc(n)+'">Cargar</button><button class="btn sm" data-del="'+esc(n)+'">✕</button></div>').join('')
-      : '<p>Aún no hay perfiles guardados.</p>';
+      : '<p>Aún no hay perfiles guardados de '+(S.detectType==='holes'?'cartón':'láser')+'.</p>';
     $('#pfList').querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{ applySnapshot(loadProfiles()[b.dataset.load]);
       $('#pfMsg').textContent='Perfil "'+b.dataset.load+'" cargado.'; try{localStorage.setItem(PKEY+'_last',b.dataset.load);}catch(e){} });
     $('#pfList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ if(!confirm('¿Borrar el perfil "'+b.dataset.del+'"?')) return;
       const P2=loadProfiles(); delete P2[b.dataset.del]; storeProfiles(P2); renderProfiles(); renderStartupProfiles(); });
     renderStartupProfiles();
   }
+  // perfil del tipo de diana elegido (los antiguos sin tipo valen para los dos)
+  function pfOfType(o){ const t=o&&o.S&&o.S.detectType; return !t || t===S.detectType; }
   function renderStartupProfiles(){
-    const P=loadProfiles(), names=Object.keys(P);
+    const P=loadProfiles(), names=Object.keys(P).filter(n=>pfOfType(P[n]));
     $('#suPfBox').style.display = names.length ? 'block' : 'none';
-    let last=''; try{ last=localStorage.getItem(PKEY+'_last')||''; }catch(e){}
+    let last=''; try{ last=localStorage.getItem(PKEY+'_last')||''; }catch(e){} if(!names.includes(last)) last='';
     $('#suPf').innerHTML='<option value="">— Ajustes por defecto —</option>'+names.map(n=>'<option value="'+esc(n)+'"'+(n===last?' selected':'')+'>'+esc(n)+'</option>').join('');
   }
   $('#pfSave').onclick=()=>{
@@ -3822,7 +3831,7 @@ function autoCalib(rgba, W, H, TARGETS){
     renderProfiles();
   };
   $('#suPf').onchange=e=>{ const n=e.target.value; if(!n) return;
-    applySnapshot(loadProfiles()[n]); try{localStorage.setItem(PKEY+'_last',n);}catch(err){} saveConfig(); };
+    const t0=S.detectType; applySnapshot(loadProfiles()[n]); if(S.detectType!==t0) setDetectType(t0); try{localStorage.setItem(PKEY+'_last',n);}catch(err){} saveConfig(); };
   renderProfiles();
   // al abrir, carga automáticamente el último perfil usado
   (function(){ let cur=null, last=''; try{ cur=JSON.parse(localStorage.getItem('tirofijo_actual')||'null'); last=localStorage.getItem(PKEY+'_last')||''; }catch(e){}
