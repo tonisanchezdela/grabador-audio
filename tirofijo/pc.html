@@ -963,7 +963,10 @@ function create(video, overlay){
       if(nc<0.6){ if(!quiet) fxUI('🔬 La foto final no se parece a la inicial (¿diana girada?). Ponla de frente y pulsa «Repetir análisis»'); return null; }
       const ref=fxFlow(ref0,B,w,h,ins);
       // luz por cuartos, ruido, cambio fuera del rango del entorno (tolera desajustes de 1–2 px en las líneas)
-      const dmm=targetD(), cal=S.caliber>0?S.caliber:9, hd=cal/dmm*2*A.RR, hr=Math.max(1,Math.round(0.45*hd)), hA=Math.PI*Math.pow(hd/2+hr,2);
+      const dmm=targetD(), cal=S.caliber>0?S.caliber:9, hd=cal/dmm*2*A.RR;
+      // (agujeros pequeños) el tamaño esperado sale del aro 1 y el calibre puestos; si la diana real es más grande que lo puesto,
+      // los agujeros salen mucho más pequeños: la ventana de búsqueda no pasa de 14 px de rejilla y el tamaño mínimo no exige más de 40 px
+      const hdS=Math.min(hd,14), hr=Math.max(1,Math.round(0.45*hdS)), hA=Math.PI*Math.pow(hd/2+Math.max(1,Math.round(0.45*hd)),2), nMin=Math.max(8,Math.min(0.1*hA,40));
       // luz LOCAL (sol y sombras que cambian entre las dos fotos): en cada zona de ~8 agujeros, final ≈ g·inicial + o
       const GO=fxLocalLight(ref,B,w,h,Math.max(6,Math.round(0.75*hd)));
       let MM=minMax3(ref,w,h); if(hd>=8){ const m1=minMax3(MM.mn,w,h).mn, m2=minMax3(MM.mx,w,h).mx; MM={mn:m1,mx:m2}; }
@@ -987,11 +990,11 @@ function create(video, overlay){
       const all=blobs(mask,w,h,edge,DF,ins);
       all.forEach((c,i)=>c.id=i+1);
       const inGrid=c=>c.cx-c.bw/2>3 && c.cx+c.bw/2<w-4 && c.cy-c.bh/2>3 && c.cy+c.bh/2<h-4;    // el borde de la rejilla no cuenta
-      const good=all.filter(c=>c.n>=Math.max(8,0.1*hA) && c.n<=12*hA && c.ar<=Math.max(2.2,S.roundMax) && c.fill>=0.3 && c.ne<=Math.max(6,1.2*hd) && inGrid(c))
-        .filter(c=>{ const px=c.pk%w, py=(c.pk/w)|0, rh=Math.max(2,hd/2);
+      const good=all.filter(c=>c.n>=nMin && c.n<=12*hA && c.ar<=Math.max(2.2,S.roundMax) && c.fill>=0.3 && c.ne<=Math.max(6,1.2*hd) && inGrid(c))
+        .filter(c=>{ const px=c.pk%w, py=(c.pk/w)|0, rh=Math.max(2,hdS/2);
           let sw=0,sx=0,sy=0; const R2=Math.ceil(rh); for(let dy=-R2;dy<=R2;dy++)for(let dx=-R2;dx<=R2;dx++){ if(dx*dx+dy*dy>rh*rh) continue; const v=at(px+dx,py+dy); if(v>0){ sw+=v; sx+=v*(px+dx); sy+=v*(py+dy); } }
           if(sw>0){ c.cx=sx/sw; c.cy=sy/sw; }
-          let cen=0,cn=0; const rc=Math.max(1,Math.round(hd/4)); for(let dy=-rc;dy<=rc;dy++)for(let dx=-rc;dx<=rc;dx++){ const v=at(c.cx+dx,c.cy+dy); if(v>=0){cen+=v;cn++;} }
+          let cen=0,cn=0; const rc=Math.max(1,Math.round(hdS/4)); for(let dy=-rc;dy<=rc;dy++)for(let dx=-rc;dx<=rc;dx++){ const v=at(c.cx+dx,c.cy+dy); if(v>=0){cen+=v;cn++;} }
           let an=0,anN=0; for(let k2=0;k2<32;k2++){ const a=k2/32*6.2832, rr=(k2%2?2.2:3.0)*rh, v=at(c.cx+rr*Math.cos(a),c.cy+rr*Math.sin(a)); if(v>=0){an+=v;anN++;} }
           if(!cn) return false; cen/=cn; c.cenv=cen; c.sharp=anN>=8&&cen>0?an/anN/cen:0;
           // con dos fotos quietas el ruido es muy bajo: un agujero débil (negro sobre negro) vale si destaca limpio de su entorno
@@ -1775,7 +1778,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v3.1', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.2', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
