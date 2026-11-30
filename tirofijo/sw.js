@@ -1,5 +1,5 @@
 // Tirofijo: funciona sin conexión (la app y sus librerías quedan guardadas en el móvil)
-const CACHE='tirofijo-v29.4';
+const CACHE='tirofijo-v29.5';
 const FILES=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png',
   './vendor/jspdf.umd.min.js','./vendor/html2canvas.min.js','./vendor/peerjs.min.js',
   './vendor/firebase-app-compat.js','./vendor/firebase-auth-compat.js','./vendor/firebase-firestore-compat.js'];
@@ -10,7 +10,8 @@ self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET' || u.origin!==location.origin) return;   // Firebase, Google, PeerJS: siempre red
   // la página: primero la red (para tener siempre la última versión), si no hay conexión la guardada
   if(e.request.mode==='navigate'){
-    e.respondWith(fetch(e.request).then(r=>{ const c=r.clone(); caches.open(CACHE).then(k=>k.put('./index.html',c)); return r; })
+    // (v29.5) sin la caché del navegador: GitHub Pages deja la página guardada hasta 10 min y no se veía la versión nueva
+    e.respondWith(fetch(e.request.url,{cache:'no-store', credentials:'same-origin'}).then(r=>{ const c=r.clone(); if(r.ok) caches.open(CACHE).then(k=>k.put('./index.html',c)); return r; })
       .catch(()=>caches.match('./index.html')));
     return;
   }
