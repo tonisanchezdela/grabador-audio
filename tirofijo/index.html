@@ -929,7 +929,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v29.9', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v30.0', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1978,7 +1978,12 @@
       try{ conn.send({photoPart:id, i, n, b:btoa(s)}); }catch(e){ return; }
       if(i%8===7) await fxSleep(20); }
   }
+  function fxVideoFrame(){
+    const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return null;
+    const c=document.createElement('canvas'); c.width=vw; c.height=vh; c.getContext('2d').drawImage(video,0,0,vw,vh); return {img:c, w:vw, h:vh, src:'vídeo'};
+  }
   async function fxCapture(){
+    if(VF.on && !video.paused) return fxVideoFrame();          // vídeo grabado en marcha: el fotograma de ese momento
     let blob=null;
     const so=video.srcObject, lt=camTrack()||(so&&so.getVideoTracks?so.getVideoTracks()[0]:null);
     if(LINK.active) blob=await fxRemotePhoto(); else blob=await fxTakePhoto(lt);
@@ -2074,10 +2079,10 @@
     return out;
   }
   // al empezar la tirada: foto inicial y su correspondencia con la imagen en directo
-  async function fxStart(){
-    FX.A=null; FX.res=null; FX.sug=[]; fxUI('');
-    if(!S.fxOn || S.detectType!=='holes') return;
-    const R=HD.R; if(!R||!HD.ins||HD.ins.length!==R.w*R.h) return;
+  async function fxStart(keep){
+    if(!keep){ FX.A=null; FX.res=null; FX.sug=[]; fxUI(''); }
+    if(!S.fxOn || S.detectType!=='holes') return null;
+    const R=HD.R; if(!R||!HD.ins||HD.ins.length!==R.w*R.h) return null;
     const live=grabRoi(R), rv=HD.rv, RR0=HD.RR, curA=(HD.curA||AFF_I).slice(), ins=HD.ins;
     const backup=await fxVideoAvg();                         // por si la foto falla o tarda (cámara remota antigua)
     let P=await fxCapture(); if(!P||P.src!=='foto') P=backup; if(!P) return;
@@ -2095,8 +2100,9 @@
     if(!best||best.nc<0.6){ if(P!==backup&&backup){ P=backup; const T=[kx,0,R.x0,0,ky,R.y0]; best={nc:1,T,s:1,Q:backup}; } else return; }
     const Q=best.Q, F=Math.max(1,Math.min(FX_RR/RR0, best.s*rv/RR0, 1900/Math.max(R.w,R.h)));
     const w=Math.round(R.w*F), h=Math.round(R.h*F), Th=affMul(best.T,[1/F,0,0,0,1/F,0]);   // rejilla alta → foto
-    FX.A={g:fxRender(Q,Th,w,h), w, h, F, T:Th, R, curA, RR:RR0*F, src:Q.src, rot:cands.length>1?(Q===cands[0]?1:-1):0};
+    const A={g:fxRender(Q,Th,w,h), w, h, F, T:Th, R, curA, RR:RR0*F, src:Q.src, rot:cands.length>1?(Q===cands[0]?1:-1):0};
     [P,backup,...cands].forEach(o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} });
+    if(!keep) FX.A=A; return A;
   }
   // al terminar: foto final, comparación y resultado
   async function fxEnd(){
@@ -2106,8 +2112,15 @@
       let P=await fxCapture(); if(!P){ fxUI('🔬 Análisis final: no se pudo hacer la foto'); return null; }
       if(A.src==='foto'&&P.src!=='foto'){ fxUI('🔬 Análisis final: la cámara no dio la foto final'); return null; }
       if(A.src!=='foto'&&P.src==='foto'){ if(P.img.close) P.img.close(); P=await fxVideoAvg(); }
+      fxUI('🔬 Analizando la foto final con detalle…'); await fxSleep(30);
+      const res=fxCmp(A,P,false); if(res) FX.res=res; return res;
+    } finally { FX.busy=false; }
+  }
+  // (v30.0) compara una foto P con la referencia A (rejilla alta) y da los agujeros nuevos; res.B es la rejilla de P (sirve de siguiente referencia)
+  function fxCmp(A,P,quiet){
+    {
       if(A.rot) P=fxRot(P,A.rot);
-      fxUI('🔬 Analizando la foto final con detalle…'); await fxSleep(30); const t0=performance.now();
+      const t0=performance.now();
       const w=A.w, h=A.h, n=w*h, B=fxRender(P,A.T,w,h); if(P.img.close) P.img.close();
       // máscaras de la diana en la rejilla alta (calculadas a 1/4 y ampliadas)
       const R=A.R, lim=1.04, limD=(S.countOut!==false)?1.27:1.04, k=4, w4=Math.ceil(w/k), h4=Math.ceil(h/k), dr4=new Float32Array(w4*h4);
@@ -2117,7 +2130,7 @@
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){ const d=dr4[((y/k)|0)*w4+((x/k)|0)], i=y*w+x; if(d<=lim) ins[i]=1; if(d<=limD){ insD[i]=1; if(d>limD-eb) edge[i]=1; } }
       const Wm=fxAlign(A.g,B,w,h,ins);
       const ref0=warpAff(A.g,w,h,Wm), nc=fxNcc(ref0,B,ins);
-      if(nc<0.6){ fxUI('🔬 La foto final no se parece a la inicial (¿diana girada?). Ponla de frente y pulsa «Repetir análisis»'); return null; }
+      if(nc<0.6){ if(!quiet) fxUI('🔬 La foto final no se parece a la inicial (¿diana girada?). Ponla de frente y pulsa «Repetir análisis»'); return null; }
       const ref=fxFlow(ref0,B,w,h,ins);
       // luz por cuartos, ruido, cambio fuera del rango del entorno (tolera desajustes de 1–2 px en las líneas)
       const dmm=targetD(), cal=S.caliber>0?S.caliber:9, hd=cal/dmm*2*A.RR, hr=Math.max(1,Math.round(0.45*hd)), hA=Math.PI*Math.pow(hd/2+hr,2);
@@ -2174,9 +2187,52 @@
           const rh=Math.max(2,hd/2); for(let k2=0;k2<16;k2++){ const a=k2/16*6.2832; for(const f of [2.2,3.2]){ const x=Math.round(c.cx+f*rh*Math.cos(a)), y=Math.round(c.cy+f*rh*Math.sin(a));
             if(x<0||y<0||x>=w||y>=h||ref[y*w+x]<0.7*paper) return false; } } return true; });
       // muchas manchas: luz o enfoque muy distintos entre las dos fotos, el resultado no es fiable
-      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, n:c.n, cen:+c.cenv.toFixed(0)})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
-      FX.res=res; return res;
-    } finally { FX.busy=false; }
+      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, n:c.n, cen:+c.cenv.toFixed(0), b:c.id, ar:+(c.ar||0).toFixed(2), fill:+(c.fill||0).toFixed(2), sh:+(c.sharp||0).toFixed(3)})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
+      Object.defineProperty(res,'B',{value:B, enumerable:false}); return res;
+    }
+  }
+  /* (v30.0) MODO FOTO (cartón): durante la tirada se hacen fotos a máxima calidad una tras otra; cada una se compara con la anterior
+     y los agujeros nuevos son los disparos. La siguiente foto se hace en cuanto acaba la comparación: nunca se acumulan.
+     Con un vídeo cargado, la «foto» es el fotograma del vídeo en ese momento (el vídeo sigue en tiempo real mientras se compara). */
+  const PM={on:false, A:null, run:null, n:0, tPrev:0, fails:0, ms:0, st:'', pend:[]};
+  const pmClose=o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} };
+  function pmSt(t){ PM.st=t; const el=$('#holeStatus'); if(el&&PM.on){ el.style.display='block'; el.className='ok'; el.textContent=t; } }
+  function pmStart(){ PM.on=false; if(S.detectType!=='holes'||S.fxOn===false) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
+  function pmStop(){ PM.on=false; const r=PM.run; PM.run=null; return r||Promise.resolve(); }
+  async function pmLoop(){
+    for(let i=0;i<150 && !FX.A && PM.on;i++) await fxSleep(100);          // espera a la foto inicial
+    if(!FX.A){ PM.on=false; return; }
+    PM.A=FX.A; PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[];
+    const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
+    while(PM.on && act()){
+      if(S.phase!=='running'){ pmSt('📸 Modo foto · en pausa'); await fxSleep(150); PM.tPrev=performance.now(); continue; }
+      const tp=performance.now(); pmSt('📸 Foto '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s por foto':''));
+      let P=await fxCapture(); if(!PM.on||S.phase!=='running'){ pmClose(P); continue; }
+      if(!P){ await fxSleep(300); continue; }
+      if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); await fxSleep(300); continue; }      // la cámara no dio foto: se reintenta
+      if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); if(!P) continue; }
+      await fxSleep(0);
+      let res=null; try{ res=fxCmp(PM.A,P,true); }catch(e){ res=null; }
+      PM.ms=Math.round(performance.now()-tp); PM.n++;
+      if(!res){ if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; } } PM.tPrev=tp; continue; }   // diana girada o tapada: referencia nueva
+      PM.fails=0;
+      const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;        // el disparo fue entre las dos fotos
+      const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol, reg=(hh,t)=>{ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,t); const o=S.shots[S.shots.length-1]; if(o){ o.ph=1; } diagLog('foto'); };
+      const seen=[], hs=[];
+      res.holes.forEach(hh=>{ const g=hh.pair&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
+      for(const hh of hs){
+        const weak=hh.cen>0&&hh.cen<2*HOLE_PK, tl=weak?tol:Math.max(0.6*bulletR(),0.02);   // la referencia se renueva en cada foto: un agujero ya contado no vuelve a salir;
+        if(S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<tl)) continue;                       // uno nuevo pegado a otro sale con su centro algo desplazado
+        if(weak){ seen.push(hh); continue; }                              // débil (p. ej. en el negro): se confirma en la siguiente foto
+        reg(hh,tI);
+      }
+      // débiles: si siguen ahí en la siguiente comparación (contra la misma referencia), son disparos; si no, era ruido
+      // (tiene que seguir ahí al menos 1 s después: un fotograma raro o un reflejo pasajero no cuenta)
+      const keep=[]; for(const hh of seen){ const q=PM.pend.find(o=>near(o,hh));
+        if(q && tp-q.tp>=1000) reg(hh,q.t); else keep.push(q||{rx:hh.rx, ry:hh.ry, t:tI, tp}); }
+      PM.pend=keep; const hold=keep.some(o=>tp-o.tp<3000);
+      if(!hold){ PM.A=Object.assign({},PM.A,{g:res.B}); PM.tPrev=tp; PM.pend=[]; }
+    }
   }
   // compara con los impactos en directo: añade los que faltan (recuperados) y marca dudosos los que no están
   function fxApply(res,forceAdd){
@@ -2522,7 +2578,8 @@
       if(p && p.shot && live){ const now=performance.now()/1000;
         if(now-S.lastShot>S.cooldown){ S.lastShot=now; registerShot(p.shot.x,p.shot.y); diagLog('auto'); } }
       if(adjLaser) abInfo();
-    } else if(S.phase!=='camera' && S.detectType==='holes'){   // siempre activo: mantiene la referencia al día
+    } else if(PM.on && S.detectType==='holes'){ /* (v30.0) modo foto: los disparos salen de las fotos */ }
+    else if(S.phase!=='camera' && S.detectType==='holes'){   // siempre activo: mantiene la referencia al día
       const hs=detectHole();
       const stEl=$('#holeStatus'), st=HD.state||'wait';
       stEl.style.display='block'; stEl.className=st;
@@ -2573,11 +2630,11 @@
   let askTimer=0;
   function askOpen(){ $('#askTxt').innerHTML='<b>¿Disparo?</b> La tarjeta se ha movido pero no aparece agujero nuevo (¿balín por un agujero ya hecho o fuera de la tarjeta?)'; $('#askShot').classList.add('open'); clearTimeout(askTimer); askTimer=setTimeout(askClose,25000); if(navigator.vibrate) navigator.vibrate([20,60,20]); }
   function askClose(){ $('#askShot').classList.remove('open'); S.addNext=false; }
-  function registerShot(x,y){
+  function registerShot(x,y,tI){
     const {rx,ry,dRel}=normFromScreen(x,y);
     let late=false, over=false, ser, tg=S.target;
     if(lightState()){                                     // con luces: la luz del momento del disparo
-      const L=lightAt(impactTime()); late=L.c==='red';
+      const L=lightAt(tI!=null?tI:impactTime()); late=L.c==='red';
       if(T.mode==='mod'&&T.ms&&L.i>=0&&T.ms[L.i]){ const stp=T.ms[L.i]; ser=(stp.c==='red'&&stp.pre&&stp.ser>1)?stp.ser-1:stp.ser;
         if(stp.tg && !(stp.c==='red'&&stp.pre&&stp.ser>1)) tg=stp.tg;
         if(!late&&stp.n){ T.cnt[L.i]=(T.cnt[L.i]||0)+1; if(T.cnt[L.i]>stp.n){ over=true; late=true; } } } }
@@ -2971,6 +3028,7 @@
     if($('#savedBox')) $('#savedBox').style.display='none';
     S.shots=[]; S.lastShot=0; renderStats();   // nueva sesión: borra impactos anteriores
     fxStart().catch(()=>{ FX.A=null; });       // foto inicial para el análisis final exhaustivo
+    pmStart();                                 // (v30.0) cartón: modo foto
     if(CP.active){ CP.active.started=Date.now(); CP.active.removed=0; updCompBanner(); }
     $('#rowReady').style.display='none'; $('#rowRun').style.display='flex';
     clearTick(); T.lh=[]; T.ms=null; T.mi=0; S.lastMov=0;
@@ -3222,7 +3280,8 @@
     beep(880,0.15); setTimeout(()=>beep(880,0.15),180); setTimeout(()=>beep(1200,0.3),380);
     $('#rowRun').style.display='none'; $('#timerHud').style.display='none'; $('#timerHud').classList.remove('lt-green','lt-red'); $('#stage').classList.remove('lt-green','lt-red'); $('#bigLight').className=''; lastLight=null;
     openAdjust('review'); calMode=null; refreshAbSel();
-    if(FX.A) fxRun().catch(()=>fxUI('🔬 Análisis final: error'));
+    const fin=()=>{ if(FX.A) fxRun().catch(()=>fxUI('🔬 Análisis final: error')); };
+    pmStop().then(fin,fin);                  // (v30.0) espera a que acabe la comparación en curso
   }
   function finishReview(){
     diagStop(); repStop();
