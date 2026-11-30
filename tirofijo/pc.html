@@ -1008,7 +1008,7 @@ function create(video, overlay){
       all.forEach((c,i)=>c.id=i+1);
       const inGrid=c=>c.cx-c.bw/2>3 && c.cx+c.bw/2<w-4 && c.cy-c.bh/2>3 && c.cy+c.bh/2<h-4;    // el borde de la rejilla no cuenta
       const good=all.filter(c=>c.n>=nMin && c.n<=12*hA && c.ar<=Math.max(2.2,S.roundMax) && c.fill>=0.3 && c.ne<=Math.max(6,1.2*hd) && inGrid(c))
-        .filter(c=>{ const px=c.pk%w, py=(c.pk/w)|0, rh=Math.max(2,hdS/2);
+        .filter(c=>{ const px=c.pk%w, py=(c.pk/w)|0, rh=Math.max(2,hd/2);
           let sw=0,sx=0,sy=0; const R2=Math.ceil(rh); for(let dy=-R2;dy<=R2;dy++)for(let dx=-R2;dx<=R2;dx++){ if(dx*dx+dy*dy>rh*rh) continue; const v=at(px+dx,py+dy); if(v>0){ sw+=v; sx+=v*(px+dx); sy+=v*(py+dy); } }
           if(sw>0){ c.cx=sx/sw; c.cy=sy/sw; }
           let cen=0,cn=0; const rc=Math.max(1,Math.round(hdS/4)); for(let dy=-rc;dy<=rc;dy++)for(let dx=-rc;dx<=rc;dx++){ const v=at(c.cx+dx,c.cy+dy); if(v>=0){cen+=v;cn++;} }
@@ -1795,7 +1795,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v3.4', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.5', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
