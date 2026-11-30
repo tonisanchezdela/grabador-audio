@@ -473,8 +473,8 @@
       </div>
       <div class="qRow">
         <button class="qb wide" id="qAuto">🎯 Autocalibrar diana</button>
-        <button class="qb wide" id="qFocC">⊕ Enfocar al centro de la diana</button>
-        <button class="qb" id="qAF">Autoenfoque ON</button>
+        <button class="qb wide" id="qFocC" style="display:none">⊕ Enfocar al centro de la diana</button>
+        <button class="qb" id="qAF" style="display:none">Autoenfoque ON</button>
         <button class="qb" id="qSensM">Sens −</button>
         <div class="qb qSens" id="qSens">5</div>
         <button class="qb" id="qSensP">Sens +</button>
@@ -852,7 +852,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v29.0', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v29.1', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1053,8 +1053,8 @@
       try{ const st=t.getSettings(); poiOk = poiOk && !!(st.pointsOfInterest && st.pointsOfInterest.length); }catch(e){ poiOk=false; } }
     if(cmd==='af'){ if(!modes.includes('continuous')) return {ok:false, why:'sin autoenfoque continuo'}; await ap(Object.assign({focusMode:'continuous'},P)); return {ok:true, af:true, poi:poiOk}; }
     if(cmd==='manual'){ if(!modes.includes('manual')) return {ok:false, why:'no admite enfoque fijo'}; await ap({focusMode:'manual'}); return {ok:true, af:false}; }
-    // 'once': reenfoca ya (sobre el punto si lo admite) y vuelve al modo que tenía
-    const prev=(t.getSettings&&t.getSettings().focusMode)||'continuous';
+    // 'once': reenfoca ya (sobre el punto si lo admite) y vuelve al modo que tenía · 'lock': reenfoca y lo deja fijo
+    const prev=cmd==='lock'&&modes.includes('manual') ? 'manual' : ((t.getSettings&&t.getSettings().focusMode)||'continuous');
     if(modes.includes('single-shot')) await ap(Object.assign({focusMode:'single-shot'},P));
     else if(modes.includes('continuous')){ if(modes.includes('manual')) await ap({focusMode:'manual'}); await ap(Object.assign({focusMode:'continuous'},P)); }
     if(prev==='manual') setTimeout(()=>ap({focusMode:'manual'}),1500);       // la deja fija ya enfocada
@@ -1098,12 +1098,12 @@
   function qMsg(t){ const q=$('#qT'); if(q) q.textContent=t; }
   function focusResultTxt(r,center){
     if(!r||!r.ok) return '⚠ Enfoque: '+((r&&r.why)||'no disponible');
-    if(center) return r.poi ? '⊕ Enfocado al centro de la diana' : '⊕ Enfocado (esta cámara no deja elegir el punto: enfoca la zona central)';
+    if(center) return (r.poi ? '⊕ Enfocado al centro de la diana' : '⊕ Enfocado (enfoca la zona central)')+(r.af===false?' y fijo':'');
     return r.af===false ? 'Enfoque fijo (no cambiará al disparar)' : 'Autoenfoque continuo';
   }
   // acción sobre la cámara que muestra la imagen: la remota por el enlace, o la de este móvil
   async function camFocus(what){
-    const center = what==='center', cmd = center ? 'once' : what;
+    const center = what==='center'||what==='lock', cmd = what==='lock' ? 'lock' : (center ? 'once' : what);
     const poi = center ? targetCenterVid() : null;
     if(TORCH.remote && S.phase!=='camera'){
       const tk={center}; QF.pend=tk; try{ TORCH.remote.send({focus:cmd, poi}); qMsg('Enviando al móvil-cámara…');
@@ -1122,7 +1122,8 @@
     $('#qSensP').textContent = holes ? 'Sens +' : 'Sens + (umbral −)';
     $('#qAF').textContent='Autoenfoque '+(QF.af?'ON':'OFF'); $('#qAF').classList.toggle('on',QF.af);
     const canT = TORCH.remote ? TORCH.remoteCap : torchCap(S.phase==='camera'?camTrack():localTrack());
-    $('#qTorch').disabled=!canT; $('#qTorch').classList.toggle('on',!!TORCH.on);
+    ['#qSensM','#qSens','#qSensP'].forEach(k=>$(k).style.display=holes?'':'none');
+    $('#qTorch').style.display=canT?'':'none'; $('#qTorch').disabled=!canT; $('#qTorch').classList.toggle('on',!!TORCH.on);
     $('#qTorch').textContent='🔦 Linterna '+(TORCH.on?'ON':'OFF');
     $('#qAuto').disabled = S.phase==='camera';
   }
@@ -3423,8 +3424,8 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     buildPersp(); resetHoles(); puestoSave();
     const name='Diana colocada ('+myName+' · aro 1 '+f1(targetD())+' mm · calibre '+f1(S.caliber)+' mm)';
     const dHint=(r.model!==S.target && !(r.model==='custom'&&!TARGETS[S.target]))?' · parece '+detName+'; se mantiene tu configuración':'';
-    if(quick){ const m='🎯 '+name+dHint; say(m+'. Enfocando al centro…'); setTimeout(async()=>{ await camFocus('center'); if(!QF.pend) qMsg(m+' · '+$('#qT').textContent); },300); return; }
-    openAdjust('persp');
+    if(quick){ const m='🎯 '+name+dHint; say(m+'. Enfocando al centro…'); setTimeout(async()=>{ await camFocus('lock'); if(!QF.pend) qMsg(m+' · '+$('#qT').textContent); },300); return; }
+    openAdjust('persp'); setTimeout(()=>camFocus('lock').catch(()=>{}),300);
     say('🎯 '+name+dHint+'. Comprueba que los aros coinciden y pulsa Hecho.');
   }
   $('#autoCal').onclick=()=>{ document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open')); setTimeout(runAutoCalib,150); };
