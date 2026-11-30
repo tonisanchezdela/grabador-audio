@@ -646,9 +646,7 @@
     </div>
     <div class="card">
       <h3>Anillos</h3>
-      <label class="fld" style="margin-top:4px">Anillos que se dibujan y puntúan</label>
-      <select id="minRing"></select>
-      <p style="margin-top:6px">Un impacto fuera del primer anillo elegido vale 0 (p. ej. diana de tiro rápido: del 5 al 10).</p>
+      <select id="minRing" style="display:none"></select>
       <label class="fld">Color</label>
       <div class="row" id="ringColors" style="gap:10px; flex-wrap:wrap">
         <button class="rc sel" data-c="#ff2bd6" style="background:#ff2bd6"></button>
@@ -662,19 +660,21 @@
       <input type="range" id="ringW" min="2" max="40" value="10">
     </div>
     <div class="card">
-      <h3>Modelo de diana y puntuación</h3>
-      <p>Elige tu diana: la app usa sus medidas oficiales para dibujar los anillos y puntuar.</p>
+      <h3>Modelo de diana</h3>
+      <p>La app usa sus medidas oficiales para dibujar los aros y puntuar. Al elegir una modalidad se pone sola (y la regla de puntuación, los disparos y los que cuentan).</p>
       <select id="targetModel" style="margin-top:8px">
         <option value="p25">Pistola 25/50 m precisión (Ø 500 mm)</option>
         <option value="ap10">Pistola aire 10 m (Ø 155,5 mm)</option>
         <option value="ar10">Carabina aire 10 m (Ø 45,5 mm)</option>
         <option value="r50">Carabina 50 m (Ø 154,4 mm)</option>
+        <option value="rf25">Pistola 25 m tiro rápido / duelo (Ø 500 mm, del 5 al 10)</option>
         <option value="custom">Personalizada (anillos iguales)</option>
       </select>
       <div class="grid2" style="margin-top:6px">
         <div><label class="fld">Calibre (mm o pulg.) <span class="val" id="calHint2"></span></label><input type="number" id="caliber2" value="9" min="0.1" max="20" step="0.01" inputmode="decimal"></div>
         <div><label class="fld">Diámetro real aro 1 (mm)</label><input type="number" id="realmm" placeholder="500" inputmode="numeric"></div>
       </div>
+      <div style="display:none">
       <label class="fld">Modalidad</label>
       <select id="modal">
         <option value="issf">Estándar ISSF</option>
@@ -690,6 +690,7 @@
           <option value="5">Los 5 mejores</option><option value="10">Los 10 mejores</option><option value="20">Los 20 mejores</option><option value="30">Los 30 mejores</option><option value="40">Los 40 mejores</option><option value="60">Los 60 mejores</option></select></div>
       </div>
       <p style="margin-top:6px" id="ruleTxt"></p>
+      </div>
       <div id="customRings" style="display:none">
         <label class="fld">Nº de zonas: <span class="val" id="vRings">10</span></label>
         <input type="range" id="rings" min="5" max="10" value="10">
@@ -851,7 +852,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.9', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v29.0', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1513,7 +1514,12 @@
     ap10:{name:'Pistola aire 10 m',           D:155.5, r:[0,155.5,139.5,123.5,107.5,91.5,75.5,59.5,43.5,27.5,11.5], black:59.5, x:5,   cal:4.5},
     ar10:{name:'Carabina aire 10 m',          D:45.5,  r:[0,45.5,40.5,35.5,30.5,25.5,20.5,15.5,10.5,5.5,0.5],     black:30.5,  x:0,   cal:4.5},
     r50 :{name:'Carabina 50 m',               D:154.4, r:[0,154.4,138.4,122.4,106.4,90.4,74.4,58.4,42.4,26.4,10.4], black:112.4, x:5,  cal:5.6},
+    rf25:{name:'Pistola 25 m tiro rápido / duelo', D:500, r:[0,500,500,500,500,500,420,340,260,180,100],      black:500,   x:50, min:5},
   };
+  // primer anillo que puntúa (la diana de tiro rápido empieza en el 5)
+  function minR(){ const t=TARGETS[S.target]; return Math.max(S.minRing||1, (t&&t.min)||1); }
+  // puntuación con el modelo de diana de ese disparo (en CTP/SPM la fase de tiro rápido usa otra diana)
+  function scoreWith(tg,dRel){ if(!tg||tg===S.target||!TARGETS[tg]) return scoreShot(dRel); const o=S.target; S.target=tg; try{ return scoreShot(dRel); } finally{ S.target=o; } }
   // radio exterior de cada anillo (1..n), con el borde exterior de la diana = 1
   function ringRadii(){
     const t=TARGETS[S.target]; if(t) return t.r.map(d=>d/t.D);
@@ -1528,7 +1534,7 @@
   function scoreShot(dRel){
     // ISSF: vale el anillo que toca el borde del impacto · "mitad": vale el anillo donde cae el centro del impacto
     const rr=ringRadii(), n=rr.length-1, de=S.scoreRule==='center' ? dRel : Math.max(0, dRel-bulletR());
-    for(let v=n; v>=Math.min(n,S.minRing||1); v--){
+    for(let v=n; v>=Math.min(n,minR()); v--){
       if(de<=rr[v]+1e-9){
         const inner = v===n ? 0 : rr[v+1], frac=(rr[v]-de)/Math.max(1e-9, rr[v]-inner);
         return {ring:v, dec:Math.round((v+Math.min(0.9, Math.floor(frac*10+1e-6)/10))*10)/10};
@@ -1538,7 +1544,7 @@
   }
   function scoreFromDist(dRel){ return scoreShot(dRel); }
   // recalcula todos los disparos con los ajustes actuales (calibre, modelo de diana…)
-  function rescoreAll(){ S.shots.forEach(s=>{ const r=scoreShot(s.dRel); s.ring=r.ring; s.dec=r.dec; }); markBest(); }
+  function rescoreAll(){ S.shots.forEach(s=>{ const r=scoreWith(s.tg,s.dRel); s.ring=r.ring; s.dec=r.dec; }); markBest(); }
   // "cuentan los N mejores": los demás disparos se marcan como descartados (no suman)
   // modalidades: se puntúa en enteros, sin décimas
   function INTS(){ if(S.modInfo) return true; try{ return T.mode==='mod' && !!MODS[T.mod]; }catch(e){ return false; } }
@@ -2266,16 +2272,16 @@
   function drawRings(RAD,NR){
     if(S.showRings!==false){
     if(S.dianaMode==='persp' && S.Hinv){
-      for(let v=Math.min(NR,S.minRing||1); v<=NR; v++){
+      for(let v=Math.min(NR,minR()); v<=NR; v++){
         const rr=RAD[v]; octx.beginPath();
         for(let a=0;a<=64;a++){ const t=a/64*Math.PI*2, p=normToScreen(rr*Math.cos(t), rr*Math.sin(t));
           if(a===0)octx.moveTo(p.x,p.y); else octx.lineTo(p.x,p.y); }
-        strokeRing(v===(S.minRing||1));
+        strokeRing(v===minR());
       }
       const c=normToScreen(0,0); drawCross(c.x,c.y);
     } else {
       const {cx,cy,rOuter}=dianaGeom();
-      for(let v=Math.min(NR,S.minRing||1); v<=NR; v++){ octx.beginPath(); octx.arc(cx,cy,rOuter*RAD[v],0,7); strokeRing(v===(S.minRing||1)); }
+      for(let v=Math.min(NR,minR()); v<=NR; v++){ octx.beginPath(); octx.arc(cx,cy,rOuter*RAD[v],0,7); strokeRing(v===minR()); }
       drawCross(cx,cy);
     }
     if(S.dianaMode==='calib'){ if(S.center)mark(S.center.x*S.W,S.center.y*S.H,'#3fb950','C'); if(S.edge)mark(S.edge.x*S.W,S.edge.y*S.H,'#d29922','B'); }
@@ -2389,13 +2395,14 @@
   function askClose(){ $('#askShot').classList.remove('open'); S.addNext=false; }
   function registerShot(x,y){
     const {rx,ry,dRel}=normFromScreen(x,y);
-    const {ring,dec}=scoreFromDist(dRel);
-    let late=false, over=false, ser;
+    let late=false, over=false, ser, tg=S.target;
     if(lightState()){                                     // con luces: la luz del momento del disparo
       const L=lightAt(impactTime()); late=L.c==='red';
       if(T.mode==='mod'&&T.ms&&L.i>=0&&T.ms[L.i]){ const stp=T.ms[L.i]; ser=(stp.c==='red'&&stp.pre&&stp.ser>1)?stp.ser-1:stp.ser;
+        if(stp.tg && !(stp.c==='red'&&stp.pre&&stp.ser>1)) tg=stp.tg;
         if(!late&&stp.n){ T.cnt[L.i]=(T.cnt[L.i]||0)+1; if(T.cnt[L.i]>stp.n){ over=true; late=true; } } } }
-    S.shots.push({rx,ry,dRel,ring,dec,t:Date.now(),late,over,ser}); repMark(S.shots[S.shots.length-1],x,y);
+    const {ring,dec}=scoreWith(tg,dRel);
+    S.shots.push({rx,ry,dRel,ring,dec,t:Date.now(),late,over,ser,tg}); repMark(S.shots[S.shots.length-1],x,y);
     if(late){ flashScore('✕'); renderStats(); if(navigator.vibrate) navigator.vibrate([80,60,80]); return; }   // luz roja: no cuenta
     flashScore(ring); renderStats();
     if(navigator.vibrate) navigator.vibrate(ring>0?60:[30,40,30]);
@@ -2689,28 +2696,28 @@
   // MODALIDADES (programa de series con luces): fases → series {g: segundos en verde, n: disparos} o duelo {duel, g, r}
   const rpt=(k,o)=>Array.from({length:k},()=>({...o}));
   const MODS={
-    'FR3X40':{n:'50m Carabina 3 posiciones (rodilla, tumbado, en pie)', d:'3×40 disparos · 1 h 45 min en total.', ph:[{l:'3×40',ser:[{g:6300,n:120}]}]},
-    'FR60PR':{n:'50m Carabina tendido', d:'60 disparos · 1 h en total.', ph:[{l:'60 disparos',ser:[{g:3600,n:60}]}]},
-    'RFP':{n:'25m Pistola Tiro Rápido', d:'30+30 disparos. Cada fase: 6 series de 5 disparos (2 en 8 s, 2 en 6 s y 2 en 4 s).',
+    'FR3X40':{tg:'r50', n:'50m Carabina 3 posiciones (rodilla, tumbado, en pie)', d:'3×40 disparos · 1 h 45 min en total.', ph:[{l:'3×40',ser:[{g:6300,n:120}]}]},
+    'FR60PR':{tg:'r50', n:'50m Carabina tendido', d:'60 disparos · 1 h en total.', ph:[{l:'60 disparos',ser:[{g:3600,n:60}]}]},
+    'RFP':{tg:'rf25', n:'25m Pistola Tiro Rápido', d:'30+30 disparos. Cada fase: 6 series de 5 disparos (2 en 8 s, 2 en 6 s y 2 en 4 s).',
       ph:[1,2].map(f=>({l:'Fase '+f, ser:[8,8,6,6,4,4].map(g=>({g,n:5}))}))},
-    'STP':{n:'25m Pistola Standard (series 150, 20, 10 s)', d:'20+20+20 disparos: 4 series de 5 en 150 s, 4 en 20 s y 4 en 10 s.',
+    'STP':{tg:'p25', n:'25m Pistola Standard (series 150, 20, 10 s)', d:'20+20+20 disparos: 4 series de 5 en 150 s, 4 en 20 s y 4 en 10 s.',
       ph:[{l:'150 s',ser:rpt(4,{g:150,n:5})},{l:'20 s',ser:rpt(4,{g:20,n:5})},{l:'10 s',ser:rpt(4,{g:10,n:5})}]},
-    'CTP':{n:'25m Pistola Fuego Central (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
-      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]},
-    '9MM':{n:'Pistola 9 mm', d:'30+30 disparos: 6 series de 5 en 150 s y 6 series de 5 en 20 s.',
+    'CTP':{tg:'p25', n:'25m Pistola Fuego Central (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
+      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]},
+    '9MM':{tg:'p25', n:'Pistola 9 mm', d:'30+30 disparos: 6 series de 5 en 150 s y 6 series de 5 en 20 s.',
       ph:[{l:'Precisión',ser:rpt(6,{g:150,n:5})},{l:'Velocidad',ser:rpt(6,{g:20,n:5})}]},
-    'SPM':{n:'Pistola 25m (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
-      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
+    'SPM':{tg:'p25', n:'Pistola 25m (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
+      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
   };
   // avancarga: 30 min seguidos, 13 disparos, cuentan los 10 mejores (reglas de avancarga: impacto en la línea por el centro)
   MODS['AVANCARGA']={n:'30 min seguidos · 13 disparos · cuentan los 10 mejores', av:true, d:'30 minutos seguidos, 13 disparos, cuentan los 10 mejores.', ph:[{l:'13 disparos',ser:[{g:1800,n:13}]}]};
   // pasos del programa: rojo (pausa/aviso) y verde (serie). Cada paso sabe a qué serie pertenece
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
-    M.ph.forEach(ph=>ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
-      st.push({c:'red', secs:k===1?T.modFirst:T.modPause, ser:k, l, pre:true});
-      if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l}); st.push({c:'green', secs:sr.g, ser:k, l, n:1}); } }
-      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n}); }));
+    M.ph.forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
+      st.push({c:'red', secs:k===1?T.modFirst:T.modPause, ser:k, l, pre:true, tg});
+      if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg}); } }
+      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg}); }); });
     return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+ph.ser.reduce((b,sr)=>b+sr.n,0),0)};
   }
   function modNext(){
@@ -2718,6 +2725,7 @@
     if(T.mi>=T.ms.length){ beep(440,0.6,0.6); T.clock=0; clearTick(); updHud();
       flashScore('✓'); setTimeout(()=>{ if(S.phase==='running') finalizarSesion(); },1200); return; }
     const stp=T.ms[T.mi]; T.clock=stp.secs;
+    if(stp.tg && stp.tg!==S.target && TARGETS[stp.tg]) S.target=stp.tg;      // cambia la diana de la fase (aros dibujados)
     if(stp.c==='green') beep(880,0.4,0.6); else beep(440,0.45,0.6);        // verde: ¡fuego! · rojo: alto
     updHud(); modBtn();
   }
@@ -2981,6 +2989,7 @@
     if(T.mode==='down') T.clock=T.downSecs;
     else if(T.mode==='alt'){ T.altOn='A'; T.clock=T.altA; T.cyc=1; }
     else if(T.mode==='mod'&&MODS[T.mod]){ const P=modSteps(T.mod); T.ms=P.st; T.mi=0; T.cnt=[]; T.clock=T.ms[0].secs;
+      if(T.ms[0].tg && TARGETS[T.ms[0].tg]) S.target=T.ms[0].tg;
       S.modInfo={key:T.mod, name:MODS[T.mod].n, lbl:P.lbl, nSer:P.nSer, tot:P.tot}; }
     else T.clock=0;
     if(T.mode!=='mod') S.modInfo=null;
@@ -3663,7 +3672,8 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     // reglas de puntuación de la modalidad (el calibre se respeta: se pregunta antes de cada sesión)
     const cal=S.caliber, av=!!MODS[T.mod].av;
     if(av && S.modal!=='avancarga'){ setModal('avancarga'); S.caliber=cal; $('#caliber').value=$('#caliber2').value=cal; calHints(); rescoreAll(); }
-    else if(!av && S.modal==='avancarga'){ setModal('issf'); }
+    else if(!av && S.modal!=='issf'){ setModal('issf'); }
+    const tg=MODS[T.mod].tg; if(tg && TARGETS[tg] && tg!==S.target){ const c0=S.caliber; setTarget(tg); S.caliber=c0; $('#caliber').value=$('#caliber2').value=c0; calHints(); rescoreAll(); }
     modUI(); });
   $('#modPause').oninput=e=>{ T.modPause=Math.max(3,Math.min(900,+e.target.value||60)); };
   $('#modFirst').oninput=e=>{ T.modFirst=Math.max(3,Math.min(120,+e.target.value||7)); };
@@ -3819,7 +3829,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   function selSeg(sel,key,val){ document.querySelectorAll(sel+' button').forEach(b=>b.classList.toggle('sel', b.dataset[key]===val)); }
   function setR(id,val,vid,txt){ const el=$(id); if(el) el.value=val; if(vid&&$(vid)) $(vid).textContent=(txt===undefined?val:txt); }
   // (v28.5) ajustes fijos: ya no se tocan desde el menú (las fotos lo resuelven)
-  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; S.fit='contain'; S.dianaMode='persp'; }
+  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; S.fit='contain'; S.dianaMode='persp'; S.minRing=1; }
   function syncUI(){ fixCfg();
     setR('#thr',S.thr,'#vThr'); setR('#minpx',S.minpx,'#vMin');
     setR('#cd',Math.round(S.cooldown*10),'#vCd',(+S.cooldown).toFixed(1));
