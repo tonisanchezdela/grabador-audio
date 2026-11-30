@@ -613,8 +613,7 @@
     <button class="close" data-close>✕</button>
     <h2>Diana y puntuación</h2>
     <div class="card">
-      <h3>Imagen de la cámara</h3>
-      <div class="seg" id="fitMode" style="margin-bottom:14px">
+      <div class="seg" id="fitMode" style="display:none">
         <button data-fit="contain" class="sel">Completa</button>
         <button data-fit="cover">Llenar pantalla</button>
       </div>
@@ -851,7 +850,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.6', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.7', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -3771,7 +3770,7 @@ function autoCalib(rgba, W, H, TARGETS){
   function selSeg(sel,key,val){ document.querySelectorAll(sel+' button').forEach(b=>b.classList.toggle('sel', b.dataset[key]===val)); }
   function setR(id,val,vid,txt){ const el=$(id); if(el) el.value=val; if(vid&&$(vid)) $(vid).textContent=(txt===undefined?val:txt); }
   // (v28.5) ajustes fijos: ya no se tocan desde el menú (las fotos lo resuelven)
-  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; }
+  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; S.fit='contain'; }
   function syncUI(){ fixCfg();
     setR('#thr',S.thr,'#vThr'); setR('#minpx',S.minpx,'#vMin');
     setR('#cd',Math.round(S.cooldown*10),'#vCd',(+S.cooldown).toFixed(1));
