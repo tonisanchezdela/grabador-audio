@@ -596,6 +596,10 @@
       <div class="switchrow" style="display:none"><span>🔬 Análisis final exhaustivo</span><div class="sw on" id="swFx"></div></div>
       <button class="btn" id="btnRecalib" style="display:none">Rehacer referencia ahora</button>
       <button class="btn primary" id="holeAdjust" style="margin-top:8px">Ajustar sobre la imagen</button>
+      <button class="btn" id="ptGo" style="margin-top:8px">📸 Prueba de fotos (medir este móvil)</button>
+      <p style="margin-top:4px">Hace 5 fotos a máxima calidad y 3 comparaciones con la diana colocada (unos 30–60 s). Deja la diana quieta y no dispares durante la prueba.</p>
+      <pre id="ptOut" style="display:none; white-space:pre-wrap; font-size:12px; background:#0d1117; border:1px solid var(--line); border-radius:10px; padding:10px; margin-top:6px"></pre>
+      <button class="btn sm" id="ptCopy" style="display:none; width:100%; margin-top:6px">📋 Copiar resultados para enviarlos</button>
       <div class="warn" id="liveHole">Cambios detectados: — </div>
     </div>
     <div class="card">
@@ -858,7 +862,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v29.2', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v29.3', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2107,6 +2111,55 @@
     return {nr,nd,sug:FX.sug.length};
   }
   function fxUI(t){ FX.msg=t; const el=$('#fxInfo'); if(el){ el.textContent=t; el.style.display=t?'block':'none'; } }
+  /* (v29.3) PRUEBA DE FOTOS: mide en este aparato cuánto tarda una foto a máxima calidad, si congela la imagen
+     y cuánto tarda compararla con la anterior. Sirve para decidir cada cuánto hacer fotos en el modo foto. */
+  const PT={busy:false, txt:''};
+  async function ptRun(){
+    if(PT.busy) return; const out=$('#ptOut'); const say=t=>{ out.style.display='block'; out.textContent=t; };
+    $('#ptCopy').style.display='none';
+    if(S.detectType!=='holes'){ say('La prueba es para cartón.'); return; }
+    if(!video.videoWidth){ say('Abre primero la cámara.'); return; }
+    PT.busy=true; $('#ptGo').disabled=true;
+    const fr=[]; let on=true;
+    try{
+      // marcas de fotograma del vídeo: si al hacer la foto deja de llegar imagen, se nota un hueco
+      const rvfc=!!video.requestVideoFrameCallback, tick=()=>{ fr.push(performance.now()); if(on){ if(rvfc) video.requestVideoFrameCallback(tick); else requestAnimationFrame(tick); } };
+      if(rvfc) video.requestVideoFrameCallback(tick); else requestAnimationFrame(tick);
+      await fxSleep(600);
+      const gapIn=(a,b)=>{ let g=0, prev=null; for(const t of fr){ if(t<a-300) continue; if(t>b+800) break; if(prev!=null) g=Math.max(g,t-prev); prev=t; } return g; };
+      const so=video.srcObject, lt=camTrack()||(so&&so.getVideoTracks?so.getVideoTracks()[0]:null), remote=!!LINK.active;
+      const ph=[];
+      for(let i=0;i<5;i++){ say('📸 Foto '+(i+1)+' de 5… (no dispares)'); const t0=performance.now();
+        const blob = remote ? await fxRemotePhoto() : await fxTakePhoto(lt); const t1=performance.now();
+        if(!blob){ ph.push({fail:true}); await fxSleep(300); continue; }
+        let w=0,h=0; try{ const b=await createImageBitmap(blob); w=b.width; h=b.height; if(b.close) b.close(); }catch(e){}
+        await fxSleep(700); ph.push({ms:t1-t0, kb:blob.size/1024, w, h, gap:gapIn(t0,t1)}); }
+      const cyc=[]; let anaNote='';
+      if(HD.R && HD.ins){ say('🔬 Foto de referencia… (no dispares)'); const tA=performance.now(); await fxStart(); const tA1=performance.now();
+        if(FX.A){ for(let i=0;i<3;i++){ say('🔬 Comparación '+(i+1)+' de 3… (no dispares)'); const t0=performance.now(); const r=await fxEnd(); const t1=performance.now();
+            if(r) cyc.push({tot:t1-t0, ana:r.t||0, size:r.size, n:r.holes.length, ncc:r.ncc, src:r.src}); else { anaNote=FX.msg||'no se pudo comparar'; break; } }
+          anaNote=anaNote||('referencia '+Math.round(tA1-tA)+' ms'); FX.A=null; fxUI(''); }
+        else anaNote='no se pudo hacer la foto de referencia'; }
+      else anaNote='coloca antes la diana (🎯 Autocalibrar) para medir también la comparación';
+      on=false;
+      const ok=ph.filter(x=>!x.fail), med=a=>{ const v=a.slice().sort((x,y)=>x-y); return v.length?v[v.length>>1]:0; }, r0=Math.round;
+      const ua=navigator.userAgent, dev=(/\(([^)]*)\)/.exec(ua)||[,''])[1].split(';').map(x=>x.trim()).filter(x=>!/^(Linux|U|wv|K)$/.test(x)).slice(0,3).join(' · ');
+      const L=['Tirofijo '+APPVER+' · prueba de fotos · '+new Date().toLocaleString('es-ES'),
+        'Aparato: '+dev, 'Cámara: '+(remote?'móvil-cámara remoto':'de este aparato')+' · vídeo '+video.videoWidth+'×'+video.videoHeight];
+      if(!ok.length) L.push('Foto a máxima calidad: NO disponible en este aparato/navegador (se usaría la media de fotogramas del vídeo).');
+      else { const ms=ok.map(x=>x.ms), g=ok.map(x=>x.gap);
+        L.push('Foto: '+ok[0].w+'×'+ok[0].h+' ('+(ok[0].w*ok[0].h/1e6).toFixed(1)+' MP) · '+r0(med(ok.map(x=>x.kb)))+' kB · '+ok.length+'/5 bien');
+        L.push('Tiempo por foto: '+r0(med(ms))+' ms (de '+r0(Math.min(...ms))+' a '+r0(Math.max(...ms))+')');
+        L.push('Imagen congelada al hacer la foto: '+(Math.max(...g)>350?'sí, hasta '+(Math.max(...g)/1000).toFixed(1)+' s':'no ('+r0(Math.max(...g))+' ms)')); }
+      if(cyc.length){ L.push('Comparación (foto + análisis): '+r0(med(cyc.map(x=>x.tot)))+' ms · solo análisis '+r0(med(cyc.map(x=>x.ana)))+' ms · rejilla '+cyc[0].size+' · '+cyc[0].src);
+        L.push('Falsos en fotos sin disparos: '+cyc.map(x=>x.n).join(', ')+' (debería ser 0) · parecido '+cyc.map(x=>x.ncc.toFixed(2)).join(', ')); }
+      else L.push('Comparación: '+anaNote);
+      const cycMs=cyc.length?med(cyc.map(x=>x.tot)):(ok.length?med(ok.map(x=>x.ms))+3000:0);
+      if(cycMs) L.push('➡ Intervalo mínimo entre fotos en este aparato: '+Math.max(2,Math.ceil(cycMs/1000)+1)+' s');
+      PT.txt=L.join('\n'); say(PT.txt); $('#ptCopy').style.display='block';
+    } catch(e){ say('⚠ Error en la prueba: '+e.message); }
+    finally { on=false; PT.busy=false; $('#ptGo').disabled=false; }
+  }
   async function fxRun(){ if(!FX.A){ fxUI(''); return; } const r=await fxEnd(); if(S.phase!=='review'){ fxUI(''); return; } if(r) fxApply(r); }
   function resetHoles(){ HD.avg=null; HD.burstSince=0; HD.base=null; HD.prevHalf=null; HD.stableSince=0; HD.quietSince=0; HD.key=''; HD.recent=[]; HD.cands=[]; HD.view=null; }
   function detectHole(){
@@ -3651,6 +3704,9 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   $('#askZero').onclick=()=>{ const p=normToScreen(1.2,0); askClose(); registerShot(p.x,p.y); const s=S.shots[S.shots.length-1]; s.manual=true; s.ring=0; s.dec=0; s.dRel=Math.max(s.dRel,1.2); renderStats(); diagLog('add'); };
   $('#askNo').onclick=askClose;
   $('#qClose').onclick=closeQuick;
+  $('#ptGo').onclick=()=>ptRun();
+  $('#ptCopy').onclick=async()=>{ try{ if(navigator.share) await navigator.share({title:'Tirofijo · prueba de fotos', text:PT.txt}); else { await navigator.clipboard.writeText(PT.txt); $('#ptCopy').textContent='✓ Copiado'; } }
+    catch(e){ try{ await navigator.clipboard.writeText(PT.txt); $('#ptCopy').textContent='✓ Copiado'; }catch(err){} } };
   $('#qZm').onclick=()=>masterAsk('zoom',-1); $('#qZp').onclick=()=>masterAsk('zoom',1);
   $('#qAfIp').onclick=()=>masterAsk('af',0);
   $('#qBm').onclick=()=>masterAsk('bright',-1); $('#qBp').onclick=()=>masterAsk('bright',1);
