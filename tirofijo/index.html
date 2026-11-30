@@ -385,7 +385,9 @@
   .pill, #holeStatus, #rxInfo, #zoomHint, #govSt, #recDot, .chip{border-radius:2px;}
   .pill{background:rgba(16,19,13,.82); border-color:#5b6640; font-family:'Share Tech Mono',monospace; letter-spacing:.3px;}
   #holeStatus, #rxInfo, #recDot, #govSt, .val, #timerHud .tc, .cb-code, .cpCode, #quickBar .qSens, .appVer{font-family:'Share Tech Mono',monospace;}
-  #timerHud .ph{font-family:'Black Ops One',sans-serif; letter-spacing:2px;}
+  #timerHud .ph{font-family:'Black Ops One',sans-serif; letter-spacing:1px; white-space:normal; line-height:1.25;}
+  #timerHud{max-width:56%;}   /* (v30.1) no se monta con el aviso de la derecha */
+  #holeStatus{max-width:40%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .sheet h2{font-family:'Black Ops One',sans-serif; font-weight:400; letter-spacing:2px; text-transform:uppercase; color:var(--hi);}
   .card{border-radius:2px; border-color:var(--line); border-left:3px solid var(--edge);}
   .card h3{text-transform:uppercase; letter-spacing:1.5px; color:var(--gold); font-weight:700;}
@@ -929,7 +931,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v30.0', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v30.1', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2102,7 +2104,31 @@
     const w=Math.round(R.w*F), h=Math.round(R.h*F), Th=affMul(best.T,[1/F,0,0,0,1/F,0]);   // rejilla alta → foto
     const A={g:fxRender(Q,Th,w,h), w, h, F, T:Th, R, curA, RR:RR0*F, src:Q.src, rot:cands.length>1?(Q===cands[0]?1:-1):0};
     [P,backup,...cands].forEach(o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} });
+    try{ A.fix=fxCenterFix(A); }catch(e){ A.fix=null; }
     if(!keep) FX.A=A; return A;
+  }
+  /* (centro exacto) dónde está de verdad el centro de la diana en la foto: centro del disco negro, comparado con donde lo pone
+     la colocación de la diana (hecha sobre el vídeo). La diferencia (unos píxeles) se corrige en todos los impactos de esa referencia. */
+  function fxCenterFix(A){
+    const t=TARGETS[S.target]; if(!t||!t.black||t.black>=0.95*t.D) return null;
+    const bR=t.black/t.D, w=A.w, h=A.h, g=A.g, R=A.R, st=3;
+    const toNorm=(X,Y)=>{ const u=affApply(A.curA,X/A.F,Y/A.F), p=roiToScreen(R,u.x,u.y); return normFromScreen(p.x,p.y); };
+    const X=[],Y=[],V=[],Dd=[];
+    for(let y=1;y<h-1;y+=st)for(let x=1;x<w-1;x+=st){ const d=toNorm(x+0.5,y+0.5).dRel; if(d<=1.45*bR){ X.push(x); Y.push(y); V.push(g[y*w+x]); Dd.push(d); } }
+    const n=X.length; if(n<200) return null;
+    const blk=[],wht=[]; for(let i=0;i<n;i++){ if(Dd[i]<0.55*bR) blk.push(V[i]); else if(Dd[i]>1.2*bR) wht.push(V[i]); }
+    if(blk.length<30||wht.length<30) return null;
+    const md=a=>{ a.sort((p,q)=>p-q); return a[a.length>>1]; }, b=md(blk), wv=md(wht); if(wv-b<35) return null;
+    const thr=(b+wv)/2;
+    let ex=0,ey=0,en=0; for(let i=0;i<n;i++) if(Dd[i]<=bR){ ex+=X[i]; ey+=Y[i]; en++; } if(!en) return null; ex/=en; ey/=en;
+    const rp=Math.sqrt(en*st*st/Math.PI);                                 // radio del disco negro en la rejilla (px)
+    let mx=ex, my=ey;
+    for(let it=0;it<6;it++){ let sx=0,sy=0,sn=0; const r2=Math.pow(1.15*rp,2);
+      for(let i=0;i<n;i++){ if(V[i]>=thr) continue; const dx=X[i]-mx, dy=Y[i]-my; if(dx*dx+dy*dy>r2) continue; sx+=X[i]; sy+=Y[i]; sn++; }
+      if(sn<0.4*en) return null; mx=sx/sn; my=sy/sn; }
+    const dx=mx-ex, dy=my-ey, dd=Math.hypot(dx,dy);
+    if(dd>0.3*rp) return null;                                             // demasiado: algo raro, no se corrige
+    return {dx, dy, mm:+(dd/rp*t.black/2).toFixed(1)};
   }
   // al terminar: foto final, comparación y resultado
   async function fxEnd(){
@@ -2167,11 +2193,22 @@
           // con dos fotos quietas el ruido es muy bajo: un agujero débil (negro sobre negro) vale si destaca limpio de su entorno
           if(cen>=HOLE_PK && (anN<8 || an/anN-sig<0.2*cen)) return true;
           return cen>=Math.max(12,7*sig) && anN>=8 && c.sharp<=0.1 && c.ar<=1.5 && toNorm(c.cx+0.5,c.cy+0.5).dRel<=1.0; });
+      // (centro exacto) el centro del agujero es el cruce de su línea horizontal y su línea vertical: el punto medio de cada
+      // cuerda que lo atraviesa (de borde a borde), repetido hasta que no se mueve. No le afecta que un lado salga más oscuro.
+      const chordC=c=>{ const lim=Math.max(3,1.6*hd), th=0.35*Math.max(c.cenv||0,HOLE_PK*0.5), st=Math.max(1,hd/6); let x=c.cx, y=c.cy;
+        for(let it=0;it<4;it++){
+          let sx=0,nx=0; for(const o of [-1,0,1]){ const yy=y+o*st; if(at(x,yy)<th) continue; let L=0,Rr=0;
+            while(L<lim&&at(x-L-1,yy)>=th) L++; while(Rr<lim&&at(x+Rr+1,yy)>=th) Rr++; sx+=x+(Rr-L)/2; nx++; }
+          if(nx) x=sx/nx;
+          let sy=0,ny=0; for(const o of [-1,0,1]){ const xx=x+o*st; if(at(xx,y)<th) continue; let U=0,D=0;
+            while(U<lim&&at(xx,y-U-1)>=th) U++; while(D<lim&&at(xx,y+D+1)>=th) D++; sy+=y+(D-U)/2; ny++; }
+          if(ny) y=sy/ny; }
+        return Math.hypot(x-c.cx,y-c.cy)<=0.8*hd ? {x,y} : {x:c.cx,y:c.cy}; };
       // agujeros juntos (dos disparos que se tocan): por tamaño frente a un agujero suelto, y se separan por k-medias
       const singles=good.filter(c=>c.ar<=1.3&&c.fill>=0.7).map(c=>c.n).sort((a,b)=>a-b);
       const nS=singles.length>=3?singles[singles.length>>1]:Math.max(0.65*hA, singles.length?singles[0]:0), lab=LAB.buf, pts=[];   // (v29.9) con pocos agujeros, el tamaño sale de los propios agujeros redondos y no solo del calibre puesto
       for(const c of good){ const r=c.n/nS, k=(r<1.6 || (c.ar<=1.3&&c.fill>=0.7))?1:Math.min((c.fill>=0.6&&c.ar<=1.6)?4:2,Math.round(r));
-        if(k===1){ pts.push({c, x:c.cx, y:c.cy, k:1}); continue; }
+        if(k===1){ const q=chordC(c); pts.push({c, x:q.x, y:q.y, k:1}); continue; }
         const x0=Math.max(0,Math.floor(c.cx-c.bw)), x1=Math.min(w,Math.ceil(c.cx+c.bw)), y0=Math.max(0,Math.floor(c.cy-c.bh)), y1=Math.min(h,Math.ceil(c.cy+c.bh)), P=[];
         for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ const i=y*w+x; if(lab[i]===c.id) P.push([x,y,Math.max(0.1,DF[i])]); }
         let sxx=0,syy=0,sxy=0,sw=0; for(const [x,y,v] of P){ const dx=x-c.cx, dy=y-c.cy; sxx+=v*dx*dx; syy+=v*dy*dy; sxy+=v*dx*dy; sw+=v; }
@@ -2181,14 +2218,14 @@
           for(const [x,y,v] of P){ let bj=0,bd=1e18; C.forEach((q,j)=>{ const d=(x-q[0])**2+(y-q[1])**2; if(d<bd){bd=d;bj=j;} }); acc[bj][0]+=v*x; acc[bj][1]+=v*y; acc[bj][2]+=v; }
           C=C.map((q,j)=>acc[j][2]>0?[acc[j][0]/acc[j][2],acc[j][1]/acc[j][2]]:q); }
         C.forEach(q=>pts.push({c, x:q[0], y:q[1], k, pair:true})); }
-      const holes=pts.map(o=>{ const u=affApply(Wm,o.x+0.5,o.y+0.5), q=toNorm(u.x,u.y); return {...o.c, q, k:1, pair:!!o.pair}; })
+      const fx0=A.fix||{dx:0,dy:0}, holes=pts.map(o=>{ let u=affApply(Wm,o.x+0.5,o.y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); const q=toNorm(u.x-fx0.dx,u.y-fx0.dy); return {...o.c, q, k:1, pair:!!o.pair}; })
         .filter(c=>{ if(c.q.dRel<=1.0) return true; if(S.countOut===false||c.q.dRel>1.25) return false;
           if(!(c.cenv>=2*HOLE_PK)||!(c.sharp<0.15)) return false;
           const rh=Math.max(2,hd/2); for(let k2=0;k2<16;k2++){ const a=k2/16*6.2832; for(const f of [2.2,3.2]){ const x=Math.round(c.cx+f*rh*Math.cos(a)), y=Math.round(c.cy+f*rh*Math.sin(a));
             if(x<0||y<0||x>=w||y>=h||ref[y*w+x]<0.7*paper) return false; } } return true; });
       // muchas manchas: luz o enfoque muy distintos entre las dos fotos, el resultado no es fiable
       const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, n:c.n, cen:+c.cenv.toFixed(0), b:c.id, ar:+(c.ar||0).toFixed(2), fill:+(c.fill||0).toFixed(2), sh:+(c.sharp||0).toFixed(3)})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
-      Object.defineProperty(res,'B',{value:B, enumerable:false}); return res;
+      Object.defineProperty(res,'B',{value:B, enumerable:false}); Object.defineProperty(res,'Wm',{value:Wm, enumerable:false}); return res;
     }
   }
   /* (v30.0) MODO FOTO (cartón): durante la tirada se hacen fotos a máxima calidad una tras otra; cada una se compara con la anterior
@@ -2198,15 +2235,19 @@
   const pmClose=o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} };
   function pmSt(t){ PM.st=t; const el=$('#holeStatus'); if(el&&PM.on){ el.style.display='block'; el.className='ok'; el.textContent=t; } }
   function pmStart(){ PM.on=false; if(S.detectType!=='holes'||S.fxOn===false) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
+  // (v30.1) la tarjeta se mueve en su soporte: la posición actual sale de las fotos y los aros y los impactos la siguen en pantalla
+  function pmCurA(A){ const f=A.fix||{dx:0,dy:0}, F=A.F;
+    return affMul(A.curA, affMul([1/F,0,0,0,1/F,0], affMul([1,0,-f.dx,0,1,-f.dy], affMul(A.Wc||AFF_I,[F,0,0,0,F,0])))); }
+  function pmTrack(){ if(PM.A && HD.R===PM.A.R) HD.curA=pmCurA(PM.A); }
   function pmStop(){ PM.on=false; const r=PM.run; PM.run=null; return r||Promise.resolve(); }
   async function pmLoop(){
     for(let i=0;i<150 && !FX.A && PM.on;i++) await fxSleep(100);          // espera a la foto inicial
     if(!FX.A){ PM.on=false; return; }
-    PM.A=FX.A; PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[];
+    PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[];
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
     while(PM.on && act()){
       if(S.phase!=='running'){ pmSt('📸 Modo foto · en pausa'); await fxSleep(150); PM.tPrev=performance.now(); continue; }
-      const tp=performance.now(); pmSt('📸 Foto '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s por foto':''));
+      const tp=performance.now(); pmSt('📸 '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s/foto':''));
       let P=await fxCapture(); if(!PM.on||S.phase!=='running'){ pmClose(P); continue; }
       if(!P){ await fxSleep(300); continue; }
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); await fxSleep(300); continue; }      // la cámara no dio foto: se reintenta
@@ -2214,14 +2255,14 @@
       await fxSleep(0);
       let res=null; try{ res=fxCmp(PM.A,P,true); }catch(e){ res=null; }
       PM.ms=Math.round(performance.now()-tp); PM.n++;
-      if(!res){ if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; } } PM.tPrev=tp; continue; }   // diana girada o tapada: referencia nueva
+      if(!res){ if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); } } PM.tPrev=tp; continue; }   // diana girada o tapada: referencia nueva
       PM.fails=0;
       const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;        // el disparo fue entre las dos fotos
       const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol, reg=(hh,t)=>{ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,t); const o=S.shots[S.shots.length-1]; if(o){ o.ph=1; } diagLog('foto'); };
       const seen=[], hs=[];
       res.holes.forEach(hh=>{ const g=hh.pair&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
       for(const hh of hs){
-        const weak=hh.cen>0&&hh.cen<2*HOLE_PK, tl=weak?tol:Math.max(0.6*bulletR(),0.02);   // la referencia se renueva en cada foto: un agujero ya contado no vuelve a salir;
+        const weak=hh.cen>0&&hh.cen<2*HOLE_PK, tl=weak?tol:Math.max(1.0*bulletR(),0.025);   // la referencia se renueva en cada foto: un agujero ya contado no vuelve a salir;
         if(S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<tl)) continue;                       // uno nuevo pegado a otro sale con su centro algo desplazado
         if(weak){ seen.push(hh); continue; }                              // débil (p. ej. en el negro): se confirma en la siguiente foto
         reg(hh,tI);
@@ -2231,7 +2272,7 @@
       const keep=[]; for(const hh of seen){ const q=PM.pend.find(o=>near(o,hh));
         if(q && tp-q.tp>=1000) reg(hh,q.t); else keep.push(q||{rx:hh.rx, ry:hh.ry, t:tI, tp}); }
       PM.pend=keep; const hold=keep.some(o=>tp-o.tp<3000);
-      if(!hold){ PM.A=Object.assign({},PM.A,{g:res.B}); PM.tPrev=tp; PM.pend=[]; }
+      if(!hold){ PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; PM.pend=[]; pmTrack(); }
     }
   }
   // compara con los impactos en directo: añade los que faltan (recuperados) y marca dudosos los que no están
