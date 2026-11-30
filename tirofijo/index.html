@@ -850,7 +850,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.7', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.8', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -3164,7 +3164,7 @@
 // Autocalibrado de la diana: encuentra la zona negra, los aros y la perspectiva a partir de una imagen.
 // autoCalib(rgba, W, H, TARGETS) -> {ok, model, k, H (px imagen -> coords normalizadas, radio exterior = 1),
 //                                    rings:[{r, n}], rmsMM, msg}
-function autoCalib(rgba, W, H, TARGETS){
+function autoCalib(rgba, W, H, TARGETS, pref){
   const N=W*H, g=new Float32Array(N);
   for(let i=0,j=0;i<N;i++,j+=4) g[i]=0.299*rgba[j]+0.587*rgba[j+1]+0.114*rgba[j+2];
 
@@ -3320,6 +3320,14 @@ function autoCalib(rgba, W, H, TARGETS){
         if(bd<0.02){ mt++; se+=bd*bd; asg.push(bj+1); } else asg.push(0); }
       const sc2=mt - Math.sqrt(se/Math.max(1,mt))*40 - Math.abs(Math.log(k))*5;
       if(!bestM || sc2>bestM.sc) bestM={key,t,mt,sc:sc2,asg,k}; } }
+  // (v28.8) el modelo que ha elegido el tirador manda si sus aros encajan: así no se coloca con los radios de otro modelo
+  if(pref && TARGETS[pref] && bestM && bestM.key!==pref){ let pm=null; const t=TARGETS[pref], xs=t.r.slice(1).map(d=>d/t.black);
+    for(let k=0.93;k<=1.0701;k+=0.0025){ let mt=0, se=0; const asg=[];
+      for(const r of rho){ let bj=-1, bd=1; xs.forEach((x,j)=>{ if(x<0.1||Math.abs(x-1)<0.03) return; const d=Math.abs(Math.log(r/(k*x))); if(d<bd){ bd=d; bj=j; } });
+        if(bd<0.02){ mt++; se+=bd*bd; asg.push(bj+1); } else asg.push(0); }
+      const sc2=mt - Math.sqrt(se/Math.max(1,mt))*40 - Math.abs(Math.log(k))*5;
+      if(!pm || sc2>pm.sc) pm={key:pref,t,mt,sc:sc2,asg,k}; }
+    if(pm && pm.mt>=2 && pm.mt>=0.5*rho.length) bestM=pm; }
   let model, t, asg;
   if(bestM && bestM.mt>=2 && bestM.mt>=0.6*rho.length){ model=bestM.key; t=bestM.t; asg=bestM.asg; }
   else {   // desconocida: aros iguales, el más exterior es el borde
@@ -3346,10 +3354,50 @@ function autoCalib(rgba, W, H, TARGETS){
     const pill=$('#pill'); if(!quick) pill.style.display='block';
     const say=t=>{ if(quick){ $('#qT').textContent=t; return; } pill.textContent=t; if($('#adjustBar').classList.contains('open')) $('#abT').textContent=t; };
     if(!video.videoWidth){ say('Abre primero la cámara.'); return; }
-    const vw=video.videoWidth, vh=video.videoHeight, k=Math.min(1,960/Math.max(vw,vh)), W=Math.round(vw*k), H=Math.round(vh*k);
-    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d'); g.drawImage(video,0,0,W,H);
-    let r; try{ r=autoCalib(g.getImageData(0,0,W,H).data,W,H,TARGETS); }catch(e){ r={ok:false,msg:'Error al analizar la imagen: '+e.message}; }
+    say('🎯 Buscando la diana…');
+    acBest().then(r=>acApply(r,quick,say));
+  }
+  // (v28.8) autocalibrado más fiable con cámaras IP (diana pequeña en una imagen grande y comprimida):
+  // varios fotogramas, se elige el mejor, y luego se repite con un recorte alrededor de la diana a toda resolución
+  function acFrame(rc){
+    const k=Math.min(1,960/Math.max(rc.w,rc.h)), W=Math.round(rc.w*k), H=Math.round(rc.h*k);
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
+    g.drawImage(video,rc.x,rc.y,rc.w,rc.h,0,0,W,H);
+    let r; try{ r=autoCalib(g.getImageData(0,0,W,H).data,W,H,TARGETS,S.target); }catch(e){ r={ok:false,msg:'Error al analizar la imagen: '+e.message}; }
+    if(!r.ok) return r;
+    // homografía en píxeles del vídeo: x_rec=(x-rc.x)·k
+    const a=r.H, Tm=[k,0,-rc.x*k, 0,k,-rc.y*k, 0,0,1], o=[];
+    for(let i=0;i<3;i++) for(let j=0;j<3;j++){ let s=0; for(let m=0;m<3;m++) s+=a[i*3+m]*Tm[m*3+j]; o.push(s); }
+    r.H=o; r.k=k; return r;
+  }
+  const acScore=r=>(r.model===S.target?1000:0)+r.rings*10+r.pts/100-r.rmsN*2000;
+  function acRadius(r){            // radio del aro 1 en píxeles del vídeo y su centro
+    const a=r.H, det=a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
+    const inv=[(a[4]*a[8]-a[5]*a[7])/det,(a[2]*a[7]-a[1]*a[8])/det,(a[1]*a[5]-a[2]*a[4])/det,(a[5]*a[6]-a[3]*a[8])/det,(a[0]*a[8]-a[2]*a[6])/det,(a[2]*a[3]-a[0]*a[5])/det,(a[3]*a[7]-a[4]*a[6])/det,(a[1]*a[6]-a[0]*a[7])/det,(a[0]*a[4]-a[1]*a[3])/det];
+    const ap=(x,y)=>{ const w=inv[6]*x+inv[7]*y+inv[8]; return [(inv[0]*x+inv[1]*y+inv[2])/w,(inv[3]*x+inv[4]*y+inv[5])/w]; };
+    const c=ap(0,0), pts=[ap(1,0),ap(-1,0),ap(0,1),ap(0,-1)];
+    return {cx:c[0], cy:c[1], R:Math.max(...pts.map(p=>Math.hypot(p[0]-c[0],p[1]-c[1])))};
+  }
+  async function acBest(){
+    const vw=video.videoWidth, vh=video.videoHeight, full={x:0,y:0,w:vw,h:vh}, res=[];
+    for(let f=0;f<3;f++){ res.push(acFrame(full)); await new Promise(r=>setTimeout(r,140)); }
+    const ok=res.filter(r=>r.ok); if(!ok.length) return res[0];
+    let best=ok.sort((a,b)=>acScore(b)-acScore(a))[0];
+    // si la diana ocupa poco y la imagen se ha reducido: otra vez sobre un recorte alrededor de la diana
+    const g=acRadius(best);
+    if(best.k<0.999 && g.R>0 && 2.8*g.R<0.8*Math.max(vw,vh)){
+      const side=Math.min(Math.max(vw,vh), 2.8*g.R), x=Math.max(0,Math.min(vw-Math.min(side,vw), g.cx-side/2)), y=Math.max(0,Math.min(vh-Math.min(side,vh), g.cy-side/2));
+      const rc={x:Math.round(x), y:Math.round(y), w:Math.round(Math.min(side,vw)), h:Math.round(Math.min(side,vh))}, cr=[];
+      for(let f=0;f<3;f++){ cr.push(acFrame(rc)); await new Promise(r=>setTimeout(r,140)); }
+      const ok2=cr.filter(r=>r.ok).sort((a,b)=>acScore(b)-acScore(a));
+      if(ok2.length){ const b2=ok2[0], g2=acRadius(b2);
+        // el recorte solo se acepta si coincide con lo encontrado en la imagen entera (mismo sitio y tamaño parecido)
+        if(Math.hypot(g2.cx-g.cx,g2.cy-g.cy)<0.15*g.R && Math.abs(g2.R/g.R-1)<0.2) best=b2; } }
+    return best;
+  }
+  function acApply(r,quick,say){
     if(!r.ok){ say('🎯 '+r.msg); return; }
+    const W=video.videoWidth, H=video.videoHeight;
     // solo se ajusta la POSICIÓN de la diana: modelo, aros, diámetro del aro 1, calibre y demás ajustes se conservan
     const detName=r.model==='custom'?'diana de '+r.n+' aros':TARGETS[r.model].name;
     const myName=TARGETS[S.target]?TARGETS[S.target].name:'personalizada de '+S.rings+' aros';
