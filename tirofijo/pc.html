@@ -292,11 +292,11 @@
         <div class="adjRow"><button data-a="ajN" data-dx="-1" data-dy="0">◀</button><button data-a="ajN" data-dx="0" data-dy="-1">▲</button><button data-a="ajN" data-dx="0" data-dy="1">▼</button><button data-a="ajN" data-dx="1" data-dy="0">▶</button><button data-a="ajNext">Sig. punto</button><button data-a="zoom1" title="Quitar el zoom">🔍 1×</button></div>
         <div class="adjRow"><button data-a="cal">🎯 Auto</button><button data-a="ajRot" title="La diana está girada en la imagen">↻ 90°</button><button data-a="ajClr">Borrar puntos</button><button data-a="adj" class="go">✓ Hecho</button></div>
         <div class="hint adjInfo"></div></div>
-      <label>Modalidad<select class="selModal"></select></label>
-      <label>Sensibilidad (cartón): <b class="vSens"></b><input class="selSens" type="range" min="1" max="8" step="1"></label>
+      <label style="display:none">Modalidad<select class="selModal"></select></label>
+      <label class="lSens">Sensibilidad (cartón): <b class="vSens"></b><input class="selSens" type="range" min="1" max="8" step="1"></label>
       <div class="qcam qcamW"><small class="hint">Cámara</small>
-        <div class="qrow"><button data-a="focusC" title="Enfocar al centro de la diana">⊕ Centro</button><button data-a="af" title="Autoenfoque continuo">Autoenfoque</button><button data-a="mf" title="Enfoque fijo">Enf. fijo</button>
-          <button data-a="expM">Expo −</button><button data-a="expP">Expo +</button><button data-a="ref" title="Rehacer la referencia">↻ Referencia</button></div>
+        <div class="qrow"><button data-a="focusC" title="Enfocar al centro de la diana" style="display:none">⊕ Centro</button><button data-a="af" style="display:none">Autoenfoque</button><button data-a="mf" style="display:none">Enf. fijo</button>
+          <button data-a="expM">Expo −</button><button data-a="expP">Expo +</button><button data-a="ref" style="display:none">↻ Referencia</button></div>
         <div class="hint qcamT"></div></div>
       <div class="ipc"><b style="font-size:13px">📷 Cámara IP (Reolink)</b>
         <div class="ipR"><button data-a="ipZ" data-d="-1">Zoom −</button><button data-a="ipZ" data-d="1">Zoom +</button><button data-a="ipAF">Autoenfoque</button>
@@ -312,9 +312,9 @@
         <label>Nitidez: <b class="vIp" data-k="sharpen"></b><input type="range" class="ipImg" data-k="sharpen" min="0" max="255"></label>
         <div class="hint ipT"></div></div>
       <label class="chk"><input type="checkbox" class="cOut"> Disparos fuera del aro 1 cuentan como 0</label>
-      <label class="chk"><input type="checkbox" class="cAsk"> Preguntar «¿disparo?» si la tarjeta se mueve sin agujero nuevo</label>
+      <label class="chk" style="display:none"><input type="checkbox" class="cAsk"> Preguntar «¿disparo?»</label>
       <div class="hinfo"></div>
-      <div class="fxBox"><label class="chk"><input type="checkbox" class="cFx"> 🔬 Análisis final exhaustivo (foto al empezar y al terminar; solo cartón)</label>
+      <div class="fxBox"><label class="chk" style="display:none"><input type="checkbox" class="cFx" checked> 🔬 Análisis final exhaustivo</label>
         <div class="fxMsg"></div>
         <div class="fxRow"><button data-a="fxRedo">🔬 Repetir análisis</button><button data-a="fxUndo">↩ Deshacer análisis</button><button data-a="fxSug">✓ Añadir sugeridos</button></div></div>
       <button data-a="redl" class="redl" style="display:none">⬇ Volver a descargar lo guardado</button>
@@ -340,6 +340,7 @@ const TARGETS={
   ap10:{name:'Pistola aire 10 m',           D:155.5, r:[0,155.5,139.5,123.5,107.5,91.5,75.5,59.5,43.5,27.5,11.5], black:59.5, x:5,   cal:4.5},
   ar10:{name:'Carabina aire 10 m',          D:45.5,  r:[0,45.5,40.5,35.5,30.5,25.5,20.5,15.5,10.5,5.5,0.5],     black:30.5,  x:0,   cal:4.5},
   r50 :{name:'Carabina 50 m',               D:154.4, r:[0,154.4,138.4,122.4,106.4,90.4,74.4,58.4,42.4,26.4,10.4], black:112.4, x:5,  cal:5.6},
+  rf25:{name:'Pistola 25 m tiro rápido / duelo', D:500, r:[0,500,500,500,500,500,420,340,260,180,100],      black:500,   x:50, min:5},
 };
 const MODALS={issf:{name:'ISSF',scoreRule:'edge',bestOf:0,shotLimit:0}, avancarga:{name:'Avancarga (.45 · 13 disparos, cuentan 10)',scoreRule:'center',bestOf:10,shotLimit:13,caliber:11.43}};
 const SAVE_KEYS=['target','rings','realmm','caliber','detectType','dianaMode','persp','center','edge','radiusPct','modal','scoreRule','bestOf','shotLimit',
@@ -358,6 +359,7 @@ function create(video, overlay){
     insideOnly:true, lightComp:true, backlit:false, countOut:true, askShot:true, fxOn:true, showRings:true, ints:false, persp:{top:null,right:null,bottom:null,left:null,center:null}, Hf:null, Hinv:null, selP:'center',
     lastShot:0, shots:[], W:0, H:0, center:null, edge:null, phase:'idle',
   };
+  S.askShot=false;                    // (v2.4) como la app: sin «¿disparo?» (las fotos lo resuelven)
   const Z={s:1};
   const E={S, TARGETS, MODALS, armed:false, liveRed:'', onShot:null, onEnd:null, lastLive:0};
 
@@ -454,7 +456,7 @@ function create(video, overlay){
   function scoreShot(dRel){
     // ISSF: vale el anillo que toca el borde del impacto · "mitad": vale el anillo donde cae el centro del impacto
     const rr=ringRadii(), n=rr.length-1, de=S.scoreRule==='center' ? dRel : Math.max(0, dRel-bulletR());
-    for(let v=n; v>=Math.min(n,S.minRing||1); v--){
+    for(let v=n; v>=Math.min(n,minR()); v--){
       if(de<=rr[v]+1e-9){
         const inner = v===n ? 0 : rr[v+1], frac=(rr[v]-de)/Math.max(1e-9, rr[v]-inner);
         return {ring:v, dec:Math.round((v+Math.min(0.9, Math.floor(frac*10+1e-6)/10))*10)/10};
@@ -463,8 +465,13 @@ function create(video, overlay){
     return {ring:0, dec:0};
   }
   function scoreFromDist(dRel){ return scoreShot(dRel); }
+  // (v2.4, app v29.0) primer anillo que puntúa (la diana de tiro rápido empieza en el 5) y puntuación con la diana de cada disparo
+  function minR(){ const t=TARGETS[S.target]; return Math.max(S.minRing||1, (t&&t.min)||1); }
+  function scoreWith(tg,dRel){ if(!tg||tg===S.target||!TARGETS[tg]) return scoreShot(dRel); const o=S.target; S.target=tg; try{ return scoreShot(dRel); } finally{ S.target=o; } }
+  // (v2.4, app v28.5) ajustes fijos, como en la app: ya no se tocan desde el menú
+  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; S.fit='contain'; S.minRing=1; }
   // recalcula todos los disparos con los ajustes actuales (calibre, modelo de diana…)
-  function rescoreAll(){ S.shots.forEach(s=>{ const r=scoreShot(s.dRel); s.ring=r.ring; s.dec=r.dec; }); markBest(); }
+  function rescoreAll(){ S.shots.forEach(s=>{ const r=scoreWith(s.tg,s.dRel); s.ring=r.ring; s.dec=r.dec; }); markBest(); }
   // "cuentan los N mejores": los demás disparos se marcan como descartados (no suman)
   // modalidades: se puntúa en enteros, sin décimas (lo decide pc.html con S.ints)
   function INTS(){ return !!S.ints; }
@@ -1159,16 +1166,16 @@ function create(video, overlay){
   function drawRings(RAD,NR){
     if(S.showRings!==false || E.adjust){
     if(S.dianaMode==='persp' && S.Hinv){
-      for(let v=Math.min(NR,S.minRing||1); v<=NR; v++){
+      for(let v=Math.min(NR,minR()); v<=NR; v++){
         const rr=RAD[v]; octx.beginPath();
         for(let a=0;a<=64;a++){ const t=a/64*Math.PI*2, p=normToScreen(rr*Math.cos(t), rr*Math.sin(t));
           if(a===0)octx.moveTo(p.x,p.y); else octx.lineTo(p.x,p.y); }
-        strokeRing(v===(S.minRing||1));
+        strokeRing(v===minR());
       }
       const c=normToScreen(0,0); drawCross(c.x,c.y);
     } else {
       const {cx,cy,rOuter}=dianaGeom();
-      for(let v=Math.min(NR,S.minRing||1); v<=NR; v++){ octx.beginPath(); octx.arc(cx,cy,rOuter*RAD[v],0,7); strokeRing(v===(S.minRing||1)); }
+      for(let v=Math.min(NR,minR()); v<=NR; v++){ octx.beginPath(); octx.arc(cx,cy,rOuter*RAD[v],0,7); strokeRing(v===minR()); }
       drawCross(cx,cy);
     }
     if(S.dianaMode==='calib'){ if(S.center)mark(S.center.x*S.W,S.center.y*S.H,'#3fb950','C'); if(S.edge)mark(S.edge.x*S.W,S.edge.y*S.H,'#d29922','B'); }
@@ -1268,13 +1275,41 @@ function create(video, overlay){
   }
   function setDetect(t){ S.detectType=t; resetHoles(); LZ.base=null; }
 
-  function runAutoCalib(){
+  // (v2.4, app v28.8) autocalibrado más fiable con cámaras IP (diana pequeña en una imagen grande y comprimida):
+  // varios fotogramas, se elige el mejor, y luego se repite con un recorte alrededor de la diana a toda resolución
+  function acFrame(rc){
+    const k=Math.min(1,960/Math.max(rc.w,rc.h)), W=Math.round(rc.w*k), H=Math.round(rc.h*k);
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
+    g.drawImage(video,rc.x,rc.y,rc.w,rc.h,0,0,W,H);
+    let r; try{ r=autoCalib(g.getImageData(0,0,W,H).data,W,H,TARGETS,S.target); }catch(e){ r={ok:false,msg:'Error al analizar la imagen: '+e.message}; }
+    if(!r.ok) return r;
+    const a=r.H, Tm=[k,0,-rc.x*k, 0,k,-rc.y*k, 0,0,1], o=[];
+    for(let i=0;i<3;i++) for(let j=0;j<3;j++){ let s2=0; for(let m=0;m<3;m++) s2+=a[i*3+m]*Tm[m*3+j]; o.push(s2); }
+    r.H=o; r.k=k; return r;
+  }
+  const acScore=r=>(r.model===S.target?1000:0)+r.rings*10+r.pts/100-r.rmsN*2000;
+  function acRadius(r){
+    const a=r.H, det=a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
+    const inv=[(a[4]*a[8]-a[5]*a[7])/det,(a[2]*a[7]-a[1]*a[8])/det,(a[1]*a[5]-a[2]*a[4])/det,(a[5]*a[6]-a[3]*a[8])/det,(a[0]*a[8]-a[2]*a[6])/det,(a[2]*a[3]-a[0]*a[5])/det,(a[3]*a[7]-a[4]*a[6])/det,(a[1]*a[6]-a[0]*a[7])/det,(a[0]*a[4]-a[1]*a[3])/det];
+    const ap=(x,y)=>{ const w=inv[6]*x+inv[7]*y+inv[8]; return [(inv[0]*x+inv[1]*y+inv[2])/w,(inv[3]*x+inv[4]*y+inv[5])/w]; };
+    const c=ap(0,0), pts=[ap(1,0),ap(-1,0),ap(0,1),ap(0,-1)];
+    return {cx:c[0], cy:c[1], R:Math.max(...pts.map(p=>Math.hypot(p[0]-c[0],p[1]-c[1])))};
+  }
+  async function runAutoCalib(){
     if(!video.videoWidth) return {ok:false, msg:'Sin imagen de la cámara.'};
     setSize();
-    const vw=video.videoWidth, vh=video.videoHeight, k=Math.min(1,960/Math.max(vw,vh)), W=Math.round(vw*k), H=Math.round(vh*k);
-    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d'); g.drawImage(video,0,0,W,H);
-    let r; try{ r=autoCalib(g.getImageData(0,0,W,H).data,W,H,TARGETS); }catch(e){ r={ok:false,msg:'Error al analizar la imagen: '+e.message}; }
-    if(!r.ok) return r;
+    const vw=video.videoWidth, vh=video.videoHeight, full={x:0,y:0,w:vw,h:vh}, res=[];
+    for(let f=0;f<3;f++){ res.push(acFrame(full)); await new Promise(r=>setTimeout(r,140)); }
+    const ok=res.filter(x=>x.ok); if(!ok.length) return res[0];
+    let r=ok.sort((a,b)=>acScore(b)-acScore(a))[0];
+    const g0=acRadius(r);
+    if(r.k<0.999 && g0.R>0 && 2.8*g0.R<0.8*Math.max(vw,vh)){
+      const side=Math.min(Math.max(vw,vh), 2.8*g0.R), x=Math.max(0,Math.min(vw-Math.min(side,vw), g0.cx-side/2)), y=Math.max(0,Math.min(vh-Math.min(side,vh), g0.cy-side/2));
+      const rc={x:Math.round(x), y:Math.round(y), w:Math.round(Math.min(side,vw)), h:Math.round(Math.min(side,vh))}, cr=[];
+      for(let f=0;f<3;f++){ cr.push(acFrame(rc)); await new Promise(z=>setTimeout(z,140)); }
+      const ok2=cr.filter(x=>x.ok).sort((a,b)=>acScore(b)-acScore(a));
+      if(ok2.length){ const g2=acRadius(ok2[0]); if(Math.hypot(g2.cx-g0.cx,g2.cy-g0.cy)<0.15*g0.R && Math.abs(g2.R/g0.R-1)<0.2) r=ok2[0]; } }
+    const W=vw, H=vh;
     // (v25.8) solo se ajusta la POSICIÓN de la diana: modelo, aros, diámetro del aro 1, calibre y demás ajustes se conservan
     const detName=r.model==='custom'?'diana de '+r.n+' aros':TARGETS[r.model].name;
     const myName=TARGETS[S.target]?TARGETS[S.target].name:'personalizada de '+S.rings+' aros';
@@ -1346,7 +1381,7 @@ function create(video, overlay){
     return {n, counted:cs.length, sum:Math.round(sum*10)/10, sumInt, last:n?S.shots[n-1]:null, x:cs.filter(s=>s.dRel<=xRadius()).length};
   }
   function save(){ const o={}; SAVE_KEYS.forEach(k=>o[k]=S[k]); return JSON.parse(JSON.stringify(o)); }
-  function load(o){ if(!o) return; SAVE_KEYS.forEach(k=>{ if(o[k]!==undefined) S[k]=o[k]; }); buildPersp(); rescoreAll(); resetHoles(); }
+  function load(o){ if(!o) return; SAVE_KEYS.forEach(k=>{ if(o[k]!==undefined) S[k]=o[k]; }); fixCfg(); buildPersp(); rescoreAll(); resetHoles(); }
   // punto del lienzo (coordenadas CSS dentro del elemento) -> coordenadas del lienzo de trabajo
   function cssToCanvas(cx,cy){ const cw=overlay.clientWidth, ch=overlay.clientHeight, sc=Math.min(cw/S.W, ch/S.H);
     return {x:(cx-(cw-S.W*sc)/2)/sc, y:(cy-(ch-S.H*sc)/2)/sc}; }
@@ -1382,7 +1417,7 @@ function create(video, overlay){
   function setRings(n){ n=Math.max(5,Math.min(10,Math.round(+n)||10)); if(S.rings===n) return; S.rings=n; rescoreAll(); resetHoles(); }
 
   Object.assign(E,{ perspCss, perspNear, perspNudge, perspNext, perspRot, perspClear, perspInfo, setRings, adjust:false, uz:1,
-    parseCal, step, status, totals, save, load, setTarget, setModal, setDetect, setAroCal, targetCenterVid, targetD, autoCalib:runAutoCalib, ringRadii, scoreShot,
+    parseCal, step, status, totals, save, load, setTarget, setModal, setDetect, setAroCal, targetCenterVid, targetD, autoCalib:runAutoCalib, ringRadii, scoreShot, scoreWith, minR,
     clear(){ S.shots=[]; HD.recent=[]; resetHoles(); ASK.evt=null; ASK.okOff=null; FX.A=null; FX.res=null; FX.sug=[]; FX.msg=''; S.phase='idle'; }, addZero,
     // sesión: «running» mientras se tira; «review» al terminar (números, recuperados y dudosos a la vista)
     async sessionStart(){ S.phase='running'; HD.cands=[]; HD.recent=[]; E.lastMov=0; FX.res=null; FX.sug=[]; FX.A=null;
@@ -1400,7 +1435,7 @@ function create(video, overlay){
 // Autocalibrado de la diana: encuentra la zona negra, los aros y la perspectiva a partir de una imagen.
 // autoCalib(rgba, W, H, TARGETS) -> {ok, model, k, H (px imagen -> coords normalizadas, radio exterior = 1),
 //                                    rings:[{r, n}], rmsMM, msg}
-function autoCalib(rgba, W, H, TARGETS){
+function autoCalib(rgba, W, H, TARGETS, pref){
   const N=W*H, g=new Float32Array(N);
   for(let i=0,j=0;i<N;i++,j+=4) g[i]=0.299*rgba[j]+0.587*rgba[j+1]+0.114*rgba[j+2];
 
@@ -1556,6 +1591,14 @@ function autoCalib(rgba, W, H, TARGETS){
         if(bd<0.02){ mt++; se+=bd*bd; asg.push(bj+1); } else asg.push(0); }
       const sc2=mt - Math.sqrt(se/Math.max(1,mt))*40 - Math.abs(Math.log(k))*5;
       if(!bestM || sc2>bestM.sc) bestM={key,t,mt,sc:sc2,asg,k}; } }
+  // (v2.4, app v28.8) el modelo elegido manda si sus aros encajan: así no se coloca con los radios de otro modelo
+  if(pref && TARGETS[pref] && bestM && bestM.key!==pref){ let pm=null; const t=TARGETS[pref], xs=t.r.slice(1).map(d=>d/t.black);
+    for(let k=0.93;k<=1.0701;k+=0.0025){ let mt=0, se=0; const asg=[];
+      for(const r of rho){ let bj=-1, bd=1; xs.forEach((x,j)=>{ if(x<0.1||Math.abs(x-1)<0.03) return; const d=Math.abs(Math.log(r/(k*x))); if(d<bd){ bd=d; bj=j; } });
+        if(bd<0.02){ mt++; se+=bd*bd; asg.push(bj+1); } else asg.push(0); }
+      const sc2=mt - Math.sqrt(se/Math.max(1,mt))*40 - Math.abs(Math.log(k))*5;
+      if(!pm || sc2>pm.sc) pm={key:pref,t,mt,sc:sc2,asg,k}; }
+    if(pm && pm.mt>=2 && pm.mt>=0.5*rho.length) bestM=pm; }
   let model, t, asg;
   if(bestM && bestM.mt>=2 && bestM.mt>=0.6*rho.length){ model=bestM.key; t=bestM.t; asg=bestM.asg; }
   else {   // desconocida: aros iguales, el más exterior es el borde
@@ -1584,7 +1627,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v2.3', PCDATE='29-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v2.4', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1786,18 +1829,18 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
      ===================================================================== */
   const rpt=(k,o)=>Array.from({length:k},()=>({...o}));
   const MODS={
-    'FR3X40':{n:'50m Carabina 3 posiciones (rodilla, tumbado, en pie)', d:'3×40 disparos · 1 h 45 min en total.', ph:[{l:'3×40',ser:[{g:6300,n:120}]}]},
-    'FR60PR':{n:'50m Carabina tendido', d:'60 disparos · 1 h en total.', ph:[{l:'60 disparos',ser:[{g:3600,n:60}]}]},
-    'RFP':{n:'25m Pistola Tiro Rápido', d:'30+30 disparos. Cada fase: 6 series de 5 disparos (2 en 8 s, 2 en 6 s y 2 en 4 s).',
+    'FR3X40':{tg:'r50', n:'50m Carabina 3 posiciones (rodilla, tumbado, en pie)', d:'3×40 disparos · 1 h 45 min en total.', ph:[{l:'3×40',ser:[{g:6300,n:120}]}]},
+    'FR60PR':{tg:'r50', n:'50m Carabina tendido', d:'60 disparos · 1 h en total.', ph:[{l:'60 disparos',ser:[{g:3600,n:60}]}]},
+    'RFP':{tg:'rf25', n:'25m Pistola Tiro Rápido', d:'30+30 disparos. Cada fase: 6 series de 5 disparos (2 en 8 s, 2 en 6 s y 2 en 4 s).',
       ph:[1,2].map(f=>({l:'Fase '+f, ser:[8,8,6,6,4,4].map(g=>({g,n:5}))}))},
-    'STP':{n:'25m Pistola Standard (series 150, 20, 10 s)', d:'20+20+20 disparos: 4 series de 5 en 150 s, 4 en 20 s y 4 en 10 s.',
+    'STP':{tg:'p25', n:'25m Pistola Standard (series 150, 20, 10 s)', d:'20+20+20 disparos: 4 series de 5 en 150 s, 4 en 20 s y 4 en 10 s.',
       ph:[{l:'150 s',ser:rpt(4,{g:150,n:5})},{l:'20 s',ser:rpt(4,{g:20,n:5})},{l:'10 s',ser:rpt(4,{g:10,n:5})}]},
-    'CTP':{n:'25m Pistola Fuego Central (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
-      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]},
-    '9MM':{n:'Pistola 9 mm', d:'30+30 disparos: 6 series de 5 en 150 s y 6 series de 5 en 20 s.',
+    'CTP':{tg:'p25', n:'25m Pistola Fuego Central (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
+      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]},
+    '9MM':{tg:'p25', n:'Pistola 9 mm', d:'30+30 disparos: 6 series de 5 en 150 s y 6 series de 5 en 20 s.',
       ph:[{l:'Precisión',ser:rpt(6,{g:150,n:5})},{l:'Velocidad',ser:rpt(6,{g:20,n:5})}]},
-    'SPM':{n:'Pistola 25m (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
-      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
+    'SPM':{tg:'p25', n:'Pistola 25m (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
+      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
   };
   // avancarga: 30 min seguidos, 13 disparos, cuentan los 10 mejores (impacto en la línea por el centro)
   MODS['AVANCARGA']={n:'30 min seguidos · 13 disparos · cuentan los 10 mejores', av:true, d:'30 minutos seguidos, 13 disparos, cuentan los 10 mejores.', ph:[{l:'13 disparos',ser:[{g:1800,n:13}]}]};
@@ -1806,10 +1849,10 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // pasos del programa: rojo (pausa/aviso) y verde (serie). Cada paso sabe a qué serie pertenece
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
-    M.ph.forEach(ph=>ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
-      st.push({c:'red', secs:k===1?(+RT.modFirst||0):(+RT.modPause||0), ser:k, l, pre:true});
-      if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l}); st.push({c:'green', secs:sr.g, ser:k, l, n:1}); } }
-      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n}); }));
+    M.ph.forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
+      st.push({c:'red', secs:k===1?(+RT.modFirst||0):(+RT.modPause||0), ser:k, l, pre:true, tg});
+      if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg}); } }
+      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg}); }); });
     return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+ph.ser.reduce((b,sr)=>b+sr.n,0),0)};
   }
   let RT=TP;                                   // (v1.7) ajustes de la tirada en marcha: los de 🚦 o los de ▶ Comenzar todos
@@ -1863,6 +1906,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function joinProg(p){
     const m=p.m, S=m.S; p.inProg=true; p.el.classList.add('inprog'); p.cnt=[];
     if(GP.isMod && MODS[GP.key].av){ const cal=S.caliber; m.setModal('avancarga'); S.caliber=cal; }   // reglas de avancarga, con el calibre del tirador
+    // (v2.4) la modalidad pone la diana (y la de la fase en curso); si cambia de tamaño (carabina ↔ pistola), su aro 1 oficial
+    const tg0=GP.isMod&&GP.ms ? (GP.ms[Math.max(0,GP.mi)]||GP.ms[0]).tg : null;
+    if(tg0 && TARGETS[tg0] && S.target!==tg0){ const D0=(TARGETS[S.target]||{}).D; S.target=tg0; if(D0!==TARGETS[tg0].D) S.realmm=TARGETS[tg0].D; m.resetRef(); }
     else if(GP.isMod && S.modal==='avancarga') m.setModal('issf');
     if(!GP.isMod) S.shotLimit=(+RT.maxShots>0)?+RT.maxShots:(S.modal==='avancarga'?13:0);
     m.clear(); S.ints=GP.isMod; S.showRings=false; p.modInfo=GP.info; m.armed=false; askClose(p);
@@ -1907,6 +1953,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     GP.mi++;
     if(GP.mi>=GP.ms.length){ beepG(440,0.6,0.6); GP.clock=0; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },1200); return; }
     const st=GP.ms[GP.mi]; GP.clock=st.secs;
+    if(st.tg && TARGETS[st.tg]) progParts().forEach(p=>{ if(p.m.S.target!==st.tg){ p.m.S.target=st.tg; paint(p); } });   // (v2.4) diana de la fase
     if(st.c==='green') beepG(880,0.4,0.6); else beepG(440,0.45,0.6);          // verde: ¡fuego! · rojo: alto
     hudUI();
     if(st.secs<=0) modNext();
@@ -2367,6 +2414,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(p.inProg && lightState() && !(sh.manual&&p.m.S.phase==='review')){
       const L=lightAt(sh.impL!=null?sh.impL:performance.now()); sh.late=L.c==='red';
       if(GP.isMod&&GP.ms&&L.i>=0&&GP.ms[L.i]){ const st=GP.ms[L.i]; sh.ser=(st.c==='red'&&st.pre&&st.ser>1)?st.ser-1:st.ser;
+        if(st.tg && !(st.c==='red'&&st.pre&&st.ser>1)){ sh.tg=st.tg; const r=p.m.scoreWith(st.tg,sh.dRel); sh.ring=r.ring; sh.dec=r.dec; }
         if(!sh.late&&st.n){ p.cnt[L.i]=(p.cnt[L.i]||0)+1; if(p.cnt[L.i]>st.n){ sh.over=true; sh.late=true; } } } }
     const I=!!p.m.S.ints, f=p.el.querySelector('.flash'); f.textContent=sh.late?'✕':sh.ring>0?(I?String(sh.ring):f1(sh.dec)):'0'; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
     log(p.label+(p.shooter?' ('+p.shooter+')':'')+': disparo '+p.m.S.shots.length+' → '+(I?sh.ring:f1(sh.dec))+(sh.late?(sh.over?' (de más, no cuenta)':' (luz roja, no cuenta)'):''));
@@ -2393,6 +2441,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(p.adjOn) adjUI(p);
     el.querySelector('.selModal').value=MODALS[S.modal]?S.modal:'issf';
     el.querySelector('.selSens').value=S.holeSens; el.querySelector('.vSens').textContent=S.holeSens;
+    { const h=S.detectType==='holes'; el.querySelector('.lSens').style.display=h?'':'none'; el.querySelector('.cOut').closest('label').style.display=h?'':'none'; }   // (v2.4) como la app: solo en cartón
     el.querySelector('.aro').innerHTML='aro 1 '+f1(p.m.targetD())+' mm<br>cal. '+f1(+S.caliber||0)+' mm';
     if(el.classList.contains('big')){
       el.querySelector('.shots').innerHTML=S.shots.map((s,i)=>'<div class="'+(s.late?'late':s.drop?'drop':'')+(s.rec?' rec':'')+(s.dud?' dud':'')+(i===S.shots.length-1?' lastS':'')+'" title="'+
@@ -2428,7 +2477,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(a==='redl'){ if(p.lastSave){ dl(p.lastSave.rep,p.lastSave.nRep); dl(p.lastSave.json,p.lastSave.nJson); } return; }
     else if(a==='repLast'){ if(p.lastRep) repView(p.lastRep); else { repList(); } return; }
     else if(a==='cal'){ msg(p,'Analizando la diana…');                // (v1.8) con el foco encendido mientras se analiza
-      focoHold(p,()=>fxWait(30).then(()=>{ const r=m.autoCalib(); if(r.ok){ if(!p.el.classList.contains('big')) setBig(p); if(!p.adjOn) adjSet(p,true); else adjUI(p); } return r; })).then(r=>{   // (v1.7.1) tras el autocalibrado, ajuste manual
+      focoHold(p,()=>fxWait(30).then(async()=>{ const r=await m.autoCalib(); if(r.ok){ if(!p.el.classList.contains('big')) setBig(p); if(!p.adjOn) adjSet(p,true); else adjUI(p); } return r; })).then(r=>{   // (v1.7.1) tras el autocalibrado, ajuste manual
       msg(p, r.ok ? '🎯 '+r.name+(r.hint?' · '+r.hint:'')+' · ajusta los puntos si hace falta (rueda del ratón: zoom)' : '🎯 '+r.msg);
       if(r.ok && p.src.kind==='cam') setTimeout(()=>camCmd(p,'focusC'),300);
       setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('🎯')) msg(p,''); },6000); persist(p); paint(p); }); }
@@ -2622,6 +2671,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function ledKeep(p,v){ clearInterval(p.ledT); p.ledT=null; ipCall(p,ledBody(p,v)).catch(()=>{});
     if(v>0) p.ledT=setInterval(()=>{ if(!P.includes(p)||p.ledV!==v){ clearInterval(p.ledT); return; } ipCall(p,ledBody(p,v)).catch(()=>{}); },4000); }
   function focoWant(p){ return (p.inProg && lightState()==='green') || !!p.adjOn || (p.focoHold>0) || !!p.focoPrev
+    || (p.focoTab>0 && Date.now()-p.focoTab<60000)                  // (v2.4) pedido desde la tablet del puesto
     || (p.el.classList.contains('big') && p.m.S.phase==='review'); }
   function focoUpdate(){ if(VIEW) return; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const c=ipInfo(p); if(!c||!c.reo) return;
     const br=ledBr(p), v=(br>0&&focoWant(p))?br:0; if(p.ledV===v) return; p.ledV=v; ledKeep(p,v); }); }
@@ -2650,6 +2700,29 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       r.onchange=async()=>{ const v=+r.value, I=p.ip||{};
         if(await ipSet(p,[{cmd:'SetImage',param:{Image:{channel:ipCh(p), [k]:v}}}], 'Imagen ajustada')){ (I.img=I.img||{})[k]=v; p.m.resetRef(); } }; });
   }
+  /* (v2.4) PEDIDOS DE LA TABLET: en una tirada independiente, la tablet del puesto pide al máster zoom, enfoque,
+     brillo o foco de SU cámara (tirofijo_cam /pide). Aquí se recogen, se hacen con el control de la cámara y se responde. */
+  async function pedPoll(){
+    if(VIEW) return 60000; let L=[]; try{ const r=await fetch(CAMSRV+'/pedidos'); if(r.ok) L=await r.json(); else return 5000; }catch(e){ return 5000; }   // sin tirofijo_cam: se reintenta cada 5 s
+    for(const x of (Array.isArray(L)?L:[])){ const p=P.find(q=>q.src.kind==='g2r'&&q.src.name===x.p); let msg;
+      try{ msg=await pedDo(p,x); }catch(e){ msg='⚠ '+e.message; }
+      if(p&&msg) log('📱 '+p.label+' (tablet): '+msg);
+      fetch(CAMSRV+'/hecho',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,msg:msg||''})}).catch(()=>{}); }
+    focoUpdate();
+  }
+  async function pedDo(p,x){
+    if(!p) return '⚠ El máster no tiene abierto el puesto «'+x.p+'»';
+    const c=ipInfo(p); if(!c||!c.reo) return '⚠ La cámara de este puesto no es Reolink: el máster no puede manejarla';
+    const I0=p.ip||{}; if(((x.a==='zoom'||x.a==='focus')&&!I0.zf) || (x.a==='bright'&&!I0.img)) await ipLoad(p,true);
+    const I=p.ip||{};
+    if(x.a==='zoom'||x.a==='focus'){ if(!I.zf) return '⚠ Esta cámara no tiene zoom ni enfoque motorizado'; await ipZoomFocus(p,x.a,x.d>0?1:-1); const z=I.zf[x.a]; return (x.a==='zoom'?'Zoom ':'Enfoque ')+z.pos+' / '+z.max+(x.a==='zoom'?' · se reenfoca sola':''); }
+    if(x.a==='af'){ await ipAF(p); return 'Enfocando…'; }
+    if(x.a==='bright'){ if(!I.img||I.img.bright==null) return '⚠ No se pudo leer el brillo de la cámara'; const v=Math.max(0,Math.min(255,I.img.bright+(x.d>0?16:-16)));
+      if(await ipSet(p,[{cmd:'SetImage',param:{Image:{channel:ipCh(p), bright:v}}}],'Brillo '+v)){ I.img.bright=v; ipShow(p); p.m.resetRef(); return 'Brillo '+v+' / 255'; } return '⚠ La cámara no aceptó el brillo'; }
+    if(x.a==='foco'){ if(ledBr(p)<=0) return '⚠ El foco de este puesto está a 0 en el máster (no se usa)'; p.focoTab=x.d>0?Date.now():0; focoUpdate(); return x.d>0?'Foco encendido':'Foco apagado'; }
+    return '';
+  }
+  (function pedLoop(){ pedPoll().then(w=>setTimeout(pedLoop,w||700),()=>setTimeout(pedLoop,2000)); })();
   async function readG2r(){
     const base=$('#g2r').value.replace(/\/$/,''); LS('pc_g2r',$('#g2r').value);
     if(location.protocol==='https:' && /^http:/.test(base) && !/^http:\/\/(localhost|127\.)/.test(base)){

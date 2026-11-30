@@ -3,6 +3,9 @@
 //     (el navegador no puede hablar directamente con la cámara). Solo desde este PC.
 //  2. Pantallas de los puestos (v2): pc.html publica el estado de cada puesto (/pub, solo desde este PC) y las
 //     tablets de los puestos lo reciben en directo (/sub, red local, solo lectura).
+//  3. Pedidos de la tablet (2.2): en una tirada independiente, la tablet del puesto pide al máster zoom, enfoque,
+//     brillo o foco de SU cámara (/pide, red local). pc.html los recoge (/pedidos, solo desde este PC), los hace con
+//     su control de la cámara y deja la respuesta (/hecho), que la tablet lee (/hecho?id=).
 package main
 
 import (
@@ -16,12 +19,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-const version = "2.1"
+const version = "2.2"
 
 var listen = ":1985"
 
@@ -45,6 +49,92 @@ func local(r *http.Request) bool {
 	}
 	ip := net.ParseIP(h)
 	return ip != nil && ip.IsLoopback()
+}
+
+// ---------- pedidos de las tablets (2.2) ----------
+type pedido struct {
+	ID int64  `json:"id"`
+	P  string `json:"p"`
+	A  string `json:"a"`
+	D  int    `json:"d"`
+	T  int64  `json:"t"`
+}
+
+var (
+	pedMu    sync.Mutex
+	pedidos  []pedido
+	pedID    int64
+	hechos   = map[int64]string{}
+	hechosT  = map[int64]time.Time{}
+	pedOrden = map[string]bool{"zoom": true, "focus": true, "af": true, "foco": true, "bright": true}
+)
+
+// la tablet pide (GET, red local): /pide?p=<puesto>&a=zoom|focus|af|foco|bright&d=<n>
+func pide(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	p, a := q.Get("p"), q.Get("a")
+	d, _ := strconv.Atoi(q.Get("d"))
+	if p == "" || len(p) > 100 || !pedOrden[a] || d < -100 || d > 100 {
+		fail(w, 400, "pedido no válido")
+		return
+	}
+	pedMu.Lock()
+	pedID++
+	id := pedID
+	pedidos = append(pedidos, pedido{id, p, a, d, time.Now().UnixMilli()})
+	if len(pedidos) > 100 {
+		pedidos = pedidos[len(pedidos)-100:]
+	}
+	pedMu.Unlock()
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "id": id})
+}
+
+// pc.html recoge los pedidos pendientes (solo desde este PC); los de más de 15 s se descartan
+func recoge(w http.ResponseWriter, r *http.Request) {
+	pedMu.Lock()
+	out := []pedido{}
+	now := time.Now().UnixMilli()
+	for _, x := range pedidos {
+		if now-x.T < 15000 {
+			out = append(out, x)
+		}
+	}
+	pedidos = nil
+	pedMu.Unlock()
+	json.NewEncoder(w).Encode(out)
+}
+
+// respuesta del máster a un pedido: POST (este PC) {"id":n,"msg":"…"} · la tablet la lee con GET /hecho?id=n
+func hecho(w http.ResponseWriter, r *http.Request) {
+	pedMu.Lock()
+	defer pedMu.Unlock()
+	for k, t := range hechosT {
+		if time.Since(t) > time.Minute {
+			delete(hechos, k)
+			delete(hechosT, k)
+		}
+	}
+	if r.Method == http.MethodPost {
+		if !local(r) {
+			fail(w, 403, "solo desde este PC")
+			return
+		}
+		var in struct {
+			ID  int64  `json:"id"`
+			Msg string `json:"msg"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 1<<14)).Decode(&in) != nil {
+			fail(w, 400, "respuesta no válida")
+			return
+		}
+		hechos[in.ID] = in.Msg
+		hechosT[in.ID] = time.Now()
+		json.NewEncoder(w).Encode(map[string]any{"ok": true})
+		return
+	}
+	id, _ := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
+	m, ok := hechos[id]
+	json.NewEncoder(w).Encode(map[string]any{"ok": ok, "msg": m})
 }
 
 // ---------- estado de los puestos para sus pantallas ----------
@@ -366,6 +456,27 @@ func main() {
 	http.HandleFunc("/sub", func(w http.ResponseWriter, r *http.Request) {
 		if corsAll(w, r) {
 			subscribe(w, r)
+		}
+	})
+	http.HandleFunc("/pide", func(w http.ResponseWriter, r *http.Request) {
+		if corsAll(w, r) {
+			pide(w, r)
+		}
+	})
+	http.HandleFunc("/pedidos", func(w http.ResponseWriter, r *http.Request) {
+		if cors(w, r) {
+			recoge(w, r)
+		}
+	})
+	http.HandleFunc("/hecho", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			if cors(w, r) {
+				hecho(w, r)
+			}
+			return
+		}
+		if corsAll(w, r) {
+			hecho(w, r)
 		}
 	})
 	http.HandleFunc("/reolink", func(w http.ResponseWriter, r *http.Request) {

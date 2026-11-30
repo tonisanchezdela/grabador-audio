@@ -482,6 +482,12 @@
         <div class="qb qSens wide" id="qExp">Exposición</div>
         <button class="qb" id="qExpP">Expo +</button>
         <button class="qb wide" id="qTorch">🔦 Linterna</button>
+        <button class="qb" id="qZm" style="display:none">🔍 Zoom −</button>
+        <button class="qb" id="qZp" style="display:none">🔍 Zoom +</button>
+        <button class="qb wide" id="qAfIp" style="display:none">⊕ Enfocar la cámara</button>
+        <button class="qb" id="qBm" style="display:none">Brillo −</button>
+        <button class="qb" id="qBp" style="display:none">Brillo +</button>
+        <button class="qb wide" id="qFoco" style="display:none">🔦 Foco</button>
         <button class="qb wide" id="qClose" style="background:var(--ok);border-color:var(--ok);color:#06220f">✓ Hecho</button>
       </div>
     </div>
@@ -852,7 +858,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v29.1', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v29.2', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1123,7 +1129,12 @@
     $('#qAF').textContent='Autoenfoque '+(QF.af?'ON':'OFF'); $('#qAF').classList.toggle('on',QF.af);
     const canT = TORCH.remote ? TORCH.remoteCap : torchCap(S.phase==='camera'?camTrack():localTrack());
     ['#qSensM','#qSens','#qSensP'].forEach(k=>$(k).style.display=holes?'':'none');
-    $('#qTorch').style.display=canT?'':'none'; $('#qTorch').disabled=!canT; $('#qTorch').classList.toggle('on',!!TORCH.on);
+    // (v29.2) cámara IP de la galería: zoom, enfoque, brillo y foco se piden al máster (es quien manda a la cámara)
+    const gip=galIp();
+    ['#qZm','#qZp','#qAfIp','#qBm','#qBp','#qFoco'].forEach(k=>$(k).style.display=gip?'':'none');
+    ['#qExpM','#qExp','#qExpP'].forEach(k=>$(k).style.display=gip?'none':'');
+    $('#qFoco').textContent='🔦 Foco '+(MQ.foco?'ON':'OFF'); $('#qFoco').classList.toggle('on',MQ.foco);
+    $('#qTorch').style.display=(canT&&!gip)?'':'none'; $('#qTorch').disabled=!canT; $('#qTorch').classList.toggle('on',!!TORCH.on);
     $('#qTorch').textContent='🔦 Linterna '+(TORCH.on?'ON':'OFF');
     $('#qAuto').disabled = S.phase==='camera';
   }
@@ -1301,6 +1312,19 @@
      · relé: la app de Play/web pide la lista al PC por el código de galería (PeerJS)
      ===================================================================== */
   const GAL={pc:null, src:'', dirPeer:null, dirConn:null};
+  // (v29.2) pedidos al máster para la cámara IP del puesto (zoom, enfoque, brillo, foco)
+  const MQ={foco:false, t:null};
+  function galIp(){ try{ return LINK.mode==='direct' && !!GAL.src && !GOV; }catch(e){ return false; } }
+  async function masterAsk(a,d,quiet){
+    if(!galIp()) return; const base='http://'+location.hostname+':1985';
+    if(!quiet) qMsg('Pidiendo al máster…');
+    let id=null; try{ const r=await fetch(base+'/pide?p='+encodeURIComponent(GAL.src)+'&a='+a+'&d='+d); const j=await r.json(); id=j.id; }catch(e){}
+    if(!id){ if(!quiet) qMsg('⚠ No hay conexión con el máster (¿está abierto el PC de la galería?)'); return; }
+    for(let k=0;k<20;k++){ await new Promise(r=>setTimeout(r,400));
+      try{ const r=await fetch(base+'/hecho?id='+id); const j=await r.json(); if(j.ok){ if(!quiet) qMsg(j.msg||'Hecho');
+        if(/^Zoom|^Brillo|^Enfoc/.test(j.msg||'')) resetHoles(); if(/^Zoom/.test(j.msg||'') && !quiet) qMsg(j.msg+' · después vuelve a autocalibrar'); return; } }catch(e){} }
+    if(!quiet) qMsg('⚠ El máster no ha respondido: comprueba que la app de PC (pc.html) está abierta');
+  }
   // pide un flujo a go2rtc por WebRTC (oferta SDP → respuesta SDP)
   async function pullGo2rtc(base, src){
     const pc=new RTCPeerConnection({iceServers:[]});
@@ -3627,6 +3651,11 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   $('#askZero').onclick=()=>{ const p=normToScreen(1.2,0); askClose(); registerShot(p.x,p.y); const s=S.shots[S.shots.length-1]; s.manual=true; s.ring=0; s.dec=0; s.dRel=Math.max(s.dRel,1.2); renderStats(); diagLog('add'); };
   $('#askNo').onclick=askClose;
   $('#qClose').onclick=closeQuick;
+  $('#qZm').onclick=()=>masterAsk('zoom',-1); $('#qZp').onclick=()=>masterAsk('zoom',1);
+  $('#qAfIp').onclick=()=>masterAsk('af',0);
+  $('#qBm').onclick=()=>masterAsk('bright',-1); $('#qBp').onclick=()=>masterAsk('bright',1);
+  $('#qFoco').onclick=()=>{ MQ.foco=!MQ.foco; quickUI(); masterAsk('foco',MQ.foco?1:0);
+    clearInterval(MQ.t); if(MQ.foco) MQ.t=setInterval(()=>{ if(!galIp()){ clearInterval(MQ.t); MQ.foco=false; return; } masterAsk('foco',1,true); },20000); };
   $('#qAuto').onclick=()=>{ qMsg('Buscando la diana…'); setTimeout(()=>runAutoCalib(true),60); };
   $('#qFocC').onclick=()=>{ qMsg('Enfocando al centro de la diana…'); camFocus('center'); };
   $('#qAF').onclick=()=>camFocus(QF.af?'manual':'af');
