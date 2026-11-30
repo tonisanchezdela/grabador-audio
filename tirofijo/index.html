@@ -594,12 +594,9 @@
       <h3>Grabación</h3>
       <div class="switchrow"><span>🎬 Grabar cada tirada para verla después (repetición de cada disparo, cámara lenta)</span><div class="sw" id="swRep"></div></div>
       <button class="btn sm" id="btnRepList" style="width:100%; margin:2px 0 8px">🎬 Repeticiones guardadas</button>
-    </div>
-    <details class="card">
-      <summary style="font-weight:700; cursor:pointer">Avanzado</summary>
-      <div class="switchrow" style="margin-top:10px"><span>🎥 Grabar vídeo de diagnóstico</span><div class="sw" id="swDiag"></div></div>
+      <div class="switchrow"><span>🎥 Grabar vídeo de diagnóstico (vídeo + .json)</span><div class="sw" id="swDiag"></div></div>
       <p style="margin-top:-4px">Graba lo que ve la cámara durante la sesión y lo que detecta la app. Al terminar puedes descargarlo y enviarlo para ajustar la detección a tu galería.</p>
-    </details>
+    </div>
     <p class="appVer" style="font-size:11px; color:var(--muted); text-align:center; margin:4px 0 10px"></p>
     <div class="card" style="display:none">
       <h3>Modo de disparo</h3>
@@ -854,7 +851,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.5', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.6', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
