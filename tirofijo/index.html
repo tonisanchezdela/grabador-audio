@@ -429,6 +429,13 @@
         <button class="btn" id="suGal">🏟 Cámara de la galería</button>
         <div id="suMiP" style="display:none; text-align:center; font-size:12px; color:var(--muted)"></div>
         <div id="suGalBox" style="display:none; margin-top:6px">
+          <div id="galIpRow" style="display:none">
+            <label class="fld">Dirección del máster (PC de la galería):</label>
+            <div class="row"><input type="text" id="galIp" inputmode="decimal" placeholder="192.168.1.10" style="flex:1; font-size:20px; letter-spacing:1px">
+              <button class="btn sm primary" id="galIpGo">Conectar</button></div>
+            <p style="font-size:12px; color:var(--muted); margin:6px 0 10px">La tablet tiene que estar en la wifi de la galería. Se abre la app desde el máster y eliges tu puesto.</p>
+            <p style="font-size:12px; color:var(--muted); margin:0 0 4px">O, por internet, con el código que muestra el máster:</p>
+          </div>
           <div id="galCodeRow">
             <label class="fld">Código de la galería:</label>
             <div class="row"><input type="text" id="galCode" inputmode="numeric" maxlength="6" placeholder="----" style="flex:1">
@@ -837,7 +844,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.0', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.1', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1316,8 +1323,19 @@
       }catch(e){}
     }
     $('#galCodeRow').style.display=''; $('#suStatus').textContent='';
+    // (v28.1) app abierta desde internet: se pide la dirección del máster y se abre la app servida por él (red local, sin internet)
+    $('#galIpRow').style.display='block';
+    try{ $('#galIp').value=localStorage.getItem('tirofijo_master')||''; }catch(e){}
     try{ $('#galCode').value=localStorage.getItem('tirofijo_galcode')||''; }catch(e){}
     if($('#galCode').value) galFind();
+  }
+  function galIpGo(){
+    let v=($('#galIp').value||'').trim().replace(/^https?:\/\//i,'').replace(/\/.*$/,'');
+    if(!/^[A-Za-z0-9.\-]+(:\d{2,5})?$/.test(v)){ $('#suStatus').textContent='Escribe la dirección del máster, por ejemplo 192.168.1.10'; return; }
+    try{ localStorage.setItem('tirofijo_master',v); }catch(e){}
+    if(!/:\d+$/.test(v)) v+=':1984';                         // go2rtc del máster sirve la app en el puerto 1984
+    $('#suStatus').textContent='Abriendo la app del máster ('+v+')…';
+    location.href='http://'+v+'/index.html';
   }
   function galFind(){
     const code=($('#galCode').value||'').trim().toUpperCase();
@@ -1442,7 +1460,7 @@
     try{ const g=await pullGo2rtc('',GAL.vsrc||GAL.src); GAL.pc=g.pc; watchGalPc(g.pc); video.srcObject=g.stream; video.play().catch(()=>{}); }catch(e){}
   }
   $('#suGal').onclick=galOpen; galAuto();
-  $('#galFind').onclick=galFind;
+  $('#galFind').onclick=galFind; $('#galIpGo').onclick=galIpGo; $('#galIp').addEventListener('keydown',e=>{ if(e.key==='Enter') galIpGo(); });
   $('#galList').addEventListener('click',e=>{ const b=e.target.closest('.galItem'); if(!b) return;
     if(b.dataset.src) return galDirect(b.dataset.src);
     if(b.classList.contains('busy') && !confirm('Ese puesto ya lo está usando otro tirador. ¿Entrar igualmente?')) return;
