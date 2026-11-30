@@ -562,29 +562,31 @@
       <input type="range" id="laserMax" min="2" max="30" value="10">
       <label class="fld">Espera mínima entre tiros (s): <span class="val" id="vCd">0.5</span></label>
       <input type="range" id="cd" min="2" max="60" value="5">
-      <div class="switchrow" style="margin-top:10px"><span>Solo dentro de la diana</span><div class="sw on" id="swInsideL"></div></div>
+      <div class="switchrow" style="display:none"><span>Solo dentro de la diana</span><div class="sw on" id="swInsideL"></div></div>
       <button class="btn primary" id="laserAdjust" style="margin-top:8px">Ajustar sobre la imagen</button>
       <div class="warn" id="liveRed">Rojo detectado ahora: — </div>
     </div>
     <div class="card" id="cfgHoles">
       <h3>Impactos en cartón</h3>
-      <p>Compara la imagen con la de hace un segundo y medio y busca manchas del tamaño de un impacto: fibras claras en la zona negra, agujero oscuro en la blanca. Los parches que ya estaban no cuentan. Indica el calibre y el <b>diámetro real del aro exterior (aro 1)</b> medido con una regla: si usas tarjetas reducidas (p. ej. 14×14 cm) y no lo cambias, la app busca impactos de un tamaño equivocado, falla los claros y da falsos.</p>
+      <p>Indica el calibre y el <b>diámetro real del aro 1</b> medido con una regla: la app busca agujeros de ese tamaño.</p>
       <div class="grid2" style="margin-top:6px">
         <div><label class="fld">Calibre (mm o pulg.) <span class="val" id="calHint"></span></label><input type="number" id="caliber" value="9" min="0.1" max="20" step="0.01" inputmode="decimal"></div>
         <div><label class="fld">Diámetro real aro 1 (mm)</label><input type="number" id="realmm2" placeholder="500" inputmode="numeric"></div>
       </div>
       <label class="fld">Sensibilidad: <span class="val" id="vSens">5</span> (más alto = detecta impactos más débiles)</label>
       <input type="range" id="holeSens" min="1" max="8" value="5">
+      <div style="display:none">
       <label class="fld">Confirmación (el impacto debe permanecer): <span class="val" id="vConfirm">0,6</span> s</label>
       <input type="range" id="confirm" min="1" max="10" value="3">
       <label class="fld">Redondez exigida: <span class="val" id="vRound">2.6</span></label>
       <input type="range" id="roundv" min="12" max="40" value="26">
-      <div class="switchrow" style="margin-top:10px"><span>Solo dentro de la diana</span><div class="sw on" id="swInside"></div></div>
+      <div class="switchrow"><span>Solo dentro de la diana</span><div class="sw on" id="swInside"></div></div>
       <div class="switchrow"><span>Compensar cambios de luz</span><div class="sw on" id="swLight"></div></div>
+      </div>
       <div class="switchrow"><span>Disparos fuera del aro 1 cuentan como 0</span><div class="sw on" id="swOut"></div></div>
-      <div class="switchrow"><span>Preguntar «¿disparo?» si la tarjeta se mueve sin agujero nuevo</span><div class="sw on" id="swAsk"></div></div>
-      <div class="switchrow"><span>🔬 Análisis final exhaustivo: foto a la máxima resolución al empezar y al terminar para encontrar impactos no detectados</span><div class="sw on" id="swFx"></div></div>
-      <button class="btn" id="btnRecalib" style="margin-top:10px">Rehacer referencia ahora</button>
+      <div class="switchrow" style="display:none"><span>Preguntar «¿disparo?» si la tarjeta se mueve sin agujero nuevo</span><div class="sw on" id="swAsk"></div></div>
+      <div class="switchrow" style="display:none"><span>🔬 Análisis final exhaustivo</span><div class="sw on" id="swFx"></div></div>
+      <button class="btn" id="btnRecalib" style="display:none">Rehacer referencia ahora</button>
       <button class="btn primary" id="holeAdjust" style="margin-top:8px">Ajustar sobre la imagen</button>
       <div class="warn" id="liveHole">Cambios detectados: — </div>
     </div>
@@ -592,11 +594,14 @@
       <h3>Grabación</h3>
       <div class="switchrow"><span>🎬 Grabar cada tirada para verla después (repetición de cada disparo, cámara lenta)</span><div class="sw" id="swRep"></div></div>
       <button class="btn sm" id="btnRepList" style="width:100%; margin:2px 0 8px">🎬 Repeticiones guardadas</button>
-      <div class="switchrow"><span>🎥 Grabar vídeo de diagnóstico</span><div class="sw" id="swDiag"></div></div>
-      <p style="margin-top:-4px">Graba lo que ve la cámara durante la sesión y lo que detecta la app. Al terminar puedes descargarlo y enviarlo para ajustar la detección a tu galería.</p>
     </div>
+    <details class="card">
+      <summary style="font-weight:700; cursor:pointer">Avanzado</summary>
+      <div class="switchrow" style="margin-top:10px"><span>🎥 Grabar vídeo de diagnóstico</span><div class="sw" id="swDiag"></div></div>
+      <p style="margin-top:-4px">Graba lo que ve la cámara durante la sesión y lo que detecta la app. Al terminar puedes descargarlo y enviarlo para ajustar la detección a tu galería.</p>
+    </details>
     <p class="appVer" style="font-size:11px; color:var(--muted); text-align:center; margin:4px 0 10px"></p>
-    <div class="card">
+    <div class="card" style="display:none">
       <h3>Modo de disparo</h3>
       <div class="seg" id="fireMode">
         <button data-fm="auto" class="sel">Automático</button>
@@ -849,7 +854,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.4', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.5', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2926,7 +2931,7 @@
     } else { mk.style.display='none'; v.style.transform='none'; }
   }
   try{ S.repRec=localStorage.getItem('tirofijo_rep')==='1'; }catch(e){}
-  S.fxOn=true; try{ S.fxOn=localStorage.getItem('tirofijo_fx')!=='0'; }catch(e){}
+  S.fxOn=true; fixCfg();
 
   function diagStart(){
     DIAG=null; $('#diagBox').style.display='none'; $('#recDot').style.display='none';
@@ -3502,9 +3507,6 @@ function autoCalib(rgba, W, H, TARGETS){
       $('#abT').textContent='Ajusta en vivo mientras disparas de prueba';
       mk('Sens −',()=>{S.holeSens=Math.max(1,S.holeSens-1);$('#holeSens').value=S.holeSens;$('#vSens').textContent=S.holeSens;abInfo();});
       mk('Sens +',()=>{S.holeSens=Math.min(8,S.holeSens+1);$('#holeSens').value=S.holeSens;$('#vSens').textContent=S.holeSens;abInfo();});
-      mk('Conf −',()=>{S.confirm=Math.max(1,S.confirm-1);$('#confirm').value=S.confirm;$('#vConfirm').textContent=confTxt();abInfo();});
-      mk('Conf +',()=>{S.confirm=Math.min(10,S.confirm+1);$('#confirm').value=S.confirm;$('#vConfirm').textContent=confTxt();abInfo();});
-      mk('Rehacer ref.',()=>resetHoles());
     } else if(kind==='review'){
       $('#abT').textContent='Revisión: amplía con dos dedos, elige Impacto + o Impacto − y toca en la diana';
       mk('➕ Impacto',()=>calMode=(calMode==='rvAdd'?null:'rvAdd'),'rvAdd');
@@ -3771,7 +3773,9 @@ function autoCalib(rgba, W, H, TARGETS){
   }
   function selSeg(sel,key,val){ document.querySelectorAll(sel+' button').forEach(b=>b.classList.toggle('sel', b.dataset[key]===val)); }
   function setR(id,val,vid,txt){ const el=$(id); if(el) el.value=val; if(vid&&$(vid)) $(vid).textContent=(txt===undefined?val:txt); }
-  function syncUI(){
+  // (v28.5) ajustes fijos: ya no se tocan desde el menú (las fotos lo resuelven)
+  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; }
+  function syncUI(){ fixCfg();
     setR('#thr',S.thr,'#vThr'); setR('#minpx',S.minpx,'#vMin');
     setR('#cd',Math.round(S.cooldown*10),'#vCd',(+S.cooldown).toFixed(1));
     setR('#rings',S.rings,'#vRings'); $('#realmm').value=S.realmm||'';
