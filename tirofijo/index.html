@@ -168,6 +168,8 @@
   #stage.controls-hidden #tapHint{display:block;}
 
   /* pantalla inicial: elección de cámara */
+  /* (v28.9) encuadre: solo autocalibrado y bordes + centro a mano */
+  #dianaMode, #cardStd, #cardCal{display:none !important;} #cardPersp{display:block !important;}
   /* pantalla de inicio: sin MENÚ ni 🏆 arriba */
   /* (v28.3) las competiciones se organizan solo desde el máster: no aparecen en la app (móvil ni tablet) */
   #btnComp, #suComps, #suComp, #compBanner, #compSend{display:none !important;}
@@ -619,7 +621,7 @@
       </div>
       <h3>Encuadre de la diana</h3>
       <button class="btn primary" id="autoCal" style="width:100%;margin:2px 0 6px">🎯 Autocalibrar diana</button>
-      <p style="margin:0 0 10px">Detecta sola los aros, el modelo de diana y la perspectiva. Necesita la diana entera, quieta y con luz frontal.</p>
+      <p style="margin:0 0 10px">Coloca sola la diana (aros y perspectiva). Necesita la diana entera, quieta y con luz frontal.</p>
       <div class="seg" id="dianaMode">
         <button data-dm="standard" class="sel">Centrada</button>
         <button data-dm="calib">Centro+borde</button>
@@ -627,9 +629,8 @@
       </div>
     </div>
     <div class="card" id="cardPersp" style="display:none">
-      <h3>Corrección trapezoidal (perspectiva)</h3>
-      <p>Si la cámara no está frontal a la diana (queda ladeada arriba/abajo o a un lado), marca los 4 bordes y la app la verá plana para puntuar bien.</p>
-      <p style="margin-top:8px">Pulsa "Ajustar sobre la imagen" y <b>amplía con dos dedos</b>. Toca el borde exterior <b>justo donde lo cruza la línea de los números</b> (arriba, derecha, abajo, izquierda) y después el <b>⑤ centro</b>. No toques el punto más alto o más bajo que se ve: con la diana ladeada no coinciden con sus ejes.</p><p style="margin-top:6px">Comprueba que los anillos de color coinciden con los de la diana; si no, selecciona el punto y muévelo con las flechas.</p>
+      <h3>Bordes y centro a mano</h3>
+      <p>Si algún aro no coincide después del autocalibrado (o quieres colocarla tú), pulsa «Ajustar sobre la imagen», <b>amplía con dos dedos</b> y toca el borde del aro 1 <b>donde lo cruza la línea de los números</b>: ① arriba, ② derecha, ③ abajo, ④ izquierda, y después el ⑤ centro. Para retocar, elige el punto y muévelo con las flechas. Si la cámara está ladeada, se corrige sola.</p>
       <p style="margin-top:8px" id="perspState">Puntos: 0 / 4</p>
       <button class="btn primary" id="pAdjust" style="margin-top:6px">Ajustar sobre la imagen</button>
     </div>
@@ -850,7 +851,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v28.8', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v28.9', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -3818,7 +3819,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   function selSeg(sel,key,val){ document.querySelectorAll(sel+' button').forEach(b=>b.classList.toggle('sel', b.dataset[key]===val)); }
   function setR(id,val,vid,txt){ const el=$(id); if(el) el.value=val; if(vid&&$(vid)) $(vid).textContent=(txt===undefined?val:txt); }
   // (v28.5) ajustes fijos: ya no se tocan desde el menú (las fotos lo resuelven)
-  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; S.fit='contain'; }
+  function fixCfg(){ S.confirm=3; S.roundMax=2.6; S.insideOnly=true; S.lightComp=true; S.askShot=false; S.fxOn=true; S.fireMode='auto'; S.fit='contain'; S.dianaMode='persp'; }
   function syncUI(){ fixCfg();
     setR('#thr',S.thr,'#vThr'); setR('#minpx',S.minpx,'#vMin');
     setR('#cd',Math.round(S.cooldown*10),'#vCd',(+S.cooldown).toFixed(1));
