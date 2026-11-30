@@ -790,7 +790,8 @@ function create(video, overlay){
       return blob||null; }catch(e){ return null; }
   }
   // PC: la foto la pide pc.html (instantánea de la cámara IP o ImageCapture de la webcam); si no hay, media de fotogramas
-  async function fxCapture(){
+  async function fxCapture(vidOnly){
+    if(vidOnly) return fxVideoAvg();
     let blob=null; try{ if(E.capturePhoto) blob=await E.capturePhoto(); }catch(e){ blob=null; }
     if(blob){ try{ const b=await createImageBitmap(blob,{imageOrientation:'from-image'}); return {img:b, w:b.width, h:b.height, src:'foto'}; }catch(e){} }
     return fxVideoAvg();
@@ -890,7 +891,7 @@ function create(video, overlay){
     const R=HD.R; if(!R||!HD.ins||HD.ins.length!==R.w*R.h) return null;
     const live=grabRoi(R), rv=HD.rv, RR0=HD.RR, curA=(HD.curA||AFF_I).slice(), ins=HD.ins;
     const backup=await fxVideoAvg();                         // por si la foto falla o tarda (cámara remota antigua)
-    let P=await fxCapture(); if(!P||P.src!=='foto') P=backup; if(!P) return;
+    let P=await fxCapture(PM.vid); if(!P||P.src!=='foto') P=backup; if(!P) return null;
     const vw=R.vw, vh=R.vh, kx=R.bw/R.w, ky=R.bh/R.h, sn=prepSnap(live,R,ins,0);
     const cands=((P.w>P.h)!==(vw>vh))?[fxRot(P,1),fxRot(P,-1)]:[P];
     let best=null;
@@ -1034,7 +1035,7 @@ function create(video, overlay){
   /* (v2.6) MODO FOTO (cartón), como la app: durante la tirada se hacen fotos a máxima calidad una tras otra (instantánea de la
      cámara IP o foto de la webcam); cada una se compara con la anterior y los agujeros nuevos son los disparos. La siguiente foto
      se hace en cuanto acaba la comparación. Con varios puestos se analiza de uno en uno (PMG) para no bloquear el PC. */
-  const PM={on:false, A:null, run:null, n:0, tPrev:0, fails:0, ms:0, st:'', pend:[], paused:false};
+  const PM={on:false, A:null, run:null, n:0, tPrev:0, fails:0, ms:0, st:'', pend:[], paused:false, vid:false, pf:0, tOk:0};
   const pmClose=o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} };
   function pmStart(){ PM.on=false; if(S.detectType!=='holes'||S.fxOn===false||!FX.A) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
   // (v30.1) la tarjeta se mueve en su soporte: la posición actual sale de las fotos y los aros y los impactos la siguen en pantalla
@@ -1043,20 +1044,25 @@ function create(video, overlay){
   function pmTrack(){ if(PM.A && HD.R===PM.A.R) HD.curA=pmCurA(PM.A); }
   function pmStop(){ PM.on=false; const r=PM.run; PM.run=null; return r||Promise.resolve(); }
   async function pmLoop(){
-    PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.paused=false; PM.st='📸 Modo foto';
+    PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.paused=false; PM.st='📸 Modo foto'; PM.vid=false; PM.pf=0; PM.tOk=performance.now();
     while(PM.on && S.phase==='running'){
-      if(!E.armed){ PM.paused=true; PM.st='📸 Modo foto · en pausa'; await fxSleep(200); continue; }
+      if(!E.armed){ PM.paused=true; PM.st='📸 Modo foto · en pausa'; await fxSleep(200); PM.tOk=performance.now(); continue; }
+      // (v3.0) red de seguridad: si en 8 s no sale ninguna comparación, se vuelve a detectar con el vídeo
+      if(performance.now()-PM.tOk>8000){ PM.on=false; resetHoles(); break; }
       if(PM.paused){ PM.paused=false; const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } PM.tPrev=performance.now(); PM.pend=[]; continue; }   // tras la pausa: referencia nueva
       const tp=performance.now(); PM.st='📸 Foto '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s por foto':'');
-      let P=await fxCapture(); if(!PM.on||S.phase!=='running'||!E.armed){ pmClose(P); continue; }
+      let P=await fxCapture(PM.vid); if(!PM.on||S.phase!=='running'||!E.armed){ pmClose(P); continue; }
       if(!P){ await fxSleep(300); continue; }
-      if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); await fxSleep(300); continue; }
+      if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P);                                       // la cámara no dio la foto
+        if(++PM.pf>=2){ PM.vid=true; const A=await fxStart(true); if(A){ PM.A=A; PM.pend=[]; PM.tPrev=performance.now(); FX.A=null; pmTrack(); } }   // (v3.0) se sigue con la imagen del vídeo
+        else await fxSleep(300); continue; }
+      PM.pf=0;
       if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); if(!P) continue; }
       while(PMG.busy) await fxSleep(15); PMG.busy=true;
       let res=null; try{ res=fxCmp(PM.A,P,true); }catch(e){ res=null; } finally{ PMG.busy=false; }
       PM.ms=Math.round(performance.now()-tp); PM.n++;
       if(!res){ if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); } } PM.tPrev=tp; continue; }
-      PM.fails=0;
+      PM.fails=0; PM.tOk=performance.now();
       const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;           // el disparo fue entre las dos fotos
       const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol;
       const reg=(hh,t)=>{ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); };
@@ -1766,7 +1772,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v2.9', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.0', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
