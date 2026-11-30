@@ -937,7 +937,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v30.3', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v30.4', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -3132,7 +3132,7 @@
     try{
       const rec=new MediaRecorder(src, mt?{mimeType:mt, videoBitsPerSecond:3000000}:{videoBitsPerSecond:3000000});
       RPL={rec, chunks:[], t0:performance.now(), d0:Date.now(), mt:rec.mimeType||mt||'video/webm', lastMov:0, vw:video.videoWidth, vh:video.videoHeight};
-      rec.ondataavailable=e=>{ if(e.data&&e.data.size) RPL&&RPL.chunks.push(e.data); };
+      const R0=RPL; rec.ondataavailable=e=>{ if(e.data&&e.data.size) R0.chunks.push(e.data); };   // (v30.4) también el último trozo, que llega después de parar
       rec.start(1000); $('#recDot').style.display='block';
     }catch(e){ RPL=null; }
   }
@@ -3191,12 +3191,17 @@
       '<div class="vwrap" id="rvWrap"><video id="rvVid" playsinline muted preload="auto"></video><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div></div>'+
       '<div class="chips" id="rvChips">'+it.shots.map((s,i)=>'<button class="chip" data-i="'+i+'">'+(i+1)+' · '+(s.ring===0?'0':f1(s.dec))+'</button>').join('')+'<button class="chip" data-i="-1">Todo</button></div>'+
       '<div class="ctl" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
-      '<div class="ctl"><button id="rvPrev">◀ fotograma</button><button id="rvPlay">⏯</button><button id="rvNext">fotograma ▶</button><button id="rvZoom">🔍 Zoom</button></div>'+
+      '<div class="ctl"><button id="rvPrev">◀ fotograma</button><button id="rvPlay">⏸ Pausa</button><button id="rvNext">fotograma ▶</button><button id="rvZoom">🔍 Zoom</button></div>'+
+      '<div id="rvTime" style="text-align:center; font-family:\'Share Tech Mono\',monospace; font-size:13px; color:var(--gold); margin-top:6px"></div>'+
       '<p class="hint" style="margin-top:8px">Cada disparo se muestra desde 2 s antes hasta 1,5 s después y se repite. La cámara graba unos 30 fotogramas por segundo: un balín cruza la imagen en milésimas, así que normalmente no se ve en vuelo; sí se ve el instante del impacto, cómo se abre el agujero y cómo reacciona la tarjeta.</p>';
     $('#sheetRep').classList.add('open');
     const v=$('#rvVid'); v.src=url;
     // los vídeos grabados en el navegador no traen duración: se fuerza a calcularla para poder saltar a cada disparo
     v.addEventListener('loadedmetadata',()=>{ if(v.duration===Infinity||isNaN(v.duration)){ v.currentTime=1e7; v.addEventListener('timeupdate',function f(){ v.removeEventListener('timeupdate',f); v.currentTime=0; rvSel(RV.want!=null?RV.want:(it.shots.length?0:-1)); }); } else rvSel(RV.want!=null?RV.want:(it.shots.length?0:-1)); },{once:true});
+    const tUI=()=>{ const el=$('#rvTime'); if(!el||!RV) return; const s=RV.sel>=0?it.shots[RV.sel]:null, d=s?v.currentTime-s.vt:null;
+      el.textContent=(v.paused?'⏸ ':'▶ ')+v.currentTime.toFixed(2).replace('.',',')+' s'+(d!=null?' · impacto '+(d>=0?'+':'')+d.toFixed(2).replace('.',',')+' s':'')+' · '+String(v.playbackRate).replace('.',',')+'×';
+      const pb=$('#rvPlay'); if(pb){ const t=v.paused?'▶ Seguir':'⏸ Pausa'; if(!pb.textContent.endsWith(t.slice(2))) pb.textContent=t; } };
+    ['timeupdate','seeked','play','pause','ratechange'].forEach(ev=>v.addEventListener(ev,tUI));
     v.addEventListener('timeupdate',()=>{ if(RV&&RV.sel>=0&&RV.loop){ const s=it.shots[RV.sel]; if(v.currentTime>s.vt+1.5) v.currentTime=Math.max(0,s.vt-2); } });
     body.querySelectorAll('#rvChips .chip').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i));
     body.querySelectorAll('#rvRates button').forEach(b=>b.onclick=()=>{ RV.rate=+b.dataset.r; v.playbackRate=RV.rate; rvUI(); });
@@ -3337,15 +3342,25 @@
     beep(880,0.15); setTimeout(()=>beep(880,0.15),180); setTimeout(()=>beep(1200,0.3),380);
     $('#rowRun').style.display='none'; $('#timerHud').style.display='none'; $('#timerHud').classList.remove('lt-green','lt-red'); $('#stage').classList.remove('lt-green','lt-red'); $('#bigLight').className=''; lastLight=null;
     openAdjust('review'); calMode=null; refreshAbSel();
-    const fin=()=>{ if(FX.A) fxRun().catch(()=>fxUI('🔬 Análisis final: error')); };
-    pmStop().then(fin,fin);                  // (v30.0) espera a que acabe la comparación en curso
+    const fin=()=>FX.A ? fxRun().catch(()=>fxUI('🔬 Análisis final: error')) : null;
+    const pFx=pmStop().then(fin,fin);        // (v30.0) espera a que acabe la comparación en curso
+    REV_IT=null;
+    if(RPL){ const pRep=new Promise(ok=>repStop(ok));   // (v30.4) con grabación: al acabar el análisis, ¿revisamos algún disparo?
+      Promise.all([pRep,pFx]).then(([it])=>{ REV_IT=it; if(it&&S.phase==='review') revAsk(it); }); }
   }
+  let REV_IT=null;
   function finishReview(){
     diagStop();
     S.phase='ready'; $('#rowReady').style.display='flex'; resetZoom(); closeAdjust();
-    if(RPL){ const pl=$('#pill'); pl.style.display='block'; pl.textContent='🎬 Guardando la grabación…'; repStop(it=>{ pl.style.display='none'; if(it) revAsk(it); else goReport(); }); return; }
-    goReport();
+    const go=it=>{ if(it){ repSync(it); repTx('readwrite',st=>st.put(it)).catch(()=>{}); } goReport(); };   // la grabación guarda los disparos tal como quedan tras la revisión
+    if(RPL) repStop(go); else go(REV_IT);
   }
+  // disparos de la grabación a partir de los de la sesión (con los añadidos o quitados en la revisión)
+  function repSync(it){ it.shots=S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual, rec:!!s.rec,
+    vt: s.vt!=null ? s.vt : Math.max(0,(s.t-it.date)/1000-1.5), vx:s.vx, vy:s.vy})); }
+  function closeRev(){ const v=$('#rvVid'); if(v) v.pause(); if(RV) RV.flow=null;
+    document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open'));
+    if(S.phase==='review'){ openAdjust('review'); fxUI(FX.msg||''); } }
   function goReport(){
     document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open')); if(RV) RV.flow=null;
     buildReport(); $('#sheetReport').classList.add('open');
@@ -3353,21 +3368,21 @@
   }
   // (v30.2) con grabación: antes del informe, ¿revisamos algún disparo? Se elige cuál y la repetición va al momento de su impacto
   function revAsk(it){
-    const body=$('#revAskBody'), I=INTS();
+    const body=$('#revAskBody'), I=INTS(); repSync(it);
     body.innerHTML='<h2>🎬 Revisar disparos</h2><div class="card"><p>¿Necesitas que revisemos algún disparo antes de generar el informe? Dime cuál ha sido y te llevo al momento de su impacto en la grabación.</p>'+
       '<div id="raChips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px">'+(it.shots.length?it.shots.map((s,i)=>'<button class="btn sm" data-i="'+i+'" style="min-width:64px">'+(i+1)+' · '+(s.ring===0?'0':I?s.ring:f1(s.dec))+'</button>').join(''):'<span class="hint">No hay disparos.</span>')+'</div></div>'+
-      '<button class="btn primary" id="raNo" style="width:100%; margin-top:6px">No, ir al informe</button>'+
+      '<button class="btn primary" id="raNo" style="width:100%; margin-top:6px">No, seguir con la revisión</button>'+
       '<p class="hint" style="margin-top:10px; font-size:12px; color:var(--muted)">📍 La grabación ya está guardada en este aparato, dentro de Tirofijo: ⚙︎ → Grabación → 🎬 Repeticiones guardadas.</p>';
     body.querySelectorAll('#raChips [data-i]').forEach(b=>b.onclick=()=>{ $('#sheetRevAsk').classList.remove('open'); repView(it,false,+b.dataset.i); RV.flow=it; revBar(); });
-    $('#raNo').onclick=goReport;
+    $('#raNo').onclick=closeRev;
     document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open')); $('#sheetRevAsk').classList.add('open');
   }
   function revBar(){                                     // en la repetición: volver a elegir o pasar al informe
     const body=$('#repBody'), d=document.createElement('div'); d.className='row'; d.style.marginTop='10px';
-    d.innerHTML='<button class="btn sm" id="raOther" style="flex:1">← Otro disparo</button><button class="btn primary sm" id="raDone" style="flex:1">✓ Listo, ir al informe</button>';
+    d.innerHTML='<button class="btn sm" id="raOther" style="flex:1">← Otro disparo</button><button class="btn primary sm" id="raDone" style="flex:1">✓ Volver a la revisión</button>';
     body.appendChild(d);
     $('#raOther').onclick=()=>{ const v=$('#rvVid'); if(v) v.pause(); revAsk(RV.flow); };
-    $('#raDone').onclick=()=>{ const v=$('#rvVid'); if(v) v.pause(); goReport(); };
+    $('#raDone').onclick=closeRev;
   }
   // revisión: añadir un impacto donde se toca / borrar el más cercano
   function addShotAt(x,y){
@@ -3411,7 +3426,7 @@
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
     const fl=(b.closest('#sheetRep')&&RV&&RV.flow) || b.closest('#sheetRevAsk');
     document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open'));
-    if(fl){ const v=$('#rvVid'); if(v) v.pause(); goReport(); return; }
+    if(fl){ closeRev(); return; }
     if(S.running && S.phase!=='camera') showControls();
   });
   // «Aceptar»: guarda lo configurado (también para la próxima vez que se abra la app) y vuelve a la diana
@@ -3924,6 +3939,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     mk('🔍 1×',()=>resetZoom());
     // mover la barra arriba/abajo y terminar (siempre visibles, sin deslizar)
     mk('⇅ Mover barra',()=>bar.classList.toggle('top'));
+    if(kind==='review' && REV_IT) mk('🎬 Ver disparo',()=>revAsk(REV_IT));          // (v30.4) volver a la grabación
     if(kind==='review') mk('📄 Informe final',()=>{ closeAdjust(); finishReview(); }).classList.add('go');
     else mk('✓ Hecho',()=>closeAdjust()).classList.add('go');
     $('#stage').classList.add('adjusting');
