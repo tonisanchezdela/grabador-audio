@@ -937,7 +937,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v30.6', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v30.7', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2689,7 +2689,7 @@
     if(lightState()){                                     // con luces: la luz del momento del disparo
       const L=lightAt(tI!=null?tI:impactTime()); late=L.c==='red';
       if(T.mode==='mod'&&T.ms&&L.i>=0&&T.ms[L.i]){ const stp=T.ms[L.i]; ser=(stp.c==='red'&&stp.pre&&stp.ser>1)?stp.ser-1:stp.ser;
-        if(stp.tg && !(stp.c==='red'&&stp.pre&&stp.ser>1)) tg=stp.tg;
+        if(stp.tg && !(stp.c==='red'&&stp.pre&&stp.ser>1)) tg=modTg(stp.tg);
         if(!late&&stp.n){ T.cnt[L.i]=(T.cnt[L.i]||0)+1; if(T.cnt[L.i]>stp.n){ over=true; late=true; } } } }
     const {ring,dec}=scoreWith(tg,dRel);
     S.shots.push({rx,ry,dRel,ring,dec,t:Date.now(),late,over,ser,tg}); repMark(S.shots[S.shots.length-1],x,y,tI);
@@ -3015,7 +3015,7 @@
     if(T.mi>=T.ms.length){ beep(440,0.6,0.6); T.clock=0; clearTick(); updHud();
       flashScore('✓'); setTimeout(()=>{ if(S.phase==='running') finalizarSesion(); },1200); return; }
     const stp=T.ms[T.mi]; T.clock=stp.secs;
-    if(stp.tg && stp.tg!==S.target && TARGETS[stp.tg]) S.target=stp.tg;      // cambia la diana de la fase (aros dibujados)
+    if(stp.tg && modTg(stp.tg)!==S.target && TARGETS[modTg(stp.tg)]) S.target=modTg(stp.tg);      // cambia la diana de la fase (aros dibujados)
     if(stp.c==='green') beep(880,0.4,0.6); else beep(440,0.45,0.6);        // verde: ¡fuego! · rojo: alto
     updHud(); modBtn();
   }
@@ -3367,7 +3367,7 @@
     if(T.mode==='down') T.clock=T.downSecs;
     else if(T.mode==='alt'){ T.altOn='A'; T.clock=T.altA; T.cyc=1; }
     else if(T.mode==='mod'&&MODS[T.mod]){ const P=modSteps(T.mod); T.ms=P.st; T.mi=0; T.cnt=[]; T.clock=T.ms[0].secs;
-      if(T.ms[0].tg && TARGETS[T.ms[0].tg]) S.target=T.ms[0].tg;
+      if(T.ms[0].tg && TARGETS[modTg(T.ms[0].tg)]) S.target=modTg(T.ms[0].tg);
       S.modInfo={key:T.mod, name:MODS[T.mod].n, lbl:P.lbl, nSer:P.nSer, tot:P.tot}; }
     else T.clock=0;
     if(T.mode!=='mod') S.modInfo=null;
@@ -3530,7 +3530,9 @@
     $('#caliber').value=S.caliber; $('#caliber2').value=S.caliber;
     setR('#rings',S.rings,'#vRings'); rescoreAll(); renderStats(); resetHoles();
   }
-  $('#targetModel').onchange=e=>setTarget(e.target.value);
+  $('#targetModel').onchange=e=>{ S.tgLock=null; setTarget(e.target.value); };   // elegida a mano: manda la elección
+  // (v30.7) si el autocalibrado reconoce otra diana (la que de verdad está puesta), esa manda también en las modalidades
+  function modTg(tg){ return (S.tgLock && TARGETS[S.tgLock]) ? S.tgLock : tg; }
   document.querySelectorAll('.customOnly').forEach(e=>e.style.display=TARGETS[S.target]?'none':'');   // estado inicial
   function calHints(){ const t=S.caliber>0?'= '+f1(S.caliber)+' mm':''; const raw=+$('#caliber2').value;
     $('#calHint2').textContent=raw>0&&raw<1.5?t:''; $('#calHint').textContent=(+$('#caliber').value>0&&+$('#caliber').value<1.5)?t:''; }
@@ -3832,8 +3834,14 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     S.dianaMode='persp'; document.querySelectorAll('#dianaMode button').forEach(x=>x.classList.toggle('sel',x.dataset.dm==='persp'));
     $('#cardStd').style.display='none'; $('#cardCal').style.display='none'; $('#cardPersp').style.display='block';
     buildPersp(); resetHoles(); puestoSave();
-    const name='Diana colocada ('+myName+' · aro 1 '+f1(targetD())+' mm · calibre '+f1(S.caliber)+' mm)';
-    const dHint=(r.model!==S.target && !(r.model==='custom'&&!TARGETS[S.target]))?' · parece '+detName+'; se mantiene tu configuración':'';
+    // (v30.7) la diana reconocida manda: si es otro modelo, se cambia (con su reparto de aros); se conservan el diámetro del aro 1 y el calibre
+    let dHint='';
+    if(r.model!=='custom' && TARGETS[r.model] && r.model!==S.target){ const mm=S.realmm, cal=S.caliber, was=myName;
+      setTarget(r.model); S.realmm=mm; S.caliber=cal; $('#realmm').value=$('#realmm2').value=mm||''; $('#caliber').value=$('#caliber2').value=cal; calHints&&calHints(); rescoreAll(); S.tgLock=r.model;
+      dHint=' · cambiada de '+was+' a la que se ve'; }
+    else if(r.model===S.target) S.tgLock=TARGETS[S.target]?S.target:null;
+    else dHint=' · parece '+detName+'; se mantiene tu configuración';
+    const name='Diana colocada ('+(TARGETS[S.target]?TARGETS[S.target].name:myName)+' · aro 1 '+f1(targetD())+' mm · calibre '+f1(S.caliber)+' mm)';
     if(quick){ const m='🎯 '+name+dHint; say(m+'. Enfocando al centro…'); setTimeout(async()=>{ await camFocus('center'); if(!QF.pend) qMsg(m+' · '+$('#qT').textContent); },300); return; }
     openAdjust('persp'); setTimeout(()=>camFocus('center').catch(()=>{}),300);
     say('🎯 '+name+dHint+'. Comprueba que los aros coinciden y pulsa Hecho.');
@@ -4121,7 +4129,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     const cal=S.caliber, av=!!MODS[T.mod].av;
     if(av && S.modal!=='avancarga'){ setModal('avancarga'); S.caliber=cal; $('#caliber').value=$('#caliber2').value=cal; calHints(); rescoreAll(); }
     else if(!av && S.modal!=='issf'){ setModal('issf'); }
-    const tg=MODS[T.mod].tg; if(tg && TARGETS[tg] && tg!==S.target){ const c0=S.caliber; setTarget(tg); S.caliber=c0; $('#caliber').value=$('#caliber2').value=c0; calHints(); rescoreAll(); }
+    const tg=modTg(MODS[T.mod].tg); if(tg && TARGETS[tg] && tg!==S.target){ const c0=S.caliber; setTarget(tg); S.caliber=c0; $('#caliber').value=$('#caliber2').value=c0; calHints(); rescoreAll(); }
     modUI(); });
   $('#modPause').oninput=e=>{ T.modPause=Math.max(3,Math.min(900,+e.target.value||60)); };
   $('#modFirst').oninput=e=>{ T.modFirst=Math.max(3,Math.min(120,+e.target.value||7)); };
@@ -4254,7 +4262,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   const PKEY='tirofijo_perfiles';
   function loadProfiles(){ try{ return JSON.parse(localStorage.getItem(PKEY)||'{}')||{}; }catch(e){ return {}; } }
   function storeProfiles(o){ try{ localStorage.setItem(PKEY, JSON.stringify(o)); return true; }catch(e){ return false; } }
-  const SKEYS=['backlit','countOut','askShot','fireMode','dianaMode','detectType','thr','minpx','cooldown','rings','radiusPct','realmm','fit','ringColor','ringW','minRing',
+  const SKEYS=['tgLock','backlit','countOut','askShot','fireMode','dianaMode','detectType','thr','minpx','cooldown','rings','radiusPct','realmm','fit','ringColor','ringW','minRing',
     'holeThr','minHole','maxHole','confirm','roundMax','insideOnly','lightComp','center','edge','laserMax','holeSens','caliber','target','scoreRule','bestOf','shotLimit','modal'];
   const TKEYS=['sound','mode','startCount','downSecs','loop','beepSecs','altA','altB','cycles','lights','mod','modPause','modFirst'];
   function snapshot(){
