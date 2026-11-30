@@ -473,7 +473,7 @@
       </div>
       <div class="qRow">
         <button class="qb wide" id="qAuto">🎯 Autocalibrar diana</button>
-        <button class="qb wide" id="qFocC" style="display:none">⊕ Enfocar al centro de la diana</button>
+        <button class="qb wide" id="qFocC">⊕ Enfocar al centro de la diana</button>
         <button class="qb" id="qAF" style="display:none">Autoenfoque ON</button>
         <button class="qb" id="qSensM">Sens −</button>
         <div class="qb qSens" id="qSens">5</div>
@@ -507,6 +507,7 @@
         <button class="btn" id="btnReport">📄</button>
         <button class="btn" id="btnTorch" style="display:none">🔦</button>
         <button class="btn" id="btnQuick" aria-label="Ajustes rápidos">⚡</button>
+        <button class="btn" id="btnHome" aria-label="Volver al inicio">🏠</button>
       </div>
       <div class="row" style="margin:-4px 0 10px">
         <button class="btn sm" id="btnRings" style="flex:1">◎ Mostrar diana y puntos</button>
@@ -862,7 +863,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v29.3', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v29.4', APPDATE='30-11-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1067,7 +1068,9 @@
     const prev=cmd==='lock'&&modes.includes('manual') ? 'manual' : ((t.getSettings&&t.getSettings().focusMode)||'continuous');
     if(modes.includes('single-shot')) await ap(Object.assign({focusMode:'single-shot'},P));
     else if(modes.includes('continuous')){ if(modes.includes('manual')) await ap({focusMode:'manual'}); await ap(Object.assign({focusMode:'continuous'},P)); }
-    if(prev==='manual') setTimeout(()=>ap({focusMode:'manual'}),1500);       // la deja fija ya enfocada
+    // (v29.4) tras enfocar vuelve SIEMPRE al autoenfoque continuo (dejarlo fijo hacía que se quedara desenfocada)
+    if(modes.includes('continuous')) setTimeout(()=>ap(Object.assign({focusMode:'continuous'},P)),1500);
+    else if(prev==='manual') setTimeout(()=>ap({focusMode:'manual'}),1500);
     else if(prev==='continuous' && modes.includes('continuous')) setTimeout(()=>ap(Object.assign({focusMode:'continuous'},P)),1500);
     return {ok:true, poi:poiOk, af:prev!=='manual'};
   }
@@ -1136,6 +1139,7 @@
     // (v29.2) cámara IP de la galería: zoom, enfoque, brillo y foco se piden al máster (es quien manda a la cámara)
     const gip=galIp();
     ['#qZm','#qZp','#qAfIp','#qBm','#qBp','#qFoco'].forEach(k=>$(k).style.display=gip?'':'none');
+    $('#qFocC').style.display=gip?'none':'';
     ['#qExpM','#qExp','#qExpP'].forEach(k=>$(k).style.display=gip?'none':'');
     $('#qFoco').textContent='🔦 Foco '+(MQ.foco?'ON':'OFF'); $('#qFoco').classList.toggle('on',MQ.foco);
     $('#qTorch').style.display=(canT&&!gip)?'':'none'; $('#qTorch').disabled=!canT; $('#qTorch').classList.toggle('on',!!TORCH.on);
@@ -3501,8 +3505,8 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     buildPersp(); resetHoles(); puestoSave();
     const name='Diana colocada ('+myName+' · aro 1 '+f1(targetD())+' mm · calibre '+f1(S.caliber)+' mm)';
     const dHint=(r.model!==S.target && !(r.model==='custom'&&!TARGETS[S.target]))?' · parece '+detName+'; se mantiene tu configuración':'';
-    if(quick){ const m='🎯 '+name+dHint; say(m+'. Enfocando al centro…'); setTimeout(async()=>{ await camFocus('lock'); if(!QF.pend) qMsg(m+' · '+$('#qT').textContent); },300); return; }
-    openAdjust('persp'); setTimeout(()=>camFocus('lock').catch(()=>{}),300);
+    if(quick){ const m='🎯 '+name+dHint; say(m+'. Enfocando al centro…'); setTimeout(async()=>{ await camFocus('center'); if(!QF.pend) qMsg(m+' · '+$('#qT').textContent); },300); return; }
+    openAdjust('persp'); setTimeout(()=>camFocus('center').catch(()=>{}),300);
     say('🎯 '+name+dHint+'. Comprueba que los aros coinciden y pulsa Hecho.');
   }
   $('#autoCal').onclick=()=>{ document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open')); setTimeout(runAutoCalib,150); };
@@ -3722,6 +3726,11 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   $('#qTorch').onclick=async()=>{ await toggleTorch(); if(S.phase==='camera') (CC.conns||[]).forEach(c=>{ try{ c.send({torchCap:true, torch:TORCH.on}); }catch(e){} }); quickUI(); };
 
   // botón MENÚ de la cabecera: es lo único que muestra u oculta el menú
+  // (v29.4) volver a la pantalla de inicio de la app (elegir tipo de diana y cámara); se guardan los ajustes
+  $('#btnHome').onclick=()=>{
+    if((S.phase==='running'||S.phase==='paused'||S.phase==='leadin') && !confirm('Hay una tirada en marcha. ¿Salir al inicio y dejarla?')) return;
+    if(S.phase==='review' && S.shots.length && !confirm('Tienes impactos sin guardar. ¿Salir al inicio?')) return;
+    try{ saveConfig(); }catch(e){} location.reload(); };
   $('#btnMenu').onclick=()=>{ $('#stage').classList.toggle('controls-hidden'); syncMenuBtn(); };
   // el botón se marca cuando el menú está oculto
   function syncMenuBtn(){ $('#btnMenu').classList.toggle('off', $('#stage').classList.contains('controls-hidden')); }
