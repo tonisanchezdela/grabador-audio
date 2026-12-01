@@ -101,7 +101,7 @@
   .rchips{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;}
   .rchips button{min-width:58px; padding:6px 9px; font-size:13px;} .rchips button.on,.ctl button.on{background:var(--gold); border-color:var(--gold); color:#1a1200;}
   .ctl{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px;} .ctl button{padding:8px 4px; font-size:13px;}
-  /* tirada común: programa de luces para todos los puestos */
+  /* competición multitirador: programa de luces para todos los puestos */
   .prog .hint{max-width:420px; align-self:center;}
   .prog [hidden]{display:none !important;}
   #hud{display:none; align-items:center; gap:14px; padding:8px 16px; border-bottom:1px solid var(--line); background:#0c0f09; flex-wrap:wrap;}
@@ -217,8 +217,8 @@
   <span class="ver" id="appVer"></span>
   <span id="viewSt"></span>
   <span class="sp"></span>
-  <button class="primary" id="progBtn" title="Programa de luces común a todos los puestos: modalidades y temporizador">🚦 Tirada común</button>
-  <button class="go" id="allArm" title="Diámetro del aro 1 y calibre iguales para todos los puestos, y empiezan todos a la vez">▶ Comenzar todos</button>
+  <button class="primary" id="progBtn" title="Programa de luces común a todos los puestos: modalidades y temporizador">🚦 Competición multitirador</button>
+  <button class="go" id="allArm" title="Diámetro del anillo 1 y calibre iguales para todos los puestos, y empiezan todos a la vez">▶ Comenzar todos</button>
   <button id="allStop" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>
   <button id="allNew">⟲ Nueva tirada en todos</button>
  <button id="govBtn" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
@@ -241,7 +241,7 @@
   <label class="pL">🎯 Máx. disparos (0 = sin límite)<input id="pMax" type="number" min="0" style="width:80px"></label>
   <label class="pM">Primer rojo (s)<input id="pFirst" type="number" min="0" style="width:70px"></label>
   <label class="pM">Pausa entre series (s)<input id="pPause" type="number" min="0" style="width:80px"></label>
-  <label>Diámetro aro 1 (todos)<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del aro 1" style="display:none; width:120px"></label>
+  <label>Diámetro anillo 1 (todos)<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del anillo 1" style="display:none; width:120px"></label>
   <label>Calibre (todos)<select class="cCal"></select><input type="number" class="cCalMm" placeholder="mm o pulgadas" style="display:none; width:120px"></label>
   <label>Cuenta previa (s)<input id="pLead" type="number" min="0" max="30" style="width:70px"></label>
   <label class="chk"><input type="checkbox" id="pSound"> 🔊 Pitidos</label>
@@ -257,7 +257,7 @@
 </div>
 <div class="cfg hide" id="allP">
   <b style="align-self:center">▶ Comenzar todos · iguales para todos los puestos:</b>
-  <label>Diámetro aro 1<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del aro 1" style="display:none; width:120px"></label>
+  <label>Diámetro anillo 1<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del anillo 1" style="display:none; width:120px"></label>
   <label>Calibre<select class="cCal"></select><input type="number" class="cCalMm" placeholder="mm o pulgadas" style="display:none; width:120px"></label>
   <label>Tiempo (min · 0 = sin límite)<input type="number" id="allMin" min="0" step="0.5" style="width:90px"></label>
   <button id="allCancel">✕ Cancelar</button>
@@ -300,10 +300,10 @@
       <div class="btns">
         <button data-a="arm" title="Empezar / parar la detección">▶</button>
         <button data-a="cal" title="Autocalibrar la diana">🎯</button>
-        <button data-a="type" title="Láser o cartón">🔴</button>
+        <button data-a="type" title="Colimador láser o fuego real (diana)">🔴</button>
         <button data-a="undo" title="Quitar el último disparo">↩</button>
         <button data-a="fin" title="Terminar la tirada (para, analiza la foto final y guarda la grabación)">⏹</button>
-        <button data-a="rings" title="Mostrar / ocultar la diana (aros)">◎</button>
+        <button data-a="rings" title="Mostrar / ocultar la diana (anillos)">◎</button>
         <button data-a="dots" title="Mostrar / ocultar los puntos (impactos)">●</button>
         <button data-a="save" title="Guardar sesión: informe PDF + datos .json, y dejar la diana limpia">💾</button>
         <button data-a="new" title="Nueva tirada (borra los disparos)">⟲</button>
@@ -312,12 +312,12 @@
     </div>
     <div class="more">
       <button class="go" data-a="ok">✓ Aceptar y volver a la cuadrícula</button>
-      <label class="chk" title="Diana, aros, diámetro del aro 1, calibre, modalidad, láser/cartón, sensibilidad y casillas. La colocación de la diana y la cámara son de cada puesto."><input type="checkbox" class="cSync"> 🔗 Mismos ajustes en todos los puestos (menos la colocación de la diana y la cámara)</label>
+      <label class="chk" title="Diana, anillos, diámetro del anillo 1, calibre, modalidad, colimador láser o diana, sensibilidad y casillas. La colocación de la diana y la cámara son de cada puesto."><input type="checkbox" class="cSync"> 🔗 Mismos ajustes en todos los puestos (menos la colocación de la diana y la cámara)</label>
       <div class="pre">
-        <label>Diámetro aro 1<select class="qAro"><option value="155.5">Pistola aire 10 m · 155,5</option><option value="45.5">Carabina aire 10 m · 45,5</option>
+        <label>Diámetro anillo 1<select class="qAro"><option value="155.5">Pistola aire 10 m · 155,5</option><option value="45.5">Carabina aire 10 m · 45,5</option>
           <option value="154.4">Carabina 50 m · 154,4</option><option value="500">Pistola 25/50 m · 500</option>
           <option value="132">Tarjeta 14×14 cm · ≈132</option><option value="otro">Otra medida (mm)…</option></select>
-          <input type="number" class="qAroMm" placeholder="mm del aro 1" style="display:none; margin-top:4px"></label>
+          <input type="number" class="qAroMm" placeholder="mm del anillo 1" style="display:none; margin-top:4px"></label>
         <label>Calibre<select class="qCal"><option value="4.5">4,5 · .177 aire</option><option value="5.5">5,5 · .22 aire</option>
           <option value="5.6">5,6 · .22 LR</option><option value="7.62">7,62 · .30 / .308</option><option value="9">9 mm</option>
           <option value="9.65">9,65 · .38 / .357</option><option value="10.2">10,2 · .40</option>
@@ -326,16 +326,16 @@
         <button class="go preGo" data-a="preGo">▶ Empezar sesión</button>
       </div>
       <label>Diana<select class="selTarget"></select></label>
-      <label class="lRings" style="display:none">Nº de aros (diana personalizada)<select class="selRings"><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
-      <button data-a="adj" class="adjBtn" title="Colocar los aros a mano sobre la diana">✋ Ajustar la diana a mano</button>
+      <label class="lRings" style="display:none">Nº de anillos (diana personalizada)<select class="selRings"><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+      <button data-a="adj" class="adjBtn" title="Colocar los anillos a mano sobre la diana">✋ Ajustar la diana a mano</button>
       <div class="adjBox"><b style="font-size:13px">✋ Ajuste manual de la diana</b>
-        <div class="hint">Arrastra con el ratón los 8 puntos (1–8, cada 45°) al borde del aro 1 y ⊕ al centro. Para poner uno nuevo, elígelo y haz clic en la imagen. Flechas del teclado: ajuste fino (Mayús ×5) · Tab: siguiente punto.<br>🔍 Rueda del ratón: zoom donde está el puntero · arrastra el fondo para moverte · doble clic: zoom 1×.</div>
+        <div class="hint">Arrastra con el ratón los 8 puntos (1–8, cada 45°) al borde del anillo 1 y ⊕ al centro. Para poner uno nuevo, elígelo y haz clic en la imagen. Flechas del teclado: ajuste fino (Mayús ×5) · Tab: siguiente punto.<br>🔍 Rueda del ratón: zoom donde está el puntero · arrastra el fondo para moverte · doble clic: zoom 1×.</div>
         <div class="adjRow"><button data-a="aj" data-k="top" title="arriba">1 ↑</button><button data-a="aj" data-k="tr" title="arriba-derecha">2 ↗</button><button data-a="aj" data-k="right" title="derecha">3 →</button><button data-a="aj" data-k="br" title="abajo-derecha">4 ↘</button><button data-a="aj" data-k="bottom" title="abajo">5 ↓</button><button data-a="aj" data-k="bl" title="abajo-izquierda">6 ↙</button><button data-a="aj" data-k="left" title="izquierda">7 ←</button><button data-a="aj" data-k="tl" title="arriba-izquierda">8 ↖</button><button data-a="aj" data-k="center" title="centro">⊕ Centro</button></div>
         <div class="adjRow"><button data-a="ajN" data-dx="-1" data-dy="0">◀</button><button data-a="ajN" data-dx="0" data-dy="-1">▲</button><button data-a="ajN" data-dx="0" data-dy="1">▼</button><button data-a="ajN" data-dx="1" data-dy="0">▶</button><button data-a="ajNext">Sig. punto</button><button data-a="zoom1" title="Quitar el zoom">🔍 1×</button></div>
         <div class="adjRow"><button data-a="cal">🎯 Auto</button><button data-a="ajRot" title="La diana está girada en la imagen">↻ 90°</button><button data-a="ajClr">Borrar puntos</button><button data-a="adj" class="go">✓ Hecho</button></div>
         <div class="hint adjInfo"></div></div>
       <label style="display:none">Modalidad<select class="selModal"></select></label>
-      <label class="lSens">Sensibilidad (cartón): <b class="vSens"></b><input class="selSens" type="range" min="1" max="8" step="1"></label>
+      <label class="lSens">Sensibilidad (diana): <b class="vSens"></b><input class="selSens" type="range" min="1" max="8" step="1"></label>
       <div class="qcam qcamW"><small class="hint">Cámara</small>
         <div class="qrow"><button data-a="focusC" title="Enfocar al centro de la diana" style="display:none">⊕ Centro</button><button data-a="af" style="display:none">Autoenfoque</button><button data-a="mf" style="display:none">Enf. fijo</button>
           <button data-a="expM">Expo −</button><button data-a="expP">Expo +</button><button data-a="ref" style="display:none">↻ Referencia</button></div>
@@ -353,7 +353,7 @@
         <label>Saturación: <b class="vIp" data-k="saturation"></b><input type="range" class="ipImg" data-k="saturation" min="0" max="255"></label>
         <label>Nitidez: <b class="vIp" data-k="sharpen"></b><input type="range" class="ipImg" data-k="sharpen" min="0" max="255"></label>
         <div class="hint ipT"></div></div>
-      <label class="chk"><input type="checkbox" class="cOut"> Disparos fuera del aro 1 cuentan como 0</label>
+      <label class="chk"><input type="checkbox" class="cOut"> Disparos fuera del anillo 1 cuentan como 0</label>
       <label class="chk" style="display:none"><input type="checkbox" class="cAsk"> Preguntar «¿disparo?»</label>
       <div class="hinfo"></div>
       <div class="fxBox"><label class="chk" style="display:none"><input type="checkbox" class="cFx" checked> 🔬 Análisis final exhaustivo</label>
@@ -456,7 +456,7 @@ function create(video, overlay){
     for(let r=0;r<3;r++)for(let c=0;c<3;c++) for(let q=0;q<3;q++) H[r][c]+=Hn[r][q]*Tn[q][c];
     return H;
   }
-  // (v3.3) como la tablet: 8 puntos del borde del aro 1 (cada 45°) y el centro; con 4 o más se corrige la perspectiva
+  // (v3.3) como la tablet: 8 puntos del borde del anillo 1 (cada 45°) y el centro; con 4 o más se corrige la perspectiva
   const PK=['top','tr','right','br','bottom','bl','left','tl'], R2=Math.SQRT1_2, KALL=[...PK,'center'];
   const PDST={top:{x:0,y:-1},tr:{x:R2,y:-R2},right:{x:1,y:0},br:{x:R2,y:R2},bottom:{x:0,y:1},bl:{x:-R2,y:R2},left:{x:-1,y:0},tl:{x:-R2,y:-R2},center:{x:0,y:0}};
   const PNAME={top:'↑ arriba',tr:'↗ arriba-derecha',right:'→ derecha',br:'↘ abajo-derecha',bottom:'↓ abajo',bl:'↙ abajo-izquierda',left:'← izquierda',tl:'↖ arriba-izquierda',center:'⊕ centro'};
@@ -627,13 +627,13 @@ function create(video, overlay){
     return {x:ox+nx*dw, y:oy+ny*dh};
   }
 
-  /* ---------- detección de impactos en cartón ----------
+  /* ---------- detección de impactos en diana ----------
      Analiza solo la zona de la diana a resolución fija (radio de la diana = 170 px) y compara con la imagen
      de hace ~1,5 s (renovada continuamente), alineada por si la cámara tiembla y corregida por cambios de luz
      (ganancia + desplazamiento). En la zona negra un impacto se ve como fibras claras; en la blanca, como un
      agujero o anillo oscuro: se usa la diferencia en ambos sentidos con un umbral distinto para cada zona.
      Los cambios cercanos se agrupan y la mancha debe tener el tamaño de un impacto (según calibre y diana). */
-  function insideDiana(nx,ny){ // nx,ny en 0..1 del vídeo -> pantalla -> normalizado (lo usa también el láser)
+  function insideDiana(nx,ny){ // nx,ny en 0..1 del vídeo -> pantalla -> normalizado (lo usa también el colimador láser)
     if(!S.insideOnly) return true;
     const scr=mapCover(nx,ny); const {dRel}=normFromScreen(scr.x,scr.y);
     return dRel<=1.05;
@@ -646,7 +646,7 @@ function create(video, overlay){
     const d=cal/dmm*2*HD.RR, r=Math.max(1,Math.round(0.45*d));
     return {d, r, A:Math.PI*Math.pow(d/2+r,2)};
   }
-  const ROI_EXT=1.3;          // se analiza hasta 1,3× el aro 1: los disparos fuera cuentan como 0
+  const ROI_EXT=1.3;          // se analiza hasta 1,3× el anillo 1: los disparos fuera cuentan como 0
   function computeRoi(){
     const vw=video.videoWidth, vh=video.videoHeight; if(!vw||!S.W) return null;
     let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
@@ -787,7 +787,7 @@ function create(video, overlay){
      tiempo real ni movimiento) para encontrar los agujeros que la detección en directo no vio, y marcar como
      dudosos los detectados que no aparecen en la foto final. */
   const FX={A:null, busy:false, res:null, msg:'', sug:[]};
-  const FX_RR=700;                 // radio del aro 1 en la rejilla de alta resolución (px), como máximo
+  const FX_RR=700;                 // radio del anillo 1 en la rejilla de alta resolución (px), como máximo
   const fxSleep=ms=>new Promise(r=>setTimeout(r,ms));
   // media de varios fotogramas del vídeo (si la cámara no permite fotos): menos ruido que un solo fotograma
   async function fxVideoAvg(){
@@ -981,7 +981,7 @@ function create(video, overlay){
       const ref=fxFlow(ref0,B,w,h,ins);
       // luz por cuartos, ruido, cambio fuera del rango del entorno (tolera desajustes de 1–2 px en las líneas)
       const dmm=targetD(), cal=S.caliber>0?S.caliber:9, hd=cal/dmm*2*A.RR;
-      // (agujeros pequeños) el tamaño esperado sale del aro 1 y el calibre puestos; si la diana real es más grande que lo puesto,
+      // (agujeros pequeños) el tamaño esperado sale del anillo 1 y el calibre puestos; si la diana real es más grande que lo puesto,
       // los agujeros salen mucho más pequeños: la ventana de búsqueda no pasa de 14 px de rejilla y el tamaño mínimo no exige más de 40 px
       const hdS=Math.min(hd,14), hr=Math.max(1,Math.round(0.45*hdS)), hA=Math.PI*Math.pow(hd/2+Math.max(1,Math.round(0.45*hd)),2), nMin=Math.max(8,Math.min(0.1*hA,40));
       // luz LOCAL (sol y sombras que cambian entre las dos fotos): en cada zona de ~8 agujeros, final ≈ g·inicial + o
@@ -1052,14 +1052,14 @@ function create(video, overlay){
       Object.defineProperty(res,'B',{value:B, enumerable:false}); Object.defineProperty(res,'Wm',{value:Wm, enumerable:false}); return res;
     }
   }
-  /* (v2.6) MODO FOTO (cartón), como la app: durante la tirada se hacen fotos a máxima calidad una tras otra (instantánea de la
+  /* (v2.6) MODO FOTO (diana), como la app: durante la tirada se hacen fotos a máxima calidad una tras otra (instantánea de la
      cámara IP o foto de la webcam); cada una se compara con la anterior y los agujeros nuevos son los disparos. La siguiente foto
      se hace en cuanto acaba la comparación. Con varios puestos se analiza de uno en uno (PMG) para no bloquear el PC. */
   const PM={on:false, A:null, run:null, n:0, tPrev:0, fails:0, ms:0, st:'', pend:[], paused:false, vid:false, pf:0, tOk:0};
   const pmClose=o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} };
   const elog=t=>{ try{ if(E.onLog) E.onLog(t); }catch(e){} };
   function pmStart(){ PM.on=false; if(S.detectType!=='holes'||S.fxOn===false||!FX.A) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
-  // (v30.1) la tarjeta se mueve en su soporte: la posición actual sale de las fotos y los aros y los impactos la siguen en pantalla
+  // (v30.1) la tarjeta se mueve en su soporte: la posición actual sale de las fotos y los anillos y los impactos la siguen en pantalla
   function pmCurA(A){ const f=A.fix||{dx:0,dy:0}, F=A.F;
     return affMul(A.curA, affMul([1/F,0,0,0,1/F,0], affMul([1,0,-f.dx,0,1,-f.dy], affMul(A.Wc||AFF_I,[F,0,0,0,F,0])))); }
   function pmTrack(){ if(PM.A && HD.R===PM.A.R) HD.curA=pmCurA(PM.A); }
@@ -1261,7 +1261,7 @@ function create(video, overlay){
       .map(c=>{ const u=affApply(HD.curA,c.cx+0.5,c.cy+0.5), p=roiToScreen(R,u.x,u.y), q=normFromScreen(p.x,p.y); return {...c,p,q}; })
       .filter(c=>{ if(c.q.dRel<=1.0) return true;
         if(S.countOut===false || c.q.dRel>1.25) return false;
-        // fuera del aro 1 cuenta como 0, pero solo si alrededor todo es papel claro (no el soporte, pinzas ni fondo)
+        // fuera del anillo 1 cuenta como 0, pero solo si alrededor todo es papel claro (no el soporte, pinzas ni fondo)
         if(!(c.cenv>=2*HOLE_PK) || !(c.sharp<0.15)) return false;
         const rh=Math.max(2,hs.d/2); let mn=1e9;
         for(let k=0;k<16;k++){ const a=k/16*6.2832; for(const f of [2.2,3.2]){ const x=Math.round(c.cx+f*rh*Math.cos(a)), y=Math.round(c.cy+f*rh*Math.sin(a));
@@ -1299,7 +1299,7 @@ function create(video, overlay){
     if(S.dianaMode==='persp' && S.Hinv){ return applyH(S.Hinv,rx,ry); }
     const {cx,cy,rOuter}=dianaGeom(); return {x:cx+rx*rOuter, y:cy+ry*rOuter};
   }
-  // los aros siguen a la tarjeta si se ha movido: pantalla(calibración) → pantalla(ahora): S∘curA⁻¹∘S⁻¹ (roiToScreen es lineal)
+  // los anillos siguen a la tarjeta si se ha movido: pantalla(calibración) → pantalla(ahora): S∘curA⁻¹∘S⁻¹ (roiToScreen es lineal)
   function trackT(){
     if(!(S.detectType==='holes' && HD.R && HD.curA && HD.curA!==AFF_I)) return null;
     const R=HD.R, Ai=affInv(HD.curA), o=roiToScreen(R,0,0), ux=roiToScreen(R,1,0), uy=roiToScreen(R,0,1);
@@ -1318,7 +1318,7 @@ function create(video, overlay){
       return;
     }
     const RAD=ringRadii(), NR=RAD.length-1;
-    // los aros siguen a la tarjeta si se ha movido en su soporte (modo cartón)
+    // los anillos siguen a la tarjeta si se ha movido en su soporte (modo diana)
     let offS=null; const T=trackT(); if(T){ offS=1; octx.save(); octx.transform(T[0],T[3],T[1],T[4],T[2],T[5]); }
     drawRings(RAD,NR); if(offS) octx.restore();
   }
@@ -1398,7 +1398,7 @@ function create(video, overlay){
     const {ring,dec}=scoreFromDist(dRel);
     const now=performance.now();
     // (v26.0) para la repetición: posición en el fotograma y momento del impacto
-    // cartón: justo antes del movimiento que provoca (o ~1,5 s antes de detectarlo); láser: al instante
+    // diana: justo antes del movimiento que provoca (o ~1,5 s antes de detectarlo); láser: al instante
     const imp = S.detectType==='laser' ? now-300 : (E.lastMov && now-E.lastMov<6000) ? E.lastMov-250 : now-1500;
     // (v26.2) para las luces: el momento del disparo, no el de la detección (como impactTime() de la app)
     const impL = S.detectType!=='holes' ? now-150 : (E.lastMov && now-E.lastMov<6000) ? E.lastMov-250 : now-1200;
@@ -1410,14 +1410,14 @@ function create(video, overlay){
     return sh;
   }
 
-  // (v25.5) si el modelo no cambia se conservan el diámetro real del aro 1 y el calibre
+  // (v25.5) si el modelo no cambia se conservan el diámetro real del anillo 1 y el calibre
   function setTarget(t){
     S.tgLock=null;                                     // elegida a mano: manda la elección
     const same=S.target===t; S.target=t; const T0=TARGETS[t];
     if(T0){ S.rings=10; if(!same||!(S.realmm>0)) S.realmm=T0.D; if(T0.cal&&!same) S.caliber=T0.cal; }
     rescoreAll(); resetHoles(); HD.bigWarned=false;
   }
-  // (v25.6) diámetro real del aro 1 y calibre, confirmados antes de cada sesión
+  // (v25.6) diámetro real del anillo 1 y calibre, confirmados antes de cada sesión
   function setAroCal(aro,cal){
     const ch=Math.abs((+S.realmm||0)-aro)>0.01 || Math.abs((+S.caliber||0)-cal)>0.001;
     S.realmm=aro; S.caliber=cal; if(ch){ rescoreAll(); resetHoles(); HD.bigWarned=false; }
@@ -1471,9 +1471,9 @@ function create(video, overlay){
       const ok2=cr.filter(x=>x.ok).sort((a,b)=>acScore(b)-acScore(a));
       if(ok2.length){ const g2=acRadius(ok2[0]); if(Math.hypot(g2.cx-g0.cx,g2.cy-g0.cy)<0.15*g0.R && Math.abs(g2.R/g0.R-1)<0.2) r=ok2[0]; } }
     const W=vw, H=vh;
-    // (v25.8) solo se ajusta la POSICIÓN de la diana: modelo, aros, diámetro del aro 1, calibre y demás ajustes se conservan
-    const detName=r.model==='custom'?'diana de '+r.n+' aros':TARGETS[r.model].name;
-    const myName=TARGETS[S.target]?TARGETS[S.target].name:'personalizada de '+S.rings+' aros';
+    // (v25.8) solo se ajusta la POSICIÓN de la diana: modelo, anillos, diámetro del anillo 1, calibre y demás ajustes se conservan
+    const detName=r.model==='custom'?'diana de '+r.n+' anillos':TARGETS[r.model].name;
+    const myName=TARGETS[S.target]?TARGETS[S.target].name:'personalizada de '+S.rings+' anillos';
     const Hm=r.H, a=Hm, det=a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]);
     const inv=[(a[4]*a[8]-a[5]*a[7])/det,(a[2]*a[7]-a[1]*a[8])/det,(a[1]*a[5]-a[2]*a[4])/det,(a[5]*a[6]-a[3]*a[8])/det,(a[0]*a[8]-a[2]*a[6])/det,(a[2]*a[3]-a[0]*a[5])/det,(a[3]*a[7]-a[4]*a[6])/det,(a[1]*a[6]-a[0]*a[7])/det,(a[0]*a[4]-a[1]*a[3])/det];
     const ap=(M,x,y)=>{ const w=M[6]*x+M[7]*y+M[8]; return [(M[0]*x+M[1]*y+M[2])/w,(M[3]*x+M[4]*y+M[5])/w]; };
@@ -1482,12 +1482,12 @@ function create(video, overlay){
     S.persp={center:toScr(0,0)}; PK.forEach(k=>{ S.persp[k]=toScr(PDST[k].x,PDST[k].y); }); S.selP='center';
     S.dianaMode='persp'; buildPersp(); resetHoles(); rescoreAll();
     const f1=v=>(Math.round(v*10)/10).toFixed(1).replace('.',',');
-    // (v2.9) la diana reconocida manda: otro modelo → se cambia (reparto de aros), con el mismo aro 1 y calibre; las modalidades la respetan
+    // (v2.9) la diana reconocida manda: otro modelo → se cambia (reparto de anillos), con el mismo anillo 1 y calibre; las modalidades la respetan
     let hint='';
     if(r.model!=='custom' && TARGETS[r.model] && r.model!==S.target){ hint='cambiada de '+myName+' a la que se ve'; S.target=r.model; S.tgLock=r.model; rescoreAll(); }
     else if(r.model===S.target) S.tgLock=TARGETS[S.target]?S.target:null;
     else hint='parece '+detName+'; se mantiene tu configuración';
-    const name='Diana colocada ('+(TARGETS[S.target]?TARGETS[S.target].name:myName)+' · aro 1 '+f1(targetD())+' mm · calibre '+f1(S.caliber)+' mm)';
+    const name='Diana colocada ('+(TARGETS[S.target]?TARGETS[S.target].name:myName)+' · anillo 1 '+f1(targetD())+' mm · calibre '+f1(S.caliber)+' mm)';
     return {ok:true, model:r.model, name, hint, rmsMM:r.rmsMM};
   }
 
@@ -1538,7 +1538,7 @@ function create(video, overlay){
 
   function status(){
     if(!video.videoWidth) return {st:'off', txt:'Sin imagen'};
-    if(S.detectType==='laser') return performance.now()-E.lastLive<300 ? {st:'cand', txt:'🔴 Punto láser'} : {st:'ok', txt:'🔴 Láser listo'};
+    if(S.detectType==='laser') return performance.now()-E.lastLive<300 ? {st:'cand', txt:'🔴 Punto láser'} : {st:'ok', txt:'🔴 Colimador láser listo'};
     if(PM.on) return {st:'ok', txt:PM.st||'📸 Modo foto'};
     const st=HD.state||'wait';
     return {st, txt: st==='mov'?'✋ Movimiento': st==='gone'?'↻ Diana girada': st==='cand'?'◎ Impacto…': st==='ok'?'● Diana lista':'… Estabilizando'};
@@ -1562,7 +1562,7 @@ function create(video, overlay){
     S.shots.forEach((s,i)=>{ const q=normToScreen(s.rx,s.ry), d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){ bd=d; bi=i; } });
     if(bi<0||bd>40/(Z.s||1)) return null; const s=S.shots.splice(bi,1)[0]; markBest(); return s; }
 
-  // (v1.6) ajuste manual de la diana, como la barra de ajuste de la app: ①–④ donde el borde del aro 1 cruza la línea
+  // (v1.6) ajuste manual de la diana, como la barra de ajuste de la app: ①–④ donde el borde del anillo 1 cruza la línea
   // de números (arriba, derecha, abajo, izquierda) y ⑤ el centro. Con los 4 bordes se corrige la perspectiva.
   let perspT=0;
   function perspChanged(){ S.dianaMode='persp'; buildPersp(); rescoreAll(); clearTimeout(perspT); perspT=setTimeout(()=>resetHoles(),500); }
@@ -1579,7 +1579,7 @@ function create(video, overlay){
     const q={center:p.center}; PK.forEach((k,i)=>{ q[k]=p[PK[(i+6)%8]]||null; }); S.persp=q; perspChanged(); return true; }
   function perspClear(){ S.persp={top:null,tr:null,right:null,br:null,bottom:null,bl:null,left:null,tl:null,center:null}; S.selP='center'; S.dianaMode='standard'; buildPersp(); rescoreAll(); resetHoles(); }
   function perspInfo(){ const p=S.persp, n=PK.filter(k=>p[k]).length;
-    return 'Arrastra los 8 puntos al borde del aro 1 y ⊕ al centro (rueda: zoom hasta 20×) · puntos '+n+'/8'+(p.center?' + centro':'')+(n>=4&&S.Hf?' · ✓ perspectiva corregida':n?' · faltan puntos':'')+(p[S.selP]?' · flechas mueven: '+PNAME[S.selP]:''); }
+    return 'Arrastra los 8 puntos al borde del anillo 1 y ⊕ al centro (rueda: zoom hasta 20×) · puntos '+n+'/8'+(p.center?' + centro':'')+(n>=4&&S.Hf?' · ✓ perspectiva corregida':n?' · faltan puntos':'')+(p[S.selP]?' · flechas mueven: '+PNAME[S.selP]:''); }
   function setRings(n){ n=Math.max(5,Math.min(10,Math.round(+n)||10)); if(S.rings===n) return; S.rings=n; rescoreAll(); resetHoles(); }
 
   Object.assign(E,{ perspCss, perspNear, perspNudge, perspNext, perspRot, perspClear, perspInfo, perspDefault, PNAME, setRings, adjust:false, uz:1,
@@ -1600,7 +1600,7 @@ function create(video, overlay){
   return E;
 }
 
-// Autocalibrado de la diana: encuentra la zona negra, los aros y la perspectiva a partir de una imagen.
+// Autocalibrado de la diana: encuentra la zona negra, los anillos y la perspectiva a partir de una imagen.
 // autoCalib(rgba, W, H, TARGETS) -> {ok, model, k, H (px imagen -> coords normalizadas, radio exterior = 1),
 //                                    rings:[{r, n}], rmsMM, msg}
 function autoCalib(rgba, W, H, TARGETS, pref){
@@ -1613,7 +1613,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   let wB=0, sB=0, best=0, thr=100;
   for(let t=0;t<256;t++){ wB+=hist[t]; if(!wB) continue; const wF=N-wB; if(!wF) break; sB+=t*hist[t];
     const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if(v>best){ best=v; thr=t; } }
-  // segundo Otsu dentro de lo oscuro: separa el negro de la diana de fondos grises (pared, cartón)
+  // segundo Otsu dentro de lo oscuro: separa el negro de la diana de fondos grises (pared, diana)
   let thr2=thr; { let n2=0,s2=0; for(let i=0;i<thr;i++){ n2+=hist[i]; s2+=i*hist[i]; }
     let w=0,sb=0,bv=0; for(let t=0;t<thr;t++){ w+=hist[t]; if(!w) continue; const wf=n2-w; if(!wf) break; sb+=t*hist[t];
       const a=sb/w, b=(s2-sb)/wf, v=w*wf*(a-b)*(a-b); if(v>bv){ bv=v; thr2=t; } } }
@@ -1662,7 +1662,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   }
   if(!bc) return {ok:false, msg:'No encuentro la zona negra de la diana. Comprueba que se ve entera y bien iluminada.'};
 
-  // ---------- 2. perfiles radiales: líneas de los aros (oscuras fuera de la zona negra, claras dentro) ----------
+  // ---------- 2. perfiles radiales: líneas de los anillos (oscuras fuera de la zona negra, claras dentro) ----------
   const cph=Math.cos(bc.phi), sph=Math.sin(bc.phi);
   const e1=[cph*bc.a, sph*bc.a], e2=[-sph*bc.b, cph*bc.b];
   const samp=(x,y)=>{ if(x<0||y<0||x>W-1.001||y>H-1.001) return NaN; const x0=x|0, y0=y|0, fx=x-x0, fy=y-y0, i=y0*W+x0;
@@ -1709,7 +1709,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     .map(c=>({pts:c.pts, s:c.pts.map(p=>p.s).sort((a,b)=>a-b)[c.pts.length>>1]})).sort((a,b)=>a.s-b.s);
   const edgePts=rays.map((r,q)=>r.edge!=null?{q,s:r.edge}:null).filter(Boolean);
   if(good.length<2 || edgePts.length<0.25*NR)
-    return {ok:false, msg:'No distingo los aros de la diana. Acerca la cámara o mejora la luz frontal.', dbg:{bc, nch:good.length, ne:edgePts.length}};
+    return {ok:false, msg:'No distingo los anillos de la diana. Acerca la cámara o mejora la luz frontal.', dbg:{bc, nch:good.length, ne:edgePts.length}};
 
   // ---------- 4. homografía con radios libres por aro (corrige la perspectiva sin saber aún el modelo) ----------
   const sc=bc.a, cx=bc.mx, cy=bc.my;
@@ -1759,7 +1759,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
         if(bd<0.02){ mt++; se+=bd*bd; asg.push(bj+1); } else asg.push(0); }
       const sc2=mt - Math.sqrt(se/Math.max(1,mt))*40 - Math.abs(Math.log(k))*5;
       if(!bestM || sc2>bestM.sc) bestM={key,t,mt,sc:sc2,asg,k}; } }
-  // (v2.4, app v28.8) el modelo elegido manda si sus aros encajan: así no se coloca con los radios de otro modelo
+  // (v2.4, app v28.8) el modelo elegido manda si sus anillos encajan: así no se coloca con los radios de otro modelo
   if(pref && TARGETS[pref] && bestM && bestM.key!==pref){ let pm=null; const t=TARGETS[pref], xs=t.r.slice(1).map(d=>d/t.black);
     for(let k=0.93;k<=1.0701;k+=0.0025){ let mt=0, se=0; const asg=[];
       for(const r of rho){ let bj=-1, bd=1; xs.forEach((x,j)=>{ if(x<0.1||Math.abs(x-1)<0.03) return; const d=Math.abs(Math.log(r/(k*x))); if(d<bd){ bd=d; bj=j; } });
@@ -1769,7 +1769,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     if(pm && pm.mt>=2 && pm.mt>=0.5*rho.length) bestM=pm; }
   let model, t, asg;
   if(bestM && bestM.mt>=2 && bestM.mt>=0.6*rho.length){ model=bestM.key; t=bestM.t; asg=bestM.asg; }
-  else {   // desconocida: aros iguales, el más exterior es el borde
+  else {   // desconocida: anillos iguales, el más exterior es el borde
     const all=[1].concat(rho).sort((a,b)=>a-b), ds=[]; for(let i=1;i<all.length;i++) ds.push(all[i]-all[i-1]); ds.sort((a,b)=>a-b);
     const sp=ds[ds.length>>1], outer=all[all.length-1], n=Math.max(3,Math.min(12,Math.round(outer/sp)));
     const r=[0]; for(let v=1;v<=n;v++) r.push((n-v+1)/n);
@@ -1779,7 +1779,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   // ---------- 6. ajuste final con los radios reales del modelo ----------
   let GF=[];
   G.slice(1).forEach((gr,i)=>{ const v=asg[i]; if(v>0) GF.push({fixed:t.r[v]/D, pts:gr.pts}); });
-  if(GF.length<3) GF.unshift({fixed:t.black/D, pts:G[0].pts});   // el borde negro solo si hay pocos aros
+  if(GF.length<3) GF.unshift({fixed:t.black/D, pts:G[0].pts});   // el borde negro solo si hay pocos anillos
   const k0=t.black/D/(bestM&&bestM.k||1);   // de unidades de "zona negra" a radio exterior = 1
   let pf=fit.p.slice(0,8); pf=[pf[0]*k0,pf[1]*k0,pf[2]*k0,pf[3]*k0,pf[4]*k0,pf[5]*k0,pf[6],pf[7]];
   let ff=lm(pf,makeRes(GF),60); GF=trimG(GF,ff.r); ff=lm(ff.p,makeRes(GF),60);
@@ -1795,7 +1795,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v3.5', PCDATE='30-11-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.6', PCDATE='01-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1846,7 +1846,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     finally{ p.connecting=false; }
   }
   // (v3.3) PUNTUAR UN VÍDEO GRABADO en un puesto, como en la tablet: el vídeo sustituye a la cámara; se reproduce al pulsar ▶
-  // (o al empezar la tirada común), se pausa con ⏸ y al acabar el vídeo se termina la tirada del puesto
+  // (o al empezar la competición multitirador), se pausa con ⏸ y al acabar el vídeo se termina la tirada del puesto
   async function vfLoad(p,f){
     if(p.m.armed||p.m.S.phase==='running'){ alert('Termina antes la tirada de este puesto'); return; }
     closeMedia(p); if(p.vf) URL.revokeObjectURL(p.vf.url);
@@ -1868,7 +1868,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(want && v.ended && !p.vf.done){ p.vf.done=true; finTile(p,true); }
     if(!want && p.m.S.phase!=='running') p.vf.started=false; }
   function finTile(p,auto){ const m=p.m;
-    if(p.inProg){ if(!auto && !confirm('¿Sacar a '+(p.shooter||'Puesto '+p.n)+' de la tirada común y terminar la suya?')) return; leaveProg(p); }
+    if(p.inProg){ if(!auto && !confirm('¿Sacar a '+(p.shooter||'Puesto '+p.n)+' de la competición multitirador y terminar la suya?')) return; leaveProg(p); }
     else { m.armed=false; askClose(p); p.preOk=false; if(m.S.phase==='running'||p.rec) focoHold(p,()=>m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); }); } }
   function closeMedia(p){
     if(p.rec){ try{ p.rec.rec.stop(); }catch(e){} }    // guarda lo grabado hasta aquí
@@ -1944,12 +1944,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     sm.innerHTML=Object.entries(MODALS).map(([k,t])=>'<option value="'+k+'">'+esc(t.name)+'</option>').join('');
     sm.onchange=()=>{ p.m.setModal(sm.value); preFill(p); persist(p); paint(p); syncFrom(p); };
     const ss=el.querySelector('.selSens'); ss.oninput=()=>{ p.m.S.holeSens=+ss.value; persist(p); paint(p); }; ss.onchange=()=>syncFrom(p);
-    // diámetro real del aro 1 y calibre (v25.6): se confirman antes de cada sesión
+    // diámetro real del anillo 1 y calibre (v25.6): se confirman antes de cada sesión
     [['.qAro','.qAroMm'],['.qCal','.qCalMm']].forEach(([sel,inp])=>{ const S_=el.querySelector(sel), I_=el.querySelector(inp);
       S_.onchange=()=>{ I_.style.display=S_.value==='otro'?'':'none'; if(S_.value==='otro') I_.focus(); else if(preApply(p,true)!==false) syncFrom(p); };
       I_.onchange=()=>{ if(preApply(p,true)!==false) syncFrom(p); }; });
     p.preOk=false; preFill(p);
-    p.m.onBig=()=>{ msg(p,'⚠ Los impactos se ven más grandes que el calibre: revisa calibre y diámetro real del aro 1'); setTimeout(()=>msg(p,''),9000); };
+    p.m.onBig=()=>{ msg(p,'⚠ Los impactos se ven más grandes que el calibre: revisa calibre y diámetro real del anillo 1'); setTimeout(()=>msg(p,''),9000); };
     if(src.kind!=='cam') el.querySelector('.qcamT').textContent='Enfoque y exposición se ajustan en la propia cámara IP.';
     if(src.kind==='g2r' && !VIEW) ipWire(p);
     if(src.kind==='g2r'){ p.photoSrc=G2R_PHOTO.get(src.name)||null; }
@@ -2002,14 +2002,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const el=p.el, sa=el.querySelector('.qAro'), sc=el.querySelector('.qCal');
     const aro=sa.value==='otro'?+el.querySelector('.qAroMm').value:+sa.value;
     const cal=sc.value==='otro'?p.m.parseCal(el.querySelector('.qCalMm').value):+sc.value;
-    if(!(aro>5)){ msg(p,'⚠ Indica el diámetro del aro 1 en mm'); return false; }
+    if(!(aro>5)){ msg(p,'⚠ Indica el diámetro del anillo 1 en mm'); return false; }
     if(!(cal>0.5)){ msg(p,'⚠ Indica el calibre'); return false; }
     p.m.setAroCal(aro,cal); persist(p); paint(p); if(!quiet) msg(p,''); return true;
   }
   function askPre(p){ p.el.classList.add('needPre'); preFill(p);
-    msg(p,'Antes de empezar: confirma el diámetro del aro 1 (mídelo con regla) y el calibre'+(p.el.classList.contains('big')?'.':' (⛶).')); }
+    msg(p,'Antes de empezar: confirma el diámetro del anillo 1 (mídelo con regla) y el calibre'+(p.el.classList.contains('big')?'.':' (⛶).')); }
   function arm(p,on){
-    if(p.inProg){ msg(p,'Este puesto está en la tirada común: se maneja arriba (⏸ / ⏹)'); setTimeout(()=>msg(p,''),3000); return true; }
+    if(p.inProg){ msg(p,'Este puesto está en la competición multitirador: se maneja arriba (⏸ / ⏹)'); setTimeout(()=>msg(p,''),3000); return true; }
     if(on && !p.preOk){ askPre(p); return false; }
     const S=p.m.S;
     if(on && S.phase!=='running'){                            // empieza una tirada individual (sin luces)
@@ -2099,11 +2099,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     lightUI();
   }
   function clearTickG(){ if(GP.tick){ clearInterval(GP.tick); GP.tick=null; } }
-  // un puesto entra en la tirada común (al empezar, o después si se confirma más tarde)
+  // un puesto entra en la competición multitirador (al empezar, o después si se confirma más tarde)
   function joinProg(p){
     const m=p.m, S=m.S; p.inProg=true; p.el.classList.add('inprog'); p.cnt=[];
     if(GP.isMod && MODS[GP.key].av){ const cal=S.caliber; m.setModal('avancarga'); S.caliber=cal; }   // reglas de avancarga, con el calibre del tirador
-    // (v2.4) la modalidad pone la diana (y la de la fase en curso); si cambia de tamaño (carabina ↔ pistola), su aro 1 oficial
+    // (v2.4) la modalidad pone la diana (y la de la fase en curso); si cambia de tamaño (carabina ↔ pistola), su anillo 1 oficial
     const tg0=GP.isMod&&GP.ms ? (S.tgLock&&TARGETS[S.tgLock] ? S.tgLock : (GP.ms[Math.max(0,GP.mi)]||GP.ms[0]).tg) : null;
     if(tg0 && TARGETS[tg0] && S.target!==tg0){ const D0=(TARGETS[S.target]||{}).D; S.target=tg0; if(D0!==TARGETS[tg0].D) S.realmm=TARGETS[tg0].D; m.resetRef(); }
     else if(GP.isMod && S.modal==='avancarga') m.setModal('issf');
@@ -2120,7 +2120,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     RT=ov?Object.assign({},TP,ov):TP;
     if(actx&&actx.state==='suspended') actx.resume();
     const ready=P.filter(p=>p.stream&&p.preOk), wait=P.filter(p=>p.stream&&!p.preOk);
-    if(!ready.length){ say('Ningún puesto está preparado: en cada puesto ⛶ → confirma aro 1 y calibre → ▶ Empezar sesión',1); wait.forEach(askPre); return; }
+    if(!ready.length){ say('Ningún puesto está preparado: en cada puesto ⛶ → confirma anillo 1 y calibre → ▶ Empezar sesión',1); wait.forEach(askPre); return; }
     const sh=ready.filter(p=>p.m.S.shots.length);
     if(sh.length && !confirm('Hay '+sh.length+' puesto'+(sh.length>1?'s':'')+' con disparos sin guardar (💾). La tirada nueva los borra. ¿Seguir?')) return;
     ready.forEach(p=>{ if(p.rec) recStop(p); });
@@ -2129,7 +2129,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(isMod){ const S0=modSteps(RT.mod); GP.ms=S0.st; GP.info={key:RT.mod, name:MODS[RT.mod].n, lbl:S0.lbl, nSer:S0.nSer, tot:S0.tot}; }
     ready.forEach(joinProg); wait.forEach(askPre);
     $('#prog').classList.add('hide'); setBig(null);
-    log('Tirada común: '+(isMod?RT.mod+' · '+MODS[RT.mod].n:'temporizador libre')+' · '+ready.length+' puestos');
+    log('Competición multitirador: '+(isMod?RT.mod+' · '+MODS[RT.mod].n:'temporizador libre')+' · '+ready.length+' puestos');
     clearTickG();
     if(GP.lead>0){ beepG(1046,0.25,0.5); hudUI();
       GP.tick=setInterval(()=>{ GP.lead--; if(GP.lead>0){ if(GP.lead<=5) beepG(660,0.12,0.35); hudUI(); } else { beepG(1046,0.4,0.6); clearTickG(); beginRun(); } },1000); }
@@ -2216,14 +2216,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#pStart').onclick=()=>startProgram();
   $('#hPause').onclick=pauseProgram;
   $('#hNext').onclick=()=>{ if(GP.on&&GP.isMod&&GP.phase==='running'){ GP.clock=0; modNext(); } };
-  $('#hStop').onclick=()=>{ if(confirm('¿Terminar la tirada común en todos los puestos?')) endProgram(); };
+  $('#hStop').onclick=()=>{ if(confirm('¿Terminar la competición multitirador en todos los puestos?')) endProgram(); };
 
   /* ---------- GUARDAR SESIÓN (v26.2, v26.5): informe PDF + datos .json con fecha y hora, y la diana queda limpia ---------- */
   function sessionMeta(p){
     const m=p.m, S=m.S, T=m.totals(), I=!!S.ints, ok=S.shots.filter(s=>!s.drop);
     const vals=ok.map(s=>I?s.ring:s.dec);
     return {app:'Tirofijo PC', ver:PCVER, puesto:p.src.kind==='g2r'?p.src.name:'Puesto '+p.n, tirador:p.shooter||'', fecha:new Date().toISOString(),
-      modalidad:p.modInfo?{clave:p.modInfo.key, nombre:p.modInfo.name}:null, diana:(TARGETS[S.target]||{name:'personalizada de '+S.rings+' aros'}).name,
+      modalidad:p.modInfo?{clave:p.modInfo.key, nombre:p.modInfo.name}:null, diana:(TARGETS[S.target]||{name:'personalizada de '+S.rings+' anillos'}).name,
       aro1mm:m.targetD(), calibremm:+S.caliber||0, regla:S.scoreRule==='center'?'centro':'borde', cuentan_mejores:S.bestOf||0, enteros:I,
       total:I?T.sumInt:T.sum, total_decimas:T.sum, total_enteros:T.sumInt, validos:T.counted, disparos:T.n, x:T.x,
       media:vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*100)/100:0, mejor:vals.length?Math.max(...vals):0, peor:vals.length?Math.min(...vals):0,
@@ -2258,7 +2258,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     d.setFont('helvetica','normal'); d.setFontSize(10.5);
     const dt=new Date(meta.fecha), L=[meta.puesto+(meta.tirador?' · '+meta.tirador:'')+' · '+dt.toLocaleDateString('es-ES')+' '+dt.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),
       (meta.modalidad?'Modalidad: '+meta.modalidad.clave+' · '+meta.modalidad.nombre:'Tirada libre')+(meta.cuentan_mejores?' · cuentan los '+meta.cuentan_mejores+' mejores':''),
-      meta.diana+' · aro 1 '+f1(meta.aro1mm)+' mm · calibre '+f1(meta.calibremm)+' mm · regla del '+meta.regla];
+      meta.diana+' · anillo 1 '+f1(meta.aro1mm)+' mm · calibre '+f1(meta.calibremm)+' mm · regla del '+meta.regla];
     L.forEach(t=>{ d.text(t,14,y); y+=5.5; });
     const img=targetPNG(p,900); d.addImage(img,'JPEG',14,y+2,95,95);
     let ky=y+8; d.setFont('helvetica','bold'); d.setFontSize(30); d.text((I?String(meta.total):f1(meta.total))+' pts',116,ky+6); ky+=16;
@@ -2281,7 +2281,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const I=meta.enteros, rows=serieGroups(p).map(G=>'<h3>'+esc(G.t)+'</h3><p>'+G.sh.map(s=>esc(shotTxt(s,I))).join(' &nbsp; ')+'</p>').join('');
     return new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Informe '+esc(meta.puesto)+'</title><body style="font-family:sans-serif;max-width:800px;margin:20px auto">'+
       '<h1>Tirofijo · informe de tirada</h1><p>'+esc(meta.puesto)+(meta.tirador?' · '+esc(meta.tirador):'')+' · '+new Date(meta.fecha).toLocaleString('es-ES')+'<br>'+
-      (meta.modalidad?'Modalidad: '+esc(meta.modalidad.clave+' · '+meta.modalidad.nombre):'Tirada libre')+'<br>'+esc(meta.diana)+' · aro 1 '+f1(meta.aro1mm)+' mm · calibre '+f1(meta.calibremm)+' mm</p>'+
+      (meta.modalidad?'Modalidad: '+esc(meta.modalidad.clave+' · '+meta.modalidad.nombre):'Tirada libre')+'<br>'+esc(meta.diana)+' · anillo 1 '+f1(meta.aro1mm)+' mm · calibre '+f1(meta.calibremm)+' mm</p>'+
       '<h2>Total: '+(I?meta.total:f1(meta.total))+' pts · '+meta.validos+' de '+meta.disparos+' disparos cuentan</h2><img src="'+targetPNG(p,700)+'" width="420">'+rows+
       '<p style="color:#777;font-size:12px">x: luz roja o de más (no cuenta) · *: a mano · R: recuperado por la foto · ?: dudoso. Imprime esta página para guardarla en PDF.</p></body>'],{type:'text/html'});
   }
@@ -2607,7 +2607,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function onShot(p,sh){
     if(p.rec && !p.rec.paused && sh.imp!=null) sh.vt=Math.max(0,(sh.imp-p.rec.t0-p.rec.pausedMs)/1000);
     askClose(p);
-    // tirada común con luces: vale la luz del momento del disparo; en modalidad, los disparos de más de cada verde tampoco cuentan
+    // competición multitirador con luces: vale la luz del momento del disparo; en modalidad, los disparos de más de cada verde tampoco cuentan
     if(p.inProg && lightState() && !(sh.manual&&p.m.S.phase==='review')){
       const L=lightAt(sh.impL!=null?sh.impL:performance.now()); sh.late=L.c==='red';
       if(GP.isMod&&GP.ms&&L.i>=0&&GP.ms[L.i]){ const st=GP.ms[L.i]; sh.ser=(st.c==='red'&&st.pre&&st.ser>1)?st.ser-1:st.ser;
@@ -2634,14 +2634,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     el.querySelector('.cOut').checked=S.countOut!==false; el.querySelector('.cAsk').checked=S.askShot!==false;
     const ba=el.querySelector('[data-a="arm"]'); ba.textContent=p.m.armed?'⏸':'▶'; ba.classList.toggle('on',p.m.armed);
     el.querySelector('[data-a="type"]').textContent=S.detectType==='laser'?'🔴':'◎';
-    el.querySelector('[data-a="type"]').title=S.detectType==='laser'?'Detectando láser (cambiar a cartón)':'Detectando cartón (cambiar a láser)';
+    el.querySelector('[data-a="type"]').title=S.detectType==='laser'?'Colimador láser (cambiar a fuego real)':'Fuego real · diana (cambiar a colimador láser)';
     el.querySelector('.selTarget').value=TARGETS[S.target]?S.target:'custom';
     el.querySelector('.lRings').style.display=TARGETS[S.target]?'none':''; el.querySelector('.selRings').value=String(S.rings||10);
     if(p.adjOn) adjUI(p);
     el.querySelector('.selModal').value=MODALS[S.modal]?S.modal:'issf';
     el.querySelector('.selSens').value=S.holeSens; el.querySelector('.vSens').textContent=S.holeSens;
-    { const h=S.detectType==='holes'; el.querySelector('.lSens').style.display=h?'':'none'; el.querySelector('.cOut').closest('label').style.display=h?'':'none'; }   // (v2.4) como la app: solo en cartón
-    el.querySelector('.aro').innerHTML='aro 1 '+f1(p.m.targetD())+' mm<br>cal. '+f1(+S.caliber||0)+' mm';
+    { const h=S.detectType==='holes'; el.querySelector('.lSens').style.display=h?'':'none'; el.querySelector('.cOut').closest('label').style.display=h?'':'none'; }   // (v2.4) como la app: solo en diana
+    el.querySelector('.aro').innerHTML='anillo 1 '+f1(p.m.targetD())+' mm<br>cal. '+f1(+S.caliber||0)+' mm';
     if(el.classList.contains('big')){
       el.querySelector('.shots').innerHTML=S.shots.map((s,i)=>'<div class="'+(s.late?'late':s.drop?'drop':'')+(s.rec?' rec':'')+(s.dud?' dud':'')+(i===S.shots.length-1?' lastS':'')+'" title="'+
         (s.ser?'serie '+s.ser+' · ':'')+(s.over?'de más · ':s.late?'luz roja · ':'')+(s.manual?'marcado a mano':'')+(s.rec?'recuperado por la foto':'')+(s.dud?'dudoso':'')+'">'+(s.ring===0&&s.dRel>1?'0':I?s.ring:f1(s.dec))+(s.manual?'*':'')+'</div>').join('');
@@ -2659,7 +2659,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const p=P.find(x=>x.id===+b.closest('.tile').dataset.id); if(!p) return;
     const a=b.dataset.a, m=p.m;
     if(a==='arm'){ if(!arm(p,!m.armed) && !p.el.classList.contains('big')) setBig(p); }
-    else if(a==='preGo'){ if(preApply(p)){ syncFrom(p); p.preOk=true; p.el.classList.remove('needPre'); if(GP.on){ msg(p,'🚦 Entra en la tirada común'); setTimeout(()=>msg(p,''),2500); joinProg(p); hudUI(); } else arm(p,true); } }
+    else if(a==='preGo'){ if(preApply(p)){ syncFrom(p); p.preOk=true; p.el.classList.remove('needPre'); if(GP.on){ msg(p,'🚦 Entra en la competición multitirador'); setTimeout(()=>msg(p,''),2500); joinProg(p); hudUI(); } else arm(p,true); } }
     else if(['focusC','af','mf','expM','expP'].includes(a)){ camCmd(p,a); }
     else if(a==='askAdd'){ p.addNext=true; clearTimeout(p.askT); p.el.classList.add('adding'); p.el.querySelector('.askTxt').innerHTML='<b>Haz clic en la diana donde fue el disparo</b>';
       p.askT=setTimeout(()=>askClose(p),25000); return; }
@@ -2672,7 +2672,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(a==='vfOff'){ vfClear(p); paint(p); return; }
     else if(a==='save'){ saveSession(p); return; }
     else if(a==='ok'){ persist(p); setBig(null); return; }
-    else if(a==='fxRedo'){ if(!m.fx.A){ msg(p,'No hay foto inicial: el análisis final se activa al empezar una tirada en cartón'); setTimeout(()=>msg(p,''),4000); return; } m.fxRedo().then(()=>paint(p)); }
+    else if(a==='fxRedo'){ if(!m.fx.A){ msg(p,'No hay foto inicial: el análisis final se activa al empezar una tirada en diana'); setTimeout(()=>msg(p,''),4000); return; } m.fxRedo().then(()=>paint(p)); }
     else if(a==='fxUndo'){ m.fxUndo(); persist(p); }
     else if(a==='fxSug'){ m.fxAddSug(); persist(p); }
     else if(a==='redl'){ if(p.lastSave){ dl(p.lastSave.rep,p.lastSave.nRep); dl(p.lastSave.json,p.lastSave.nJson); } return; }
@@ -2743,7 +2743,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(bp && (e.key==='PageUp'||e.key==='PageDown') && !/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||'')){ e.preventDefault(); bigGo(bp,e.key==='PageUp'?-1:1); return; }
     if(e.key==='Escape') setBig(null); });
 
-  /* (v1.6.2) aro 1 y calibre comunes, puestos desde el PC central: «▶ Comenzar todos» y la tirada común */
+  /* (v1.6.2) anillo 1 y calibre comunes, puestos desde el PC central: «▶ Comenzar todos» y la competición multitirador */
   (function(){ const tpl=$('#tileTpl').content;
     document.querySelectorAll('.cAro').forEach(e=>e.innerHTML=tpl.querySelector('.qAro').innerHTML);
     document.querySelectorAll('.cCal').forEach(e=>e.innerHTML=tpl.querySelector('.qCal').innerHTML);
@@ -2755,9 +2755,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     qSelSet(box.querySelector('.cAro'),box.querySelector('.cAroMm'),o.aro); qSelSet(box.querySelector('.cCal'),box.querySelector('.cCalMm'),o.cal); }
   function commonRead(box){ const sa=box.querySelector('.cAro'), sc=box.querySelector('.cCal');
     const aro=sa.value==='otro'?+box.querySelector('.cAroMm').value:+sa.value, cal=sc.value==='otro'?pCal(box.querySelector('.cCalMm').value):+sc.value;
-    if(!(aro>5)) return {err:'Indica el diámetro del aro 1 en mm'}; if(!(cal>0.5)) return {err:'Indica el calibre'};
+    if(!(aro>5)) return {err:'Indica el diámetro del anillo 1 en mm'}; if(!(cal>0.5)) return {err:'Indica el calibre'};
     LS('pc_common',JSON.stringify({aro,cal})); return {aro,cal}; }
-  // pone aro 1 y calibre en todos los puestos con imagen y los deja confirmados
+  // pone anillo 1 y calibre en todos los puestos con imagen y los deja confirmados
   function commonApply(v){ P.forEach(p=>{ if(p.inProg) return; p.m.setAroCal(v.aro,v.cal); preFill(p); p.preOk=true; p.el.classList.remove('needPre'); persist(p); paint(p); }); }
   $('#allArm').onclick=()=>{ const b=$('#allP'); if(b.classList.contains('hide')){ commonFill(b); $('#allMin').value=LS('pc_allMin')||'0'; $('#allMsg').textContent=''; } b.classList.toggle('hide'); };
   $('#allCancel').onclick=()=>$('#allP').classList.add('hide');
@@ -2765,19 +2765,19 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const v=commonRead($('#allP')); if(v.err){ $('#allMsg').textContent='⚠ '+v.err; return; }
     if(GP.on){ $('#allMsg').textContent='⚠ Ya hay una tirada en marcha: acábala antes (⏹ Acabar todos)'; return; }
     const min=Math.max(0,+$('#allMin').value||0); LS('pc_allMin',String(min));
-    // apaga las sesiones sueltas que hubiera y empieza una tirada común: luz verde ya, roja al acabar el tiempo o con ⏹ Acabar todos
+    // apaga las sesiones sueltas que hubiera y empieza una competición multitirador: luz verde ya, roja al acabar el tiempo o con ⏹ Acabar todos
     P.forEach(p=>{ if(!p.inProg&&(p.m.armed||p.m.S.phase==='running')){ p.m.armed=false; askClose(p); } });
     commonApply(v);
     startProgram({mod:'', mode:min>0?'down':'up', downMin:min, lights:true, lead:0, maxShots:0});
     if(!GP.on) return;
     $('#allP').classList.add('hide');
-    log('▶ Comienzan todos · '+(min>0?String(min).replace('.',',')+' min':'sin límite de tiempo')+' · aro 1 '+String(v.aro).replace('.',',')+' mm · calibre '+String(v.cal).replace('.',',')+' mm'); };
+    log('▶ Comienzan todos · '+(min>0?String(min).replace('.',',')+' min':'sin límite de tiempo')+' · anillo 1 '+String(v.aro).replace('.',',')+' mm · calibre '+String(v.cal).replace('.',',')+' mm'); };
   $('#allStop').onclick=()=>{
     if(GP.on){ endProgram(); return; }
     const prs=[], parts=[]; P.forEach(p=>{ if(p.m.armed||p.m.S.phase==='running'){ parts.push(p); p.m.armed=false; askClose(p); p.preOk=false; prs.push(focoHold(p,()=>p.m.sessionEnd()).then(()=>{ recStop(p); paint(p); persist(p); })); paint(p); } });
     if(parts.length){ showEnd(); focoUpdate(); Promise.all(prs).then(()=>saveAll(parts,true)).catch(e=>log('⚠ Guardado automático: '+e.message)); } };
   $('#allNew').onclick=()=>{ const n=P.reduce((a,p)=>a+p.m.S.shots.length,0);
-    if(GP.on){ say('Hay una tirada común en marcha: termínala antes (⏹ arriba)',1); return; }
+    if(GP.on){ say('Hay una competición multitirador en marcha: termínala antes (⏹ arriba)',1); return; }
     if(n && !confirm('¿Borrar los disparos de todos los puestos ('+n+' en total)?')) return; P.forEach(p=>{ recStop(p); askClose(p); p.m.clear(); p.m.armed=false; p.preOk=false; p.modInfo=null; persist(p); paint(p); }); };
   $('#cfgOk').onclick=()=>$('#cfg').classList.add('hide');
   $('#cfgBtn').onclick=()=>$('#cfg').classList.toggle('hide');
@@ -2847,7 +2847,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       r=await get('GetIsp',0); if(r&&r.value&&r.value.Isp) I.isp=r.value.Isp;
       r=await get('GetImage',0); if(r&&r.value&&r.value.Image) I.img=r.value.Image;
       const nOk=['zf','led','ir','isp','img'].filter(k=>I[k]).length;
-      ipSay(p, nOk?(I.isp&&I.isp.dayNight!=='Color'?'⚠ La cámara no está en Color: para el láser elige «Color».':''):'⚠ No se pudo leer la cámara: '+(I.err||'sin respuesta'));
+      ipSay(p, nOk?(I.isp&&I.isp.dayNight!=='Color'?'⚠ La cámara no está en Color: para el colimador láser elige «Color».':''):'⚠ No se pudo leer la cámara: '+(I.err||'sin respuesta'));
       if(!quiet&&nOk) log('📷 '+p.label+': ajustes de la cámara leídos');
     }catch(e){ ipSay(p,'⚠ '+e.message); }
     finally{ p.ipBusy=false; ipShow(p); }
@@ -3071,7 +3071,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       p.shooter=x.shooter||''; p.el.querySelector('.shooter').value=p.shooter||'Tirador'; p.el.querySelector('.pn').textContent='Puesto '+(x.n||'');
       if((x.msg||'')!==(p.msgTxt||'')) msg(p,x.msg||'');
       p.el.querySelector('.vInfo').innerHTML='<b>'+esc(p.shooter||VIEW)+'</b><br>'+(p.modInfo?esc(p.modInfo.key+' · '+p.modInfo.name):'Tirada libre')+'<br>'+
-        esc((TARGETS[S.target]||{name:'Diana de '+S.rings+' aros'}).name)+'<br>aro 1 '+f1(m.targetD())+' mm · calibre '+f1(+S.caliber||0)+' mm';
+        esc((TARGETS[S.target]||{name:'Diana de '+S.rings+' anillos'}).name)+'<br>anillo 1 '+f1(m.targetD())+' mm · calibre '+f1(+S.caliber||0)+' mm';
       paint(p);
     } else { p.el.querySelector('.vInfo').innerHTML='<b>'+esc(VIEW)+'</b><br>El máster todavía no gobierna este puesto.'; }
     // luces y reloj de la tirada
