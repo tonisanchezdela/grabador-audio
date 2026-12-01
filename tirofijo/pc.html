@@ -223,6 +223,7 @@
   <button id="allNew">⟲ Nueva tirada en todos</button>
  <button id="govBtn" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
   <button id="rankBtn" title="Abrir la pantalla de clasificación para proyectar en la sala (se actualiza sola)">📺 Pantalla</button>
+  <button id="exitBtn" title="Salir de Tirofijo PC" style="border-color:var(--accent); color:#f0a080">⏻ Salir</button>
   <button id="clsBtn" title="Guardar los informes de todos los puestos y hacer la clasificación">🏆 Clasificación</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
@@ -1795,7 +1796,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v3.6', PCDATE='01-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.7', PCDATE='01-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3048,7 +3049,19 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     addEventListener('resize',()=>{ RK.per=null; rankRender(); });
     document.addEventListener('click',()=>{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); });
   }
-  $('#rankBtn').onclick=()=>{ const w=window.open('pc.html?pantalla=clasificacion','tirofijo_clasificacion','popup,width=1280,height=720');
+  // (v3.7) salir: en el modo kiosco no hay botones de ventana; se terminan las tiradas, se guarda lo grabado y se cierra
+  let RANKW=null;
+  $('#exitBtn').onclick=async()=>{
+    const act=P.filter(p=>p.m.armed||p.rec||p.inProg).length;
+    if(!confirm('¿Salir de Tirofijo PC?'+(act?'\n\nHay '+act+' puesto'+(act>1?'s':'')+' en tirada o grabando: se terminan y se guarda lo grabado.':''))) return;
+    log('⏻ Saliendo de Tirofijo PC…');
+    P.forEach(p=>{ try{ p.m.armed=false; recStop(p); persist(p); }catch(e){} });
+    try{ if(RANKW&&!RANKW.closed) RANKW.close(); }catch(e){}
+    await new Promise(r=>setTimeout(r,(P.some(p=>p.rec)||P.length)?2500:300));   // tiempo para terminar de escribir las grabaciones
+    window.close();
+    setTimeout(()=>{ document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;background:#10130d;color:#e2dcbb;font:22px/1.5 system-ui,sans-serif">Tirofijo PC está cerrado: las tiradas terminadas y lo grabado guardado.<br><br>Si la ventana no se ha cerrado sola, pulsa <b>Alt + F4</b> (en Mac, <b>⌘ + Q</b>).</div>'); },700);
+  };
+  $('#rankBtn').onclick=()=>{ const w=RANKW=window.open('pc.html?pantalla=clasificacion','tirofijo_clasificacion','popup,width=1280,height=720');
     if(!w) say('El navegador ha bloqueado la ventana: permite las ventanas emergentes de esta página',1);
     else log('📺 Pantalla de clasificación abierta: llévala al proyector o a la tele y tócala para pantalla completa. En otro equipo de la red: http://IP-DE-ESTE-PC:1984/pc.html?pantalla=clasificacion'); };
   function pubState(){
