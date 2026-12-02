@@ -239,6 +239,7 @@
   <label class="pL pAlt">Verde (s)<input id="pAltB" type="number" min="1" style="width:70px"></label>
   <label class="pL pAlt">Ciclos (0 = sin fin)<input id="pCyc" type="number" min="0" style="width:80px"></label>
   <label class="pL chk"><input type="checkbox" id="pLights"> 🚦 Luces</label>
+  <label class="chk" title="Con luces: foto quieta antes del verde y 2 s después del rojo; cuenta la serie entera sin que los impactos muevan la diana"><input type="checkbox" id="pSer"> 📸 Con luces: foto antes del verde y después del rojo</label>
   <label class="pL">🎯 Máx. disparos (0 = sin límite)<input id="pMax" type="number" min="0" style="width:80px"></label>
   <label class="pM">Primer rojo (s)<input id="pFirst" type="number" min="0" style="width:70px"></label>
   <label class="pM">Pausa entre series (s)<input id="pPause" type="number" min="0" style="width:80px"></label>
@@ -1013,11 +1014,14 @@ function create(video, overlay){
           let sw=0,sx=0,sy=0; const R2=Math.ceil(rh); for(let dy=-R2;dy<=R2;dy++)for(let dx=-R2;dx<=R2;dx++){ if(dx*dx+dy*dy>rh*rh) continue; const v=at(px+dx,py+dy); if(v>0){ sw+=v; sx+=v*(px+dx); sy+=v*(py+dy); } }
           if(sw>0){ c.cx=sx/sw; c.cy=sy/sw; }
           let cen=0,cn=0; const rc=Math.max(1,Math.round(hdS/4)); for(let dy=-rc;dy<=rc;dy++)for(let dx=-rc;dx<=rc;dx++){ const v=at(c.cx+dx,c.cy+dy); if(v>=0){cen+=v;cn++;} }
-          let an=0,anN=0; for(let k2=0;k2<32;k2++){ const a=k2/32*6.2832, rr=(k2%2?2.2:3.0)*rh, v=at(c.cx+rr*Math.cos(a),c.cy+rr*Math.sin(a)); if(v>=0){an+=v;anN++;} }
+          // (v31.7) el anillo de alrededor según el tamaño real del agujero (los de balín rasgan más que el calibre) y su mediana (otro agujero cerca no lo estropea)
+          const rA=Math.max(rh,Math.sqrt(c.n/Math.PI)-hr), av=[]; for(let k2=0;k2<32;k2++){ const a=k2/32*6.2832, rr=(k2%2?2.2:3.0)*rA, v=at(c.cx+rr*Math.cos(a),c.cy+rr*Math.sin(a)); if(v>=0) av.push(v); }
+          av.sort((p,q)=>p-q); const anN=av.length, an=anN?av[anN>>1]*anN:0;
           if(!cn) return false; cen/=cn; c.cenv=cen; c.sharp=anN>=8&&cen>0?an/anN/cen:0;
           // con dos fotos quietas el ruido es muy bajo: un agujero débil (negro sobre negro) vale si destaca limpio de su entorno
           if(cen>=HOLE_PK && (anN<8 || an/anN-sig<0.2*cen)) return true;
-          return cen>=Math.max(12,7*sig) && anN>=8 && c.sharp<=0.1 && c.ar<=1.5 && toNorm(c.cx+0.5,c.cy+0.5).dRel<=1.0; });
+          return cen>=Math.max(12,7*sig) && anN>=8 && c.sharp<=0.1 && c.ar<=1.5 && toNorm(c.cx+0.5,c.cy+0.5).dRel<=1.0
+            && ref[Math.min(h-1,Math.max(0,Math.round(c.cy)))*w+Math.min(w-1,Math.max(0,Math.round(c.cx)))]<mid; });   // (v31.7) solo en la zona negra: en el papel blanco un cambio tan flojo es un brillo
       // (centro exacto) el centro del agujero es el cruce de su línea horizontal y su línea vertical: el punto medio de cada
       // cuerda que lo atraviesa (de borde a borde), repetido hasta que no se mueve. No le afecta que un lado salga más oscuro.
       const chordC=c=>{ const lim=Math.max(3,1.6*hd), th=0.35*Math.max(c.cenv||0,HOLE_PK*0.5), st=Math.max(1,hd/6); let x=c.cx, y=c.cy;
@@ -1043,6 +1047,21 @@ function create(video, overlay){
           for(const [x,y,v] of P){ let bj=0,bd=1e18; C.forEach((q,j)=>{ const d=(x-q[0])**2+(y-q[1])**2; if(d<bd){bd=d;bj=j;} }); acc[bj][0]+=v*x; acc[bj][1]+=v*y; acc[bj][2]+=v; }
           C=C.map((q,j)=>acc[j][2]>0?[acc[j][0]/acc[j][2],acc[j][1]/acc[j][2]]:q); }
         C.forEach(q=>pts.push({c, x:q[0], y:q[1], k, pair:true})); }
+      // (v31.7) agujero que YA estaba: en la foto de referencia ese sitio era liso y muy distinto del papel de alrededor (un agujero
+      // antiguo, oscuro o con luz detrás). Si la diana se mueve o cambia la luz, su interior cambia, pero no es un disparo nuevo
+      const bw0=sm.length?Math.max(20,sm[Math.floor(sm.length*0.9)]-sm[Math.floor(sm.length*0.1)]):100;
+      const oldHole=o=>{ const r1=Math.max(1.5,0.3*hd), ra=1.6*hd, rb=2.6*hd, D=[], N=[];
+        for(let dy=-Math.ceil(rb);dy<=Math.ceil(rb);dy++)for(let dx=-Math.ceil(rb);dx<=Math.ceil(rb);dx++){ const d2=dx*dx+dy*dy, x=Math.round(o.x+dx), y=Math.round(o.y+dy);
+          if(x<0||y<0||x>=w||y>=h||!insD[y*w+x]) continue; if(d2<=r1*r1) D.push(ref[y*w+x]); else if(d2>=ra*ra&&d2<=rb*rb) N.push(ref[y*w+x]); }
+        if(D.length<5||N.length<20) return false;
+        const m=D.reduce((a,v)=>a+v,0)/D.length, sd=Math.sqrt(D.reduce((a,v)=>a+(v-m)*(v-m),0)/D.length); N.sort((p,q)=>p-q); const nm=N[N.length>>1];
+        return (sd<0.12*bw0 && Math.abs(m-nm)>0.35*bw0) || (sd<0.3*bw0 && Math.abs(m-nm)>0.6*bw0); };
+      // (v31.7) brillo del plástico o de la luz sobre el papel blanco: más blanco que el papel (quemado), no es un agujero
+      const glint=o=>{ if(BL) return false; const r1=Math.max(1.5,0.3*hd); let sb=0,sr=0,k=0;
+        for(let dy=-Math.ceil(r1);dy<=Math.ceil(r1);dy++)for(let dx=-Math.ceil(r1);dx<=Math.ceil(r1);dx++){ if(dx*dx+dy*dy>r1*r1) continue; const x=Math.round(o.x+dx), y=Math.round(o.y+dy);
+          if(x<0||y<0||x>=w||y>=h) continue; const i=y*w+x; sb+=B[i]; sr+=ref[i]; k++; }
+        if(!k) return false; sb/=k; sr/=k; return sb>=paper+25 && sb-sr>25 && sr>mid; };
+      for(let i=pts.length-1;i>=0;i--) if(oldHole(pts[i])||glint(pts[i])) pts.splice(i,1);
       const fx0=A.fix||{dx:0,dy:0}, holes=pts.map(o=>{ let u=affApply(Wm,o.x+0.5,o.y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); const q=toNorm(u.x-fx0.dx,u.y-fx0.dy); return {...o.c, q, k:1, pair:!!o.pair}; })
         .filter(c=>{ if(c.q.dRel<=1.0) return true; if(S.countOut===false||c.q.dRel>1.25) return false;
           if(!(c.cenv>=2*HOLE_PK)||!(c.sharp<0.15)) return false;
@@ -1068,6 +1087,7 @@ function create(video, overlay){
   async function pmLoop(){
     PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.paused=false; PM.st='📸 Modo foto'; PM.vid=false; PM.pf=0; PM.tOk=performance.now(); PM.lastLog=0;
     elog('modo foto en marcha · referencia '+FX.A.src+' '+FX.A.w+'×'+FX.A.h+(FX.A.fix?' · centro corregido '+FX.A.fix.mm+' mm':''));
+    if(E.light && E.light()){ PM.ser=true; await serLoop(); return; } PM.ser=false;
     while(PM.on && S.phase==='running'){
       if(!E.armed){ PM.paused=true; PM.st='📸 Modo foto · en pausa'; await fxSleep(200); PM.tOk=performance.now(); continue; }
       // (v3.0) red de seguridad: si en 8 s no sale ninguna comparación, se vuelve a detectar con el vídeo
@@ -1103,6 +1123,50 @@ function create(video, overlay){
       PM.pend=keep; const hold=keep.some(o=>tp-o.tp<3000);
       if(!hold){ PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; PM.pend=[]; pmTrack(); }
     }
+  }
+  /* (v3.8) CONTEO POR SERIES (competición con luces): con la luz verde no se hacen fotos; con la roja, 2 s después, foto quieta
+     comparada con la de antes del verde: los agujeros nuevos son los disparos de esa serie (el orden no importa). Si la pausa es
+     larga, otra foto ~1 s antes del siguiente verde (lo que salga entre medias se disparó en rojo y no cuenta). */
+  async function serLoop(){
+    let gOn=false, tG=0, tR=0, done=true, pre=false; PM.capMs=PM.capMs||1500; elog('🚦 conteo por series: fotos con la diana quieta, antes del verde y después del rojo');
+    while(PM.on && S.phase==='running'){
+      const L=E.light?E.light():null, now=performance.now();
+      if(!L){ PM.st='🚦 Sin luces'; await fxSleep(200); continue; }
+      if(L==='green'){ if(!gOn){ gOn=true; tG=now; } PM.st='🚦 Serie en marcha · se cuenta con la luz roja'; await fxSleep(100); continue; }
+      if(gOn){ gOn=false; tR=now; done=false; pre=false; }
+      const left=E.redLeft?E.redLeft():null;
+      if(!done){
+        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false); }
+        else { PM.st='🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'; await fxSleep(100); }
+        continue; }
+      if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(left>PM.capMs+300) await serShot(now, true); continue; }
+      PM.st='🚦 Luz roja · esperando la serie'; await fxSleep(150);
+    }
+  }
+  async function serShot(tI, previa){
+    const cap=async()=>{ const t0=performance.now(); let P=await fxCapture(PM.vid); if(!P) return null;
+      if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); P=await fxCapture(PM.vid); if(P&&P.src!=='foto'){ pmClose(P); P=null; } }
+      else if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); }
+      if(P) PM.capMs=Math.round(0.6*PM.capMs+0.4*(performance.now()-t0)); return P; };
+    const cmp=async(A,P)=>{ while(PMG.busy) await fxSleep(15); PMG.busy=true; try{ return fxCmp(A,P,true); }catch(e){ return null; } finally{ PMG.busy=false; } };
+    PM.st=previa?'📸 Foto antes del verde…':'📸 Foto de la serie…'; const tp=performance.now();
+    const P=await cap(); if(!P||!PM.on){ pmClose(P); if(!P) elog('⚠ '+(previa?'foto antes del verde':'foto de la serie')+': la cámara no la dio (lo revisa el análisis final)'); return; }
+    const res=await cmp(PM.A,P); PM.ms=Math.round(performance.now()-tp); PM.n++;
+    if(!res){ elog('foto de la serie: no se parece a la anterior (¿diana tapada o movida?) → referencia nueva'); const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } return; }
+    const hs=[]; res.holes.forEach(hh=>{ const g=hh.pair&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
+    const tol=Math.max(2.5*bulletR(),0.06)*0.6, isW=hh=>hh.cen>0&&hh.cen<2*HOLE_PK;
+    const nw=hs.filter(hh=>!S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<(isW(hh)?tol:Math.max(1.0*bulletR(),0.025))));
+    const ok=nw.filter(hh=>!isW(hh)); let weak=nw.filter(isW);
+    const left=E.redLeft?E.redLeft():null;
+    if(weak.length && E.light && E.light()!=='green' && (left==null || left>PM.capMs+500)){      // débiles: un agujero de verdad no cambia de una foto a otra
+      await fxSleep(400); const P2=await cap(); let r2=null;
+      if(P2&&PM.on) r2=await cmp(Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}),P2); else pmClose(P2);
+      if(r2) weak=weak.filter(hh=>!r2.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<1.5*tol)); }
+    if(!PM.on) return;
+    const all=ok.concat(weak);
+    elog((previa?'foto antes del verde':'serie')+' ('+(PM.ms/1000).toFixed(1).replace('.',',')+' s): '+all.length+' agujero'+(all.length===1?'':'s')+' nuevo'+(all.length===1?'':'s')+(all.length?' [cen '+all.map(h=>h.cen).join(',')+']':'')+' · parecido '+res.ncc.toFixed(2));
+    for(const hh of all){ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,{imp:tI, impL:tI, ph:1}); }
+    PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; pmTrack();
   }
   // compara con los impactos en directo: añade los que faltan (recuperados) y marca dudosos los que no están
   function fxApply(res,forceAdd){
@@ -1796,7 +1860,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v3.7', PCDATE='01-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.8', PCDATE='02-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1921,6 +1985,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     p.m=TirofijoMotor.create(p.video, p.canvas);
     try{ const o=JSON.parse(LS(cfgKey(p))||'null'); if(o){ p.m.load(o.m); p.shooter=o.shooter||''; } }catch(e){}
     p.m.onShot=sh=>onShot(p,sh);
+    p.m.light=()=>p.inProg && RT.serFoto!==false && (GP.isMod||RT.mode==='alt'||RT.mode==='down') ? lightState() : null;   // (v3.8) conteo por series (programas con luz roja)
+    p.m.redLeft=redLeftG;
     p.m.onLog=t=>log(p.label+': '+t);                          // (v3.1) registro del modo foto y del análisis
     // número máximo de disparos alcanzado: la tirada del puesto se cierra sola (en la común, cuando acaban todos, termina el programa)
     p.m.onEnd=()=>{ msg(p,'Tirada completa ('+p.m.S.shotLimit+' disparos)'); setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('Tirada completa')) msg(p,''); },5000);
@@ -2072,6 +2138,13 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     return 'green';
   }
   function lightAt(t){ const h=GP.lh||[]; for(let i=h.length-1;i>=0;i--) if(h[i].t<=t) return h[i]; return h[0]||{c:lightState(),i:-1}; }
+  // (v3.8) milisegundos hasta la próxima luz verde (null si no se sabe)
+  function redLeftG(){ if(GP.phase!=='running'||!GP.tAt) return null; const el=performance.now()-GP.tAt;
+    if(GP.isMod&&GP.ms){ const st=GP.ms[GP.mi], nx=GP.ms[GP.mi+1]; return st&&st.c==='red'&&nx&&nx.c==='green' ? GP.clock*1000-el : null; }
+    if(RT.mode==='alt'&&GP.altOn==='A') return GP.clock*1000-el;
+    return null; }
+  // al acabar el programa: tiempo para la foto de la última serie
+  function finDelayG(){ const ps=progParts().filter(p=>p.m.pm&&p.m.pm.on&&p.m.pm.ser); return ps.length ? 3500+Math.max(...ps.map(p=>p.m.pm.capMs||1500)) : 1200; }
   let lastLight=null;
   // (v1.7) al acabar la tirada: luz roja (ALTO) un momento en grande
   function showEnd(){ const b=$('#bigLight'); b.className=''; void b.offsetWidth; b.textContent='ALTO'; b.className='r fade'; }
@@ -2133,7 +2206,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     log('Competición multitirador: '+(isMod?RT.mod+' · '+MODS[RT.mod].n:'temporizador libre')+' · '+ready.length+' puestos');
     clearTickG();
     if(GP.lead>0){ beepG(1046,0.25,0.5); hudUI();
-      GP.tick=setInterval(()=>{ GP.lead--; if(GP.lead>0){ if(GP.lead<=5) beepG(660,0.12,0.35); hudUI(); } else { beepG(1046,0.4,0.6); clearTickG(); beginRun(); } },1000); }
+      GP.nx=performance.now()+1000; GP.tick=setInterval(()=>{ if(performance.now()<GP.nx) return; GP.nx+=1000; GP.lead--; if(GP.lead>0){ if(GP.lead<=5) beepG(660,0.12,0.35); hudUI(); } else { beepG(1046,0.4,0.6); clearTickG(); beginRun(); } },200); }
     else beginRun();
   }
   function beginRun(){
@@ -2143,37 +2216,42 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(RT.mode==='alt'){ GP.altOn='A'; GP.clock=+RT.altA||1; GP.cyc=1; }
     else GP.clock=0;
     progParts().forEach(p=>{ p.m.armed=true; recGo(p); paint(p); });
-    hudUI(); clearTickG(); GP.tick=setInterval(progTick,1000);
+    hudUI(); clearTickG(); GP.nx=performance.now()+1000; GP.tick=setInterval(progTick,200);
     if(GP.isMod && GP.ms[0].secs<=0) modNext0();
   }
   function modNext0(){ GP.mi--; modNext(); }
   function modNext(){
     GP.mi++;
-    if(GP.mi>=GP.ms.length){ beepG(440,0.6,0.6); GP.clock=0; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },1200); return; }
-    const st=GP.ms[GP.mi]; GP.clock=st.secs;
+    if(GP.mi>=GP.ms.length){ beepG(440,0.6,0.6); GP.clock=0; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },finDelayG()); return; }
+    const st=GP.ms[GP.mi]; GP.clock=st.secs; if(!GP.tAt||performance.now()-GP.tAt>900) GP.tAt=performance.now();
     if(st.tg && TARGETS[st.tg]) progParts().forEach(p=>{ const tg=p.m.S.tgLock&&TARGETS[p.m.S.tgLock]?p.m.S.tgLock:st.tg; if(p.m.S.target!==tg){ p.m.S.target=tg; paint(p); } });   // (v2.4) diana de la fase
     if(st.c==='green') beepG(880,0.4,0.6); else beepG(440,0.45,0.6);          // verde: ¡fuego! · rojo: alto
     hudUI();
     if(st.secs<=0) modNext();
   }
+  /* (v3.8) el reloj va por la hora real: si el PC está ocupado y el aviso de cada segundo llega tarde, se recuperan los segundos */
   function progTick(){
+    if(GP.phase!=='running'){ GP.nx=performance.now()+1000; return; }
+    for(let k=0;k<30 && GP.tick && GP.phase==='running' && performance.now()>=GP.nx;k++){ GP.tAt=GP.nx; GP.nx+=1000; progTick1(); }
+  }
+  function progTick1(){
     if(GP.phase!=='running') return;
     if(GP.isMod&&GP.ms){ GP.clock--; const st=GP.ms[GP.mi];
       if(GP.clock<=3 && GP.clock>0 && (st.c==='red'||st.secs>=30)) beepG(660,0.12,0.35);
       if(GP.clock<=0){ modNext(); return; } hudUI(); return; }
     if(RT.mode==='down'){ GP.clock--; if(GP.clock<=5&&GP.clock>0) beepG(660,0.12,0.35);
-      if(GP.clock<=0){ beepG(440,0.5,0.6); GP.clock=0; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },1200); return; } }
+      if(GP.clock<=0){ beepG(440,0.5,0.6); GP.clock=0; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },finDelayG()); return; } }
     else if(RT.mode==='alt'){ GP.clock--; if(GP.clock<=3&&GP.clock>0) beepG(660,0.12,0.35);
       if(GP.clock<=0){
         if(GP.altOn==='A'){ GP.altOn='B'; GP.clock=+RT.altB||1; beepG(880,0.35,0.55); }
-        else if(RT.cycles>0 && GP.cyc>=RT.cycles){ beepG(440,0.5,0.6); GP.clock=0; GP.altOn='A'; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },1200); return; }
+        else if(RT.cycles>0 && GP.cyc>=RT.cycles){ beepG(440,0.5,0.6); GP.clock=0; GP.altOn='A'; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },finDelayG()); return; }
         else { GP.cyc++; GP.altOn='A'; GP.clock=+RT.altA||1; beepG(520,0.35,0.55); } } }
     else { GP.clock++; if(RT.mode==='beep'){ GP.beepAcc++; if(GP.beepAcc>=(+RT.beepSecs||10)){ GP.beepAcc=0; beepG(880,0.15,0.4); } } }
     hudUI();
   }
   function pauseProgram(){
     if(GP.phase==='running'){ GP.phase='paused'; progParts().forEach(p=>{ p.m.armed=false; recPause(p); askClose(p); paint(p); }); }
-    else if(GP.phase==='paused'){ GP.phase='running'; progParts().forEach(p=>{ p.m.armed=true; recGo(p); paint(p); }); if(!GP.tick) GP.tick=setInterval(progTick,1000); }
+    else if(GP.phase==='paused'){ GP.phase='running'; progParts().forEach(p=>{ p.m.armed=true; recGo(p); paint(p); }); GP.nx=performance.now()+1000; if(!GP.tick) GP.tick=setInterval(progTick,200); }
     hudUI();
   }
   // fin: análisis final de cada puesto (foto) y después se guarda la grabación con el resultado
@@ -2197,7 +2275,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
         '</optgroup><optgroup label="💨 Avancarga">'+av.map(k=>'<option value="'+k+'">Avancarga · '+esc(MODS[k].n)+'</option>').join('')+'</optgroup>'; }
     sel.value=MODS[TP.mod]?TP.mod:''; const isMod=!!MODS[sel.value];
     $('#pMode').value=TP.mode; $('#pDown').value=TP.downMin; $('#pBeep').value=TP.beepSecs; $('#pAltA').value=TP.altA; $('#pAltB').value=TP.altB; $('#pCyc').value=TP.cycles;
-    $('#pLights').checked=!!TP.lights; $('#pMax').value=TP.maxShots; $('#pFirst').value=TP.modFirst; $('#pPause').value=TP.modPause; $('#pLead').value=TP.lead; $('#pSound').checked=!!TP.sound;
+    $('#pLights').checked=!!TP.lights; $('#pSer').checked=TP.serFoto!==false; $('#pMax').value=TP.maxShots; $('#pFirst').value=TP.modFirst; $('#pPause').value=TP.modPause; $('#pLead').value=TP.lead; $('#pSound').checked=!!TP.sound;
     document.querySelectorAll('#prog .pL').forEach(e=>e.hidden=isMod); document.querySelectorAll('#prog .pM').forEach(e=>e.hidden=!isMod);
     if(!isMod){ document.querySelectorAll('#prog .pDown').forEach(e=>e.hidden=TP.mode!=='down'); document.querySelectorAll('#prog .pBeep').forEach(e=>e.hidden=TP.mode!=='beep');
       document.querySelectorAll('#prog .pAlt').forEach(e=>e.hidden=TP.mode!=='alt'); }
@@ -2208,7 +2286,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function readProg(){
     const n=(id,d)=>{ const v=+$(id).value; return isFinite(v)&&v>=0?v:d; };
     Object.assign(TP,{mod:$('#pMod').value, mode:$('#pMode').value, downMin:n('#pDown',10)||10, beepSecs:n('#pBeep',10)||10, altA:n('#pAltA',7)||1, altB:n('#pAltB',3)||1,
-      cycles:Math.round(n('#pCyc',5)), lights:$('#pLights').checked, maxShots:Math.round(n('#pMax',0)), modFirst:n('#pFirst',7), modPause:n('#pPause',60), lead:Math.min(30,Math.round(n('#pLead',3))), sound:$('#pSound').checked});
+      cycles:Math.round(n('#pCyc',5)), lights:$('#pLights').checked, serFoto:$('#pSer').checked, maxShots:Math.round(n('#pMax',0)), modFirst:n('#pFirst',7), modPause:n('#pPause',60), lead:Math.min(30,Math.round(n('#pLead',3))), sound:$('#pSound').checked});
     LS('pc_prog',JSON.stringify(TP));
   }
   ['#pMod','#pMode','#pLights'].forEach(id=>$(id).addEventListener('change',()=>{ readProg(); progUI(); }));
