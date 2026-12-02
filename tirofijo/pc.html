@@ -792,10 +792,10 @@ function create(video, overlay){
   const FX_RR=700;                 // radio del anillo 1 en la rejilla de alta resolución (px), como máximo
   const fxSleep=ms=>new Promise(r=>setTimeout(r,ms));
   // media de varios fotogramas del vídeo (si la cámara no permite fotos): menos ruido que un solo fotograma
-  async function fxVideoAvg(){
+  async function fxVideoAvg(nf){
     const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return null;
     const c=document.createElement('canvas'); c.width=vw; c.height=vh; const g=c.getContext('2d');
-    for(let k=0;k<6;k++){ g.globalAlpha=1/(k+1); g.drawImage(video,0,0,vw,vh); await fxSleep(90); }
+    for(let k=0;k<(nf||6);k++){ g.globalAlpha=1/(k+1); g.drawImage(video,0,0,vw,vh); await fxSleep(90); }
     g.globalAlpha=1; return {img:c, w:vw, h:vh, src:'vídeo'};
   }
   // foto con ImageCapture de una pista local (máxima resolución, sin flash)
@@ -904,13 +904,13 @@ function create(video, overlay){
     return out;
   }
   // al empezar la tirada: foto inicial y su correspondencia con la imagen en directo
-  async function fxStart(keep){
+  async function fxStart(keep,vidOnly){
     if(!keep){ FX.A=null; FX.res=null; FX.sug=[]; fxUI(''); }
     if(!S.fxOn || S.detectType!=='holes') return null;
     const R=HD.R; if(!R||!HD.ins||HD.ins.length!==R.w*R.h) return null;
     const live=grabRoi(R), rv=HD.rv, RR0=HD.RR, curA=(HD.curA||AFF_I).slice(), ins=HD.ins;
-    const backup=await fxVideoAvg();                         // por si la foto falla o tarda (cámara remota antigua)
-    let P=await fxCapture(PM.vid); if(!P||P.src!=='foto') P=backup; if(!P) return null;
+    const backup=await fxVideoAvg(vidOnly?3:6);                         // por si la foto falla o tarda (cámara remota antigua)
+    let P=vidOnly?null:await fxCapture(PM.vid); if(!P||P.src!=='foto') P=backup; if(!P) return null;   // vidOnly: referencia con la imagen del vídeo
     const vw=R.vw, vh=R.vh, kx=R.bw/R.w, ky=R.bh/R.h, sn=prepSnap(live,R,ins,0);
     const cands=((P.w>P.h)!==(vw>vh))?[fxRot(P,1),fxRot(P,-1)]:[P];
     let best=null;
@@ -1128,22 +1128,24 @@ function create(video, overlay){
      comparada con la de antes del verde: los agujeros nuevos son los disparos de esa serie (el orden no importa). Si la pausa es
      larga, otra foto ~1 s antes del siguiente verde (lo que salga entre medias se disparó en rojo y no cuenta). */
   async function serLoop(){
-    let gOn=false, tG=0, tR=0, done=true, pre=false; PM.capMs=PM.capMs||1500; elog('🚦 conteo por series: fotos con la diana quieta, antes del verde y después del rojo');
+    let gOn=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false; PM.capMs=PM.capMs||1500; elog('🚦 conteo por series: fotos con la diana quieta, antes del verde y después del rojo');
     while(PM.on && S.phase==='running'){
       const L=E.light?E.light():null, now=performance.now();
       if(!L){ PM.st='🚦 Sin luces'; await fxSleep(200); continue; }
       if(L==='green'){ if(!gOn){ gOn=true; tG=now; } PM.st='🚦 Serie en marcha · se cuenta con la luz roja'; await fxSleep(100); continue; }
-      if(gOn){ gOn=false; tR=now; done=false; pre=false; }
+      if(gOn){ gOn=false; tR=now; done=false; pre=false; vr=null; vrT=false; }
       const left=E.redLeft?E.redLeft():null;
       if(!done){
-        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false); }
+        // 0,8 s después del rojo: cómo está la diana en el vídeo. Lo que aparezca después se disparó en rojo
+        if(!vrT && now-tR>=800 && now-tR<1700){ vrT=true; try{ vr=await fxStart(true,true); }catch(e){ vr=null; } continue; }
+        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false, tR, vr); vr=null; }
         else { PM.st='🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'; await fxSleep(100); }
         continue; }
       if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(left>PM.capMs+300) await serShot(now, true); continue; }
       PM.st='🚦 Luz roja · esperando la serie'; await fxSleep(150);
     }
   }
-  async function serShot(tI, previa){
+  async function serShot(tI, previa, tR, vr){
     const cap=async()=>{ const t0=performance.now(); let P=await fxCapture(PM.vid); if(!P) return null;
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); P=await fxCapture(PM.vid); if(P&&P.src!=='foto'){ pmClose(P); P=null; } }
       else if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); }
@@ -1165,7 +1167,11 @@ function create(video, overlay){
     if(!PM.on) return;
     const all=ok.concat(weak);
     elog((previa?'foto antes del verde':'serie')+' ('+(PM.ms/1000).toFixed(1).replace('.',',')+' s): '+all.length+' agujero'+(all.length===1?'':'s')+' nuevo'+(all.length===1?'':'s')+(all.length?' [cen '+all.map(h=>h.cen).join(',')+']':'')+' · parecido '+res.ncc.toFixed(2));
-    for(const hh of all){ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,{imp:tI, impL:tI, ph:1}); }
+    let late=new Set();
+    if(vr && all.length){ let Pv=null; try{ Pv=await fxVideoAvg(); }catch(e){} const r=Pv?await cmp(vr,Pv):null;
+      if(r) all.forEach(hh=>{ if(r.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2*tol,0.05))) late.add(hh); });
+      if(late.size) elog('🚦 '+late.size+' disparo'+(late.size>1?'s':'')+' después de la luz roja (no cuenta'+(late.size>1?'n':'')+')'); }
+    for(const hh of all){ const p=normToScreen(hh.rx,hh.ry), t=late.has(hh)?tR+1200:tI; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); }
     PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; pmTrack();
   }
   // compara con los impactos en directo: añade los que faltan (recuperados) y marca dudosos los que no están
@@ -1860,7 +1866,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v3.8', PCDATE='02-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v3.9', PCDATE='02-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

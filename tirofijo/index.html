@@ -944,7 +944,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v31.7', APPDATE='02-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v31.8', APPDATE='02-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1949,10 +1949,10 @@
   const FX_RR=700;                 // radio del anillo 1 en la rejilla de alta resolución (px), como máximo
   const fxSleep=ms=>new Promise(r=>setTimeout(r,ms));
   // media de varios fotogramas del vídeo (si la cámara no permite fotos): menos ruido que un solo fotograma
-  async function fxVideoAvg(){
+  async function fxVideoAvg(nf){
     const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return null;
     const c=document.createElement('canvas'); c.width=vw; c.height=vh; const g=c.getContext('2d');
-    for(let k=0;k<6;k++){ g.globalAlpha=1/(k+1); g.drawImage(video,0,0,vw,vh); await fxSleep(90); }
+    for(let k=0;k<(nf||6);k++){ g.globalAlpha=1/(k+1); g.drawImage(video,0,0,vw,vh); await fxSleep(90); }
     g.globalAlpha=1; return {img:c, w:vw, h:vh, src:'vídeo'};
   }
   // foto con ImageCapture de una pista local (máxima resolución, sin flash)
@@ -2109,13 +2109,13 @@
     return out;
   }
   // al empezar la tirada: foto inicial y su correspondencia con la imagen en directo
-  async function fxStart(keep){
+  async function fxStart(keep,vidOnly){
     if(!keep){ FX.A=null; FX.res=null; FX.sug=[]; fxUI(''); }
     if(!S.fxOn || S.detectType!=='holes') return null;
     const R=HD.R; if(!R||!HD.ins||HD.ins.length!==R.w*R.h) return null;
     const live=grabRoi(R), rv=HD.rv, RR0=HD.RR, curA=(HD.curA||AFF_I).slice(), ins=HD.ins;
-    const backup=await fxVideoAvg();                         // por si la foto falla o tarda (cámara remota antigua)
-    let P=await fxCapture(PM.vid); if(!P||P.src!=='foto') P=backup; if(!P) return null;
+    const backup=await fxVideoAvg(vidOnly?3:6);                         // por si la foto falla o tarda (cámara remota antigua)
+    let P=vidOnly?null:await fxCapture(PM.vid); if(!P||P.src!=='foto') P=backup; if(!P) return null;   // vidOnly: referencia con la imagen del vídeo
     const vw=R.vw, vh=R.vh, kx=R.bw/R.w, ky=R.bh/R.h, sn=prepSnap(live,R,ins,0);
     const cands=((P.w>P.h)!==(vw>vh))?[fxRot(P,1),fxRot(P,-1)]:[P];
     let best=null;
@@ -2342,15 +2342,17 @@
     return null; }
   const finDelay=()=>PM.on&&PM.ser ? 2000+(PM.capMs||1500)+1500 : 1200;      // al acabar el programa: da tiempo a la foto de la última serie
   async function serLoop(){
-    let gOn=false, tG=0, tR=0, done=true, pre=false; PM.capMs=PM.capMs||1500;
+    let gOn=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false; PM.capMs=PM.capMs||1500;
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
     while(PM.on && act()){
       const L=lightState(), now=performance.now();
       if(L==='green'){ if(!gOn){ gOn=true; tG=now; } pmSt('🚦 Serie en marcha · los impactos se cuentan con la luz roja'); await fxSleep(100); continue; }
-      if(gOn){ gOn=false; tR=now; done=false; pre=false; }                    // acaba de ponerse en rojo
+      if(gOn){ gOn=false; tR=now; done=false; pre=false; vr=null; vrT=false; }                    // acaba de ponerse en rojo
       const left=redLeft();
       if(!done){
-        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false, tR); }
+        // (v31.7) 0,8 s después del rojo: cómo está la diana en el vídeo. Lo que aparezca después se disparó en rojo
+        if(!vrT && now-tR>=800 && now-tR<1700){ vrT=true; try{ vr=await fxStart(true,true); }catch(e){ vr=null; } continue; }
+        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false, tR, vr); vr=null; }
         else { pmSt('🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'); await fxSleep(100); }
         continue; }
       if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(left>PM.capMs+300) await serShot(now, true); continue; }   // ~1 s antes del verde
@@ -2358,7 +2360,7 @@
     }
   }
   // una foto quieta comparada con la referencia; tI: momento que se da a los agujeros nuevos (dentro del verde, o en rojo si es la previa)
-  async function serShot(tI, previa, tR){
+  async function serShot(tI, previa, tR, vr){
     const cap=async()=>{ const t0=performance.now(); let P=await fxCapture(PM.vid); if(!P) return null;
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); P=await fxCapture(PM.vid); if(P&&P.src!=='foto'){ pmClose(P); P=null; } }
       else if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); }
@@ -2379,11 +2381,18 @@
       if(P2&&PM.on){ try{ r2=fxCmp(Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}),P2,true); }catch(e){} } else pmClose(P2);
       if(r2) weak=weak.filter(hh=>!r2.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<1.5*tol)); }
     if(!PM.on) return;
-    for(const hh of ok.concat(weak)){ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,tI); const o=S.shots[S.shots.length-1]; if(o) o.ph=1; diagLog('serie'); }
+    const late=await serLate(ok.concat(weak), vr, tol);
+    for(const hh of ok.concat(weak)){ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,late.has(hh)?tR+1200:tI); const o=S.shots[S.shots.length-1]; if(o) o.ph=1; diagLog('serie'); }
     PM.A=Object.assign({},PM.A,{g:B, Wc:affMul(PM.A.Wc||AFF_I,Wm)}); PM.tPrev=tp; pmTrack();
     const nOk=S.shots.filter(s=>!s.late).length;
     if(!previa){ const pl=$('#pill'); pl.style.display='block'; pl.textContent='🚦 Serie: '+ok.concat(weak).length+' impacto'+(ok.concat(weak).length===1?'':'s')+' · '+nOk+' contados en total'; setTimeout(()=>{ if(pl.textContent.startsWith('🚦')) pl.style.display='none'; },4000); }
   }
+  // (v31.7) de los agujeros de la serie, los que NO estaban en el vídeo 0,8 s después del rojo: disparados con la luz roja
+  async function serLate(hs, vr, tol){ const L=new Set(); if(!vr||!hs.length) return L;
+    let Pv=null; try{ Pv=await fxVideoAvg(); }catch(e){} if(!Pv) return L;
+    let r=null; try{ r=fxCmp(vr,Pv,true); }catch(e){ r=null; } if(!r) return L;
+    hs.forEach(hh=>{ if(r.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2*tol,0.05))) L.add(hh); });
+    return L; }
   // compara con los impactos en directo: añade los que faltan (recuperados) y marca dudosos los que no están
   function fxApply(res,forceAdd){
     // deshace un análisis anterior: posiciones del vídeo, sin recuperados ni dudosos
