@@ -800,7 +800,19 @@
           <div><label class="fld">🔴 Pausa entre series (s):</label><input type="number" id="modPause" value="60" min="3" max="900" inputmode="numeric"></div>
           <div><label class="fld">🔴 Aviso antes de la 1ª (s):</label><input type="number" id="modFirst" value="7" min="3" max="120" inputmode="numeric"></div>
         </div>
-        <p style="margin-top:6px">Cada serie empieza con <b style="color:#3fb950">luz verde</b> y pitido (los impactos cuentan) y termina con <b style="color:#f85149">luz roja</b> y pitido (los impactos no cuentan, tampoco los que pasen del número de la serie). En la pausa puedes pulsar ⏭ para empezar ya la siguiente serie.</p>
+        <p style="margin-top:6px" id="modRules">Cada serie empieza con <b style="color:#3fb950">luz verde</b> y pitido (los impactos cuentan) y termina con <b style="color:#f85149">luz roja</b> y pitido (los impactos no cuentan, tampoco los que pasen del número de la serie). En la pausa puedes pulsar ⏭ para empezar ya la siguiente serie.</p>
+      </div>
+      <div id="myBox" style="margin-top:12px; border-top:1px solid var(--line); padding-top:10px">
+        <div class="modHd">⭐ Crear o cambiar una serie mía</div>
+        <label class="fld">Nombre:</label><input type="text" id="myName" maxlength="30" placeholder="p. ej. Duelo 5×5">
+        <div class="grid2">
+          <div><label class="fld">🟢 Verde (s):</label><input type="number" id="myG" value="150" min="1" max="3600" inputmode="numeric"></div>
+          <div><label class="fld">🔴 Rojo (s):</label><input type="number" id="myR" value="60" min="3" max="900" inputmode="numeric"></div>
+          <div><label class="fld">🔁 Series:</label><input type="number" id="myN" value="4" min="1" max="60" inputmode="numeric"></div>
+          <div><label class="fld">🎯 Disparos por serie:</label><input type="number" id="myS" value="5" min="1" max="60" inputmode="numeric"></div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:8px"><button class="btn primary" id="mySave" style="flex:1">💾 Guardar</button><button class="btn" id="myDel" style="flex:1; display:none">🗑 Borrar</button></div>
+        <p style="margin-top:6px">Cada serie: primero el rojo (preparados), luego el verde con sus disparos. Con el mismo nombre se sobrescribe.</p>
       </div>
     </div>
     <div class="card">
@@ -944,7 +956,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v31.8', APPDATE='02-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v31.9', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1688,7 +1700,7 @@
   function rescoreAll(){ S.shots.forEach(s=>{ const r=scoreWith(s.tg,s.dRel); s.ring=r.ring; s.dec=r.dec; }); markBest(); }
   // "cuentan los N mejores": los demás disparos se marcan como descartados (no suman)
   // modalidades: se puntúa en enteros, sin décimas
-  function INTS(){ if(S.modInfo) return true; try{ return T.mode==='mod' && !!MODS[T.mod]; }catch(e){ return false; } }
+  function INTS(){ if(S.modInfo) return !S.modInfo.my; try{ return T.mode==='mod' && !!MODS[T.mod] && !MODS[T.mod].my; }catch(e){ return false; } }   // mis series: con décimas
   function markBest(sh){
     sh=sh||S.shots; sh.forEach(s=>s.drop=!!s.late);             // con luz roja nunca cuenta
     const N=S.bestOf|0, ok=sh.filter(s=>!s.late); if(!N || ok.length<=N) return sh;
@@ -2293,13 +2305,16 @@
     for(let i=0;i<150 && !FX.A && PM.on;i++) await fxSleep(100);          // espera a la foto inicial
     if(!FX.A){ PM.on=false; return; }
     PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.pf=0; PM.tOk=performance.now();
-    if(serOn()){ PM.ser=true; await serLoop(); return; } PM.ser=false;
+    if(serOn()){ PM.ser=true; await serLoop(); return; } PM.ser=false; PM.tLast=performance.now();
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
     while(PM.on && act()){
-      if(S.phase!=='running'){ pmSt('📸 Modo foto · en pausa'); await fxSleep(150); PM.tPrev=PM.tOk=performance.now(); continue; }
+      if(S.phase!=='running'){ pmSt('📸 Modo foto · en pausa'); await fxSleep(150); PM.tPrev=PM.tOk=PM.tLast=performance.now(); continue; }
+      // (v31.9) cronómetro (verde siempre): una foto cada 5 s, comparada con la anterior
+      const gap=pmGap(); if(gap && performance.now()-(PM.tLast||0)<gap){ pmSt('📸 Foto cada '+gap/1000+' s · '+S.shots.length+' disparo'+(S.shots.length===1?'':'s')); await fxSleep(100); continue; }
+      PM.tLast=performance.now();
       const tp=performance.now(); pmSt('📸 '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s/foto':''));
       // (v30.8) red de seguridad: si en 8 s no sale ninguna comparación, se vuelve a detectar con el vídeo en directo
-      if(performance.now()-PM.tOk>8000){ PM.on=false; resetHoles(); const pl=$('#pill'); pl.style.display='block'; pl.textContent='📸 Las fotos no responden: sigo detectando con el vídeo.'; setTimeout(()=>{ pl.style.display='none'; },5000); break; }
+      if(performance.now()-PM.tOk>8000+pmGap()){ PM.on=false; resetHoles(); const pl=$('#pill'); pl.style.display='block'; pl.textContent='📸 Las fotos no responden: sigo detectando con el vídeo.'; setTimeout(()=>{ pl.style.display='none'; },5000); break; }
       let P=await fxCapture(PM.vid); if(!PM.on||S.phase!=='running'){ pmClose(P); continue; }
       if(!P){ await fxSleep(300); continue; }
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P);                                     // la cámara no dio foto
@@ -2334,6 +2349,7 @@
      con los impactos); con la luz roja, 2 s después, foto de la serie, quieta, comparada con la de antes del verde: todos los
      agujeros nuevos son los disparos de esa serie (el orden dentro de la serie no importa). Si la pausa es larga, otra foto
      ~1 s antes del siguiente verde: es la referencia de la serie siguiente (lo que aparezca entre medias se disparó en rojo). */
+  const pmGap=()=>(T.mode==='up'||T.mode==='beep') ? 5000 : 0;     // (v31.9) cronómetro: foto cada 5 s
   const serOn=()=>S.serFoto!==false && !!lightState() && (T.mode==='mod'||T.mode==='alt'||T.mode==='down');   // con luz roja de verdad (no en «cronómetro» con verde fijo)
   // milisegundos hasta la próxima luz verde (null si no se sabe: pausa manual, fin de la tirada…)
   function redLeft(){ if(S.phase!=='running'||!T.tAt) return null; const el=performance.now()-T.tAt;
@@ -2797,15 +2813,16 @@
   function askClose(){ $('#askShot').classList.remove('open'); S.addNext=false; }
   function registerShot(x,y,tI){
     const {rx,ry,dRel}=normFromScreen(x,y);
-    let late=false, over=false, ser, tg=S.target;
+    let late=false, over=false, ens=false, ser, tg=S.target;
     if(lightState()){                                     // con luces: la luz del momento del disparo
       const L=lightAt(tI!=null?tI:impactTime()); late=L.c==='red';
       if(T.mode==='mod'&&T.ms&&L.i>=0&&T.ms[L.i]){ const stp=T.ms[L.i]; ser=(stp.c==='red'&&stp.pre&&stp.ser>1)?stp.ser-1:stp.ser;
         if(stp.tg && !(stp.c==='red'&&stp.pre&&stp.ser>1)) tg=modTg(stp.tg);
-        if(!late&&stp.n){ T.cnt[L.i]=(T.cnt[L.i]||0)+1; if(T.cnt[L.i]>stp.n){ over=true; late=true; } } } }
+        if(!late&&stp.n){ T.cnt[L.i]=(T.cnt[L.i]||0)+1; if(T.cnt[L.i]>stp.n){ over=true; late=true; } }
+        if(stp.ens && !(stp.c==='red'&&stp.pre&&stp.ser>1)){ ens=true; late=true; } } }   // (v31.9) ensayo: se ve pero no puntúa
     const {ring,dec}=scoreWith(tg,dRel);
-    S.shots.push({rx,ry,dRel,ring,dec,t:Date.now(),late,over,ser,tg}); repMark(S.shots[S.shots.length-1],x,y,tI);
-    if(late){ flashScore('✕'); renderStats(); if(navigator.vibrate) navigator.vibrate([80,60,80]); return; }   // luz roja: no cuenta
+    S.shots.push({rx,ry,dRel,ring,dec,t:Date.now(),late,over,ser,tg,ens}); repMark(S.shots[S.shots.length-1],x,y,tI);
+    if(late){ flashScore(ens?'E'+ring:'✕'); renderStats(); if(navigator.vibrate) navigator.vibrate([80,60,80]); return; }   // luz roja: no cuenta
     flashScore(ring); renderStats();
     if(navigator.vibrate) navigator.vibrate(ring>0?60:[30,40,30]);
     compAfterShot();
@@ -3059,9 +3076,10 @@
 
     // series de 10 disparos
     let sh='';
-    const nLate=S.shots.filter(s=>s.late).length;
+    const nLate=S.shots.filter(s=>s.late&&!s.ens).length, nEns=S.shots.filter(s=>s.ens).length;
     const SER=S.shotLimit>0?S.shotLimit+nLate:10;        // avancarga: series de 13 (los de luz roja van en la misma serie)
-    if(st.nc<st.n) sh+='<p style="margin:4px 0 8px;color:#777;font-size:12px">Tachados: '+(nLate?nLate+' fuera de tiempo (luz roja'+(S.shots.some(s=>s.over)?' o de más en su serie':'')+')'+(st.n-nLate>st.nc?' y descartados (cuentan los '+st.nc+' mejores)':''):'disparos descartados (cuentan los '+st.nc+' mejores)')+'.</p>';
+    if(nEns) sh+='<p style="margin:4px 0 8px;color:#777;font-size:12px">Ensayo: '+nEns+' disparo'+(nEns>1?'s':'')+' (no puntúa'+(nEns>1?'n':'')+').</p>';
+    if(st.nc<st.n-nEns) sh+='<p style="margin:4px 0 8px;color:#777;font-size:12px">Tachados: '+(nLate?nLate+' fuera de tiempo (luz roja'+(S.shots.some(s=>s.over)?' o de más en su serie':'')+')'+(st.n-nLate-nEns>st.nc?' y descartados (cuentan los '+st.nc+' mejores)':''):'disparos descartados (cuentan los '+st.nc+' mejores)')+'.</p>';
     const groups=[];
     if(S.modInfo && S.shots.some(s=>s.ser)){
       // modalidad: una tabla por serie del programa; los recuperados o añadidos a mano, aparte (sin orden)
@@ -3097,30 +3115,23 @@
     mod:'', modPause:60, modFirst:7, ms:null, mi:0, cnt:[], lh:[] };   // alterno: A = rojo, B = verde
   // MODALIDADES (programa de series con luces): fases → series {g: segundos en verde, n: disparos} o duelo {duel, g, r}
   const rpt=(k,o)=>Array.from({length:k},()=>({...o}));
+  // (v31.9) solo estas tres; las series de ensayo (ens) se tiran con su tiempo pero no puntúan. prep: segundos de preparación antes de empezar
   const MODS={
-    'FR3X40':{tg:'r50', n:'50m Carabina 3 posiciones (rodilla, tumbado, en pie)', d:'3×40 disparos · 1 h 45 min en total.', ph:[{l:'3×40',ser:[{g:6300,n:120}]}]},
-    'FR60PR':{tg:'r50', n:'50m Carabina tendido', d:'60 disparos · 1 h en total.', ph:[{l:'60 disparos',ser:[{g:3600,n:60}]}]},
-    'RFP':{tg:'rf25', n:'25m Pistola Tiro Rápido', d:'30+30 disparos. Cada fase: 6 series de 5 disparos (2 en 8 s, 2 en 6 s y 2 en 4 s).',
-      ph:[1,2].map(f=>({l:'Fase '+f, ser:[8,8,6,6,4,4].map(g=>({g,n:5}))}))},
-    'STP':{tg:'p25', n:'25m Pistola Standard (series 150, 20, 10 s)', d:'20+20+20 disparos: 4 series de 5 en 150 s, 4 en 20 s y 4 en 10 s.',
-      ph:[{l:'150 s',ser:rpt(4,{g:150,n:5})},{l:'20 s',ser:rpt(4,{g:20,n:5})},{l:'10 s',ser:rpt(4,{g:10,n:5})}]},
-    'CTP':{tg:'p25', n:'25m Pistola Fuego Central (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
-      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]},
-    '9MM':{tg:'p25', n:'Pistola 9 mm', d:'30+30 disparos: 6 series de 5 en 150 s y 6 series de 5 en 20 s.',
-      ph:[{l:'Precisión',ser:rpt(6,{g:150,n:5})},{l:'Velocidad',ser:rpt(6,{g:20,n:5})}]},
-    'SPM':{tg:'p25', n:'Pistola 25m (precisión y tiro rápido)', d:'30+30 disparos. Precisión: 6 series de 5 en 300 s. Tiro rápido: 6 series de 5 disparos, cada uno 3 s en verde y 7 s en rojo.',
-      ph:[{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Tiro rápido',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
+    '9MM':{tg:'p25', n:'Pistola 9 mm (150 s y 20 s)', prep:180, d:'Preparación 3 min. Ensayo de precisión: 1 serie de 5 en 150 s. Precisión: 6 series de 5 en 150 s. Ensayo de tiro rápido: 1 serie de 5 en 20 s. Tiro rápido: 6 series de 5 en 20 s.',
+      ph:[{l:'Ensayo precisión',ens:true,ser:[{g:150,n:5}]},{l:'Precisión',ser:rpt(6,{g:150,n:5})},{l:'Ensayo tiro rápido',ens:true,ser:[{g:20,n:5}]},{l:'Tiro rápido',ser:rpt(6,{g:20,n:5})}]},
+    'STD':{tg:'p25', n:'Pistola Standard (150, 20 y 10 s)', d:'Ensayo: 1 serie de 5 en 150 s. 1.ª fase (lenta): 4 series de 5 en 150 s. 2.ª fase (media): 4 series de 5 en 20 s. 3.ª fase (rápida): 4 series de 5 en 10 s.',
+      ph:[{l:'Ensayo',ens:true,ser:[{g:150,n:5}]},{l:'1.ª fase (lenta)',ser:rpt(4,{g:150,n:5})},{l:'2.ª fase (media)',ser:rpt(4,{g:20,n:5})},{l:'3.ª fase (rápida)',ser:rpt(4,{g:10,n:5})}]},
+    'PFC':{tg:'p25', n:'Pistola 25 m (precisión y duelo)', d:'60 disparos en dos fases de 30. Ensayo de precisión: 1 serie de 5 en 5 min. Precisión: 6 series de 5 en 5 min. Ensayo de tiro rápido (duelo): 1 serie de 5, cada disparo 7 s en rojo y 3 s en verde. Tiro rápido (duelo): 6 series de 5.',
+      ph:[{l:'Ensayo precisión',ens:true,ser:[{g:300,n:5}]},{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Ensayo duelo',ens:true,tg:'rf25',ser:[{duel:5,g:3,r:7,n:5}]},{l:'Tiro rápido (duelo)',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
   };
-  // avancarga: 30 min seguidos, 13 disparos, cuentan los 10 mejores (reglas de avancarga: impacto en la línea por el centro)
-  MODS['AVANCARGA']={n:'30 min seguidos · 13 disparos · cuentan los 10 mejores', av:true, d:'30 minutos seguidos, 13 disparos, cuentan los 10 mejores.', ph:[{l:'13 disparos',ser:[{g:1800,n:13}]}]};
   // pasos del programa: rojo (pausa/aviso) y verde (serie). Cada paso sabe a qué serie pertenece
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
     M.ph.forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
-      st.push({c:'red', secs:k===1?T.modFirst:T.modPause, ser:k, l, pre:true, tg});
-      if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg}); } }
-      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg}); }); });
-    return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+ph.ser.reduce((b,sr)=>b+sr.n,0),0)};
+      st.push({c:'red', secs:M.my?Math.max(3,M.r):(k===1?(M.prep||T.modFirst):T.modPause), ser:k, l, pre:true, tg, ens:!!ph.ens});
+      if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg, ens:!!ph.ens}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg, ens:!!ph.ens}); } }
+      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg, ens:!!ph.ens}); }); });
+    return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+(ph.ens?0:ph.ser.reduce((b,sr)=>b+sr.n,0)),0)};
   }
   function modNext(){
     T.mi++;
@@ -3484,7 +3495,7 @@
     else if(T.mode==='alt'){ T.altOn='A'; T.clock=T.altA; T.cyc=1; }
     else if(T.mode==='mod'&&MODS[T.mod]){ const P=modSteps(T.mod); T.ms=P.st; T.mi=0; T.cnt=[]; T.clock=T.ms[0].secs;
       if(T.ms[0].tg && TARGETS[modTg(T.ms[0].tg)]) S.target=modTg(T.ms[0].tg);
-      S.modInfo={key:T.mod, name:MODS[T.mod].n, lbl:P.lbl, nSer:P.nSer, tot:P.tot}; }
+      S.modInfo={key:MODS[T.mod].my?MODS[T.mod].n:T.mod, name:MODS[T.mod].n, lbl:P.lbl, nSer:P.nSer, tot:P.tot, my:!!MODS[T.mod].my}; }
     else T.clock=0;
     if(T.mode!=='mod') S.modInfo=null;
     $('#btnPause').textContent='⏸ Pausar'; $('#btnPause').classList.add('on');
@@ -4235,26 +4246,47 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     $('#cardAlt').style.display = T.mode==='alt'?'block':'none'; T.mod=''; modUI(); lightsUI();
   });
   // modalidades
-  const modBtnH=k=>'<button data-mod="'+k+'"><b>'+k+'</b><span>'+MODS[k].n+'</span></button>';
-  $('#modList').innerHTML='<div class="modHd">🔫 Arma de fuego</div>'+Object.keys(MODS).filter(k=>!MODS[k].av).map(modBtnH).join('')
-    +'<div class="modHd">💨 Avancarga</div>'+Object.keys(MODS).filter(k=>MODS[k].av).map(modBtnH).join('');
+  // (v31.9) mis series: verde, rojo, número de series y disparos por serie, guardadas con nombre en este aparato
+  const escH=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function myLoad(){ let a=[]; try{ a=JSON.parse(localStorage.getItem('tirofijo_myser')||'[]'); }catch(e){} return Array.isArray(a)?a:[]; }
+  function myMods(){ Object.keys(MODS).filter(k=>MODS[k].my).forEach(k=>delete MODS[k]);
+    myLoad().forEach(o=>{ MODS['MY:'+o.name]={my:true, n:o.name, r:o.r, g:o.g, ns:o.ns, k:o.n,
+      d:o.ns+(o.ns>1?' series':' serie')+' de '+o.n+' disparo'+(o.n>1?'s':'')+' · '+o.g+' s en verde · '+o.r+' s en rojo.', ph:[{l:o.name, ser:rpt(o.ns,{g:o.g,n:o.n})}]}; }); }
+  const modBtnH=k=>'<button data-mod="'+escH(k)+'"><b>'+(MODS[k].my?'⭐':k)+'</b><span>'+escH(MODS[k].n)+'</span></button>';
+  function modListUI(){ myMods(); const ks=Object.keys(MODS), my=ks.filter(k=>MODS[k].my), fire=ks.filter(k=>!MODS[k].my&&!MODS[k].av), av=ks.filter(k=>!MODS[k].my&&MODS[k].av);
+    $('#modList').innerHTML=(my.length?'<div class="modHd">⭐ Mis series</div>'+my.map(modBtnH).join(''):'')
+      +(fire.length?'<div class="modHd">🔫 Arma de fuego</div>'+fire.map(modBtnH).join(''):'')+(av.length?'<div class="modHd">💨 Avancarga</div>'+av.map(modBtnH).join(''):'');
+    document.querySelectorAll('#modList button').forEach(b=>b.onclick=()=>modPick(b.dataset.mod)); }
   function modUI(){
     document.querySelectorAll('#modList button').forEach(b=>b.classList.toggle('sel',T.mode==='mod'&&b.dataset.mod===T.mod));
-    const on=T.mode==='mod'&&!!MODS[T.mod];
+    const on=T.mode==='mod'&&!!MODS[T.mod], my=on&&!!MODS[T.mod].my;
     $('#modBox').style.display=on?'block':'none';
-    if(on){ const P=modSteps(T.mod); $('#modDesc').innerHTML='<b>'+T.mod+' · '+MODS[T.mod].n+'</b><br>'+MODS[T.mod].d+(MODS[T.mod].av?'':' '+P.nSer+(P.nSer>1?' series':' serie')+', '+P.tot+' disparos.'); }
+    if(on){ const P=modSteps(T.mod); $('#modDesc').innerHTML='<b>'+(my?'⭐ ':T.mod+' · ')+escH(MODS[T.mod].n)+'</b><br>'+MODS[T.mod].d+(MODS[T.mod].av||my?'':' '+P.nSer+(P.nSer>1?' series':' serie')+', '+P.tot+' disparos.'); }
+    $('#modPause').closest('.grid2').style.display=my?'none':'';
     $('#modPause').value=T.modPause; $('#modFirst').value=T.modFirst;
+    $('#myDel').style.display=my?'':'none';
     if(on) document.querySelectorAll('#timerMode button').forEach(x=>x.classList.remove('sel'));
     ['cardDown','cardBeep','cardAlt'].forEach(id=>{ if(on) $('#'+id).style.display='none'; });
     const lc=$('#swLights').closest('.card'), mc=$('#swMaxShots').closest('.card'); lc.style.display=mc.style.display=on?'none':'';
   }
-  document.querySelectorAll('#modList button').forEach(b=>b.onclick=()=>{ T.mode='mod'; T.mod=b.dataset.mod;
+  function modPick(k){ if(!MODS[k]) return; T.mode='mod'; T.mod=k;
+    if(MODS[k].my){ const M=MODS[k]; $('#myName').value=M.n; $('#myG').value=M.g; $('#myR').value=M.r; $('#myN').value=M.ns; $('#myS').value=M.k; modUI(); return; }
     // reglas de puntuación de la modalidad (el calibre se respeta: se pregunta antes de cada sesión)
     const cal=S.caliber, av=!!MODS[T.mod].av;
     if(av && S.modal!=='avancarga'){ setModal('avancarga'); S.caliber=cal; $('#caliber').value=$('#caliber2').value=cal; calHints(); rescoreAll(); }
     else if(!av && S.modal!=='issf'){ setModal('issf'); }
     const tg=modTg(MODS[T.mod].tg); if(tg && TARGETS[tg] && tg!==S.target){ const c0=S.caliber; setTarget(tg); S.caliber=c0; $('#caliber').value=$('#caliber2').value=c0; calHints(); rescoreAll(); }
-    modUI(); });
+    modUI(); }
+  $('#mySave').onclick=()=>{ const name=($('#myName').value||'').trim().slice(0,30), num=(id,a,b)=>Math.round(Math.max(a,Math.min(b,+$(id).value||0)));
+    if(!name){ alert('Ponle un nombre a la serie.'); $('#myName').focus(); return; }
+    const o={name, g:num('#myG',1,3600), r:num('#myR',3,900), ns:num('#myN',1,60), n:num('#myS',1,60)};
+    const a=myLoad().filter(x=>x.name.toLowerCase()!==name.toLowerCase()); a.push(o);
+    try{ localStorage.setItem('tirofijo_myser',JSON.stringify(a)); }catch(e){}
+    modListUI(); modPick('MY:'+name); const pl=$('#pill'); pl.style.display='block'; pl.textContent='⭐ Serie «'+name+'» guardada'; setTimeout(()=>{ pl.style.display='none'; },2500); };
+  $('#myDel').onclick=()=>{ const M=MODS[T.mod]; if(!M||!M.my) return; if(!confirm('¿Borrar la serie «'+M.n+'»?')) return;
+    try{ localStorage.setItem('tirofijo_myser',JSON.stringify(myLoad().filter(x=>x.name!==M.n))); }catch(e){}
+    T.mode='up'; T.mod=''; modListUI(); document.querySelector('#timerMode button[data-tm=up]').click(); };
+  modListUI();
   $('#modPause').oninput=e=>{ T.modPause=Math.max(3,Math.min(900,+e.target.value||60)); };
   $('#modFirst').oninput=e=>{ T.modFirst=Math.max(3,Math.min(120,+e.target.value||7)); };
   modUI();
