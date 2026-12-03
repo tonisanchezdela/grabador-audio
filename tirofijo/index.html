@@ -490,6 +490,7 @@
         <button class="btn primary" id="suLocal">📷 Cámara de este móvil</button>
         <button class="btn" id="suCam">📡 Ser la cámara (remoto)</button>
         <label class="btn" id="suVideo" style="display:flex; align-items:center; justify-content:center; cursor:pointer">🎞 Puntuar un vídeo grabado<input type="file" accept="video/*" class="vfIn" style="display:none"></label>
+        <label class="btn" style="display:flex; align-items:center; justify-content:center; cursor:pointer; margin-top:6px">📁 Buscar el vídeo en carpetas<input type="file" class="vfIn" style="display:none"></label>
         <button class="btn" id="suView">🎯 Puntuar recibiendo de otro móvil</button>
         <div id="suViewBox" style="display:none; margin-top:6px">
           <div id="suViewHint" style="display:none; font-size:12px; color:var(--muted); margin-bottom:6px">En el móvil del tirador abre Tirofijo → <b>📡 Ser la cámara</b> y escribe aquí el código que le sale.</div>
@@ -679,6 +680,7 @@
       <h3>Puntuar un vídeo grabado</h3>
       <p>Carga el vídeo de una tirada (del móvil, de la cámara o una repetición guardada) y la app lo puntúa como si fuera la cámara en ese momento: colocas la diana en el primer fotograma, pulsas «Nueva sesión» y el vídeo se reproduce desde el principio.</p>
       <label class="btn" style="display:flex; align-items:center; justify-content:center; cursor:pointer; margin-top:8px">🎞 Cargar vídeo<input type="file" accept="video/*" class="vfIn" style="display:none"></label>
+      <label class="btn" style="display:flex; align-items:center; justify-content:center; cursor:pointer; margin-top:6px">📁 Buscar el vídeo en carpetas<input type="file" class="vfIn" style="display:none"></label>
       <p id="vfState" style="margin-top:6px; display:none"></p>
     </div>
     <div class="card">
@@ -959,7 +961,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v32.7', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v32.8', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1100,6 +1102,8 @@
   const VF={on:false, url:null, name:''};
   async function loadVideoFile(f){
     if(!f) return;
+    // (v32.8) desde carpetas se puede elegir cualquier archivo: solo vídeos
+    if(!(/^video\//.test(f.type||'') || /\.(mp4|webm|mov|m4v|mkv|3gp|avi)$/i.test(f.name||''))){ $('#pill').style.display='block'; $('#pill').innerHTML='🎞 «'+f.name+'» no es un vídeo. Elige un archivo .mp4, .webm o .mov.'; return; }
     if(S.phase==='running'||S.phase==='paused'||S.phase==='leadin'){ if(!confirm('Hay una tirada en marcha. ¿Dejarla y cargar el vídeo?')) return; clearTick(); }
     try{ const so=video.srcObject; if(so&&so.getTracks) so.getTracks().forEach(t=>t.stop()); }catch(e){}
     video.srcObject=null; if(VF.url) URL.revokeObjectURL(VF.url);
