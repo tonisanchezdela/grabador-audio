@@ -239,6 +239,7 @@
   <label class="pL pAlt">Verde (s)<input id="pAltB" type="number" min="1" style="width:70px"></label>
   <label class="pL pAlt">Ciclos (0 = sin fin)<input id="pCyc" type="number" min="0" style="width:80px"></label>
   <label class="pL chk"><input type="checkbox" id="pLights"> 🚦 Luces</label>
+  <label class="chk pEnsL"><input type="checkbox" id="pEns"> 🎯 Con series de ensayo (no puntúan)</label>
   <label class="chk" title="Con luces: foto quieta antes del verde y 2 s después del rojo; cuenta la serie entera sin que los impactos muevan la diana"><input type="checkbox" id="pSer"> 📸 Con luces: foto antes del verde y después del rojo</label>
   <label class="pL">🎯 Máx. disparos (0 = sin límite)<input id="pMax" type="number" min="0" style="width:80px"></label>
   <label class="pM">Primer rojo (s)<input id="pFirst" type="number" min="0" style="width:70px"></label>
@@ -1096,6 +1097,7 @@ function create(video, overlay){
   async function pmLoop(){
     PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.paused=false; PM.st='📸 Modo foto'; PM.vid=false; PM.pf=0; PM.tOk=performance.now(); PM.lastLog=0;
     elog('modo foto en marcha · referencia '+FX.A.src+' '+FX.A.w+'×'+FX.A.h+(FX.A.fix?' · centro corregido '+FX.A.fix.mm+' mm':''));
+    PM.serOpen=null; PM.stopSer=false;
     if(E.light && E.light()){ PM.ser=true; await serLoop(); return; } PM.ser=false; PM.tLast=performance.now();
     while(PM.on && S.phase==='running'){
       if(!E.armed){ PM.paused=true; PM.st='📸 Modo foto · en pausa'; await fxSleep(200); PM.tOk=performance.now(); continue; }
@@ -1141,16 +1143,16 @@ function create(video, overlay){
      larga, otra foto ~1 s antes del siguiente verde (lo que salga entre medias se disparó en rojo y no cuenta). */
   async function serLoop(){
     let gOn=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false; PM.capMs=PM.capMs||1500; elog('🚦 conteo por series: fotos con la diana quieta, antes del verde y después del rojo');
-    while(PM.on && S.phase==='running'){
+    while(PM.on && S.phase==='running' && !PM.stopSer){
       const L=E.light?E.light():null, now=performance.now();
       if(!L){ PM.st='🚦 Sin luces'; await fxSleep(200); continue; }
-      if(L==='green'){ if(!gOn){ gOn=true; tG=now; } PM.st='🚦 Serie en marcha · se cuenta con la luz roja'; await fxSleep(100); continue; }
+      if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.serOpen={tG}; } PM.st='🚦 Serie en marcha · se cuenta con la luz roja'; await fxSleep(100); continue; }
       if(gOn){ gOn=false; tR=now; done=false; pre=false; vr=null; vrT=false; }
       const left=E.redLeft?E.redLeft():null;
       if(!done){
         // 0,8 s después del rojo: cómo está la diana en el vídeo. Lo que aparezca después se disparó en rojo
         if(!vrT && now-tR>=800 && now-tR<1700){ vrT=true; try{ vr=await fxStart(true,true); }catch(e){ vr=null; } continue; }
-        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false, tR, vr); vr=null; }
+        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; PM.serOpen=null; await serShot((tG+tR)/2, false, tR, vr); vr=null; }
         else { PM.st='🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'; await fxSleep(100); }
         continue; }
       if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(left>PM.capMs+300) await serShot(now, true); continue; }
@@ -1675,7 +1677,10 @@ function create(video, overlay){
       if(S.phase!=='running') return;
       try{ await fxStart(); }catch(e){ FX.A=null; }
       if(S.phase==='running') pmStart(); },
-    async sessionEnd(){ S.phase='review'; await pmStop(); if(FX.A) return fxRun().catch(()=>fxUI('🔬 Análisis final: error')); fxUI(''); },
+    // (v4.2) se acaba con una serie a medias: foto de esa serie antes de cerrar (sus impactos cuentan en su serie)
+    async serClose(){ if(!(PM.on&&PM.ser&&PM.serOpen)) return; PM.stopSer=true; try{ await PM.run; }catch(e){}
+      const o=PM.serOpen; PM.serOpen=null; if(o&&PM.A){ PM.on=true; const tR=performance.now(); try{ await serShot((o.tG+tR)/2,false,tR,null); }catch(e){} PM.on=false; } PM.stopSer=false; },
+    async sessionEnd(){ try{ await this.serClose(); }catch(e){} S.phase='review'; await pmStop(); if(FX.A) return fxRun().catch(()=>fxUI('🔬 Análisis final: error')); fxUI(''); },
     pm:PM,
     fx:FX, fxRedo(){ S.phase='review'; return fxRun(); }, fxUndo(){ fxApply(null); fxUI(''); }, fxAddSug(){ if(FX.res) fxApply(FX.res,true); },
     fxTakePhoto, markBest, undo(){ const s=S.shots.pop(); markBest(); return s; },
@@ -1878,7 +1883,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v4.1', PCDATE='03-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v4.2', PCDATE='03-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2131,7 +2136,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // pasos del programa: rojo (pausa/aviso) y verde (serie). Cada paso sabe a qué serie pertenece
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
-    M.ph.forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
+    M.ph.filter(ph=>!(ph.ens&&TP.ensOff)).forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
       if(k===1&&M.prep) st.push({c:'red', secs:M.prep, ser:1, l:'Preparación', pre:true, tg});              // (v32.0) 9MM: 3 min de preparación
       st.push({c:'red', secs:M.my?Math.max(3,M.r):7, ser:k, l, pre:true, tg, ens:!!ph.ens});          // cada serie empieza con 7 s en rojo
       if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg, ens:!!ph.ens}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg, ens:!!ph.ens}); } }
@@ -2275,7 +2280,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   }
   // fin: análisis final de cada puesto (foto) y después se guarda la grabación con el resultado
   function endProgram(){
-    if(!GP.on) return; clearTickG(); const parts=progParts();
+    if(!GP.on||GP.ending) return; clearTickG(); const parts=progParts();
+    const open=parts.filter(p=>p.m.pm&&p.m.pm.on&&p.m.pm.ser&&p.m.pm.serOpen);      // (v4.2) series a medias: su foto antes de cerrar
+    if(open.length){ GP.ending=true; log('📸 Foto de la serie en curso antes de terminar…'); Promise.all(open.map(p=>p.m.serClose().catch(()=>{}))).then(()=>{ GP.ending=false; endProgram(); }); return; }
     GP.on=false; GP.phase='done'; beepG(880,0.15); setTimeout(()=>beepG(880,0.15),180); setTimeout(()=>beepG(1200,0.3),380);
     const prs=parts.map(p=>leaveProg(p)); hudUI(); showEnd(); focoUpdate(); log('Tirada terminada');
     Promise.all(prs).then(()=>saveAll(parts,true)).catch(e=>log('⚠ Guardado automático: '+e.message));
@@ -2294,9 +2301,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
         '<optgroup label="🔫 Modalidades">'+fire.map(k=>'<option value="'+k+'">'+esc(MODS[k].n)+'</option>').join('')+'</optgroup>'; }
     sel.value=MODS[TP.mod]?TP.mod:''; const isMod=!!MODS[sel.value], myM=isMod&&!!MODS[sel.value].my;
     if(myM){ const M=MODS[sel.value]; $('#myName').value=M.n; $('#myG').value=M.g; $('#myR').value=M.r; $('#myN').value=M.ns; $('#myS').value=M.k; }
-    $('#myDel').hidden=!myM;
+    $('#myDel').hidden=!myM; document.querySelector('.pEnsL').hidden=!(isMod&&!myM);
     $('#pMode').value=TP.mode; $('#pDown').value=TP.downMin; $('#pBeep').value=TP.beepSecs; $('#pAltA').value=TP.altA; $('#pAltB').value=TP.altB; $('#pCyc').value=TP.cycles;
-    $('#pLights').checked=!!TP.lights; $('#pSer').checked=TP.serFoto!==false; $('#pMax').value=TP.maxShots; $('#pFirst').value=TP.modFirst; $('#pPause').value=TP.modPause; $('#pLead').value=TP.lead; $('#pSound').checked=!!TP.sound;
+    $('#pLights').checked=!!TP.lights; $('#pSer').checked=TP.serFoto!==false; $('#pEns').checked=!TP.ensOff; $('#pMax').value=TP.maxShots; $('#pFirst').value=TP.modFirst; $('#pPause').value=TP.modPause; $('#pLead').value=TP.lead; $('#pSound').checked=!!TP.sound;
     document.querySelectorAll('#prog .pL').forEach(e=>e.hidden=isMod); document.querySelectorAll('#prog .pM').forEach(e=>e.hidden=true);   // (v4.1) rojo fijo de 7 s en las modalidades
     if(!isMod){ document.querySelectorAll('#prog .pDown').forEach(e=>e.hidden=TP.mode!=='down'); document.querySelectorAll('#prog .pBeep').forEach(e=>e.hidden=TP.mode!=='beep');
       document.querySelectorAll('#prog .pAlt').forEach(e=>e.hidden=TP.mode!=='alt'); }
@@ -2307,10 +2314,10 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function readProg(){
     const n=(id,d)=>{ const v=+$(id).value; return isFinite(v)&&v>=0?v:d; };
     Object.assign(TP,{mod:$('#pMod').value, mode:$('#pMode').value, downMin:n('#pDown',10)||10, beepSecs:n('#pBeep',10)||10, altA:n('#pAltA',7)||1, altB:n('#pAltB',3)||1,
-      cycles:Math.round(n('#pCyc',5)), lights:$('#pLights').checked, serFoto:$('#pSer').checked, maxShots:Math.round(n('#pMax',0)), modFirst:n('#pFirst',7), modPause:n('#pPause',60), lead:Math.min(30,Math.round(n('#pLead',3))), sound:$('#pSound').checked});
+      cycles:Math.round(n('#pCyc',5)), lights:$('#pLights').checked, serFoto:$('#pSer').checked, ensOff:!$('#pEns').checked, maxShots:Math.round(n('#pMax',0)), modFirst:n('#pFirst',7), modPause:n('#pPause',60), lead:Math.min(30,Math.round(n('#pLead',3))), sound:$('#pSound').checked});
     LS('pc_prog',JSON.stringify(TP));
   }
-  ['#pMod','#pMode','#pLights'].forEach(id=>$(id).addEventListener('change',()=>{ readProg(); progUI(); }));
+  ['#pMod','#pMode','#pLights','#pEns'].forEach(id=>$(id).addEventListener('change',()=>{ readProg(); progUI(); }));
   $('#progBtn').onclick=()=>{ progUI(); $('#prog').classList.toggle('hide'); };
   $('#mySave').onclick=()=>{ const name=($('#myName').value||'').trim().slice(0,30), num=(id,a,b)=>Math.round(Math.max(a,Math.min(b,+$(id).value||0)));
     if(!name){ say('Ponle un nombre a la serie',1); $('#myName').focus(); return; }

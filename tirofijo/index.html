@@ -800,6 +800,7 @@
           <div><label class="fld">🔴 Pausa entre series (s):</label><input type="number" id="modPause" value="60" min="3" max="900" inputmode="numeric"></div>
           <div><label class="fld">🔴 Aviso antes de la 1ª (s):</label><input type="number" id="modFirst" value="7" min="3" max="120" inputmode="numeric"></div>
         </div>
+        <div class="switchrow"><span>🎯 Con series de ensayo (se tiran pero no puntúan)</span><div class="sw on" id="swEns"></div></div>
         <p style="margin-top:6px" id="modRules">Cada serie empieza con <b style="color:#3fb950">luz verde</b> y pitido (los impactos cuentan) y termina con <b style="color:#f85149">luz roja</b> y pitido (los impactos no cuentan, tampoco los que pasen del número de la serie). En la pausa puedes pulsar ⏭ para empezar ya la siguiente serie.</p>
       </div>
       <div id="myBox" style="margin-top:12px; border-top:1px solid var(--line); padding-top:10px">
@@ -956,7 +957,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v32.0', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v32.1', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2304,7 +2305,7 @@
   async function pmLoop(){
     for(let i=0;i<150 && !FX.A && PM.on;i++) await fxSleep(100);          // espera a la foto inicial
     if(!FX.A){ PM.on=false; return; }
-    PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.pf=0; PM.tOk=performance.now();
+    PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.pf=0; PM.tOk=performance.now(); PM.serOpen=null; PM.stopSer=false;
     if(serOn()){ PM.ser=true; await serLoop(); return; } PM.ser=false; PM.tLast=performance.now();
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
     while(PM.on && act()){
@@ -2360,15 +2361,15 @@
   async function serLoop(){
     let gOn=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false; PM.capMs=PM.capMs||1500;
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
-    while(PM.on && act()){
+    while(PM.on && act() && !PM.stopSer){
       const L=lightState(), now=performance.now();
-      if(L==='green'){ if(!gOn){ gOn=true; tG=now; } pmSt('🚦 Serie en marcha · los impactos se cuentan con la luz roja'); await fxSleep(100); continue; }
+      if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.serOpen={tG}; } pmSt('🚦 Serie en marcha · los impactos se cuentan con la luz roja'); await fxSleep(100); continue; }
       if(gOn){ gOn=false; tR=now; done=false; pre=false; vr=null; vrT=false; }                    // acaba de ponerse en rojo
       const left=redLeft();
       if(!done){
         // (v31.7) 0,8 s después del rojo: cómo está la diana en el vídeo. Lo que aparezca después se disparó en rojo
         if(!vrT && now-tR>=800 && now-tR<1700){ vrT=true; try{ vr=await fxStart(true,true); }catch(e){ vr=null; } continue; }
-        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false, tR, vr); vr=null; }
+        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; PM.serOpen=null; await serShot((tG+tR)/2, false, tR, vr); vr=null; }
         else { pmSt('🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'); await fxSleep(100); }
         continue; }
       if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(left>PM.capMs+300) await serShot(now, true); continue; }   // ~1 s antes del verde
@@ -3127,7 +3128,7 @@
   // pasos del programa: rojo (pausa/aviso) y verde (serie). Cada paso sabe a qué serie pertenece
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
-    M.ph.forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
+    M.ph.filter(ph=>!(ph.ens&&T.ensOff)).forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
       if(k===1&&M.prep) st.push({c:'red', secs:M.prep, ser:1, l:'Preparación', pre:true, tg});              // (v32.0) 9MM: 3 min de preparación
       st.push({c:'red', secs:M.my?Math.max(3,M.r):7, ser:k, l, pre:true, tg, ens:!!ph.ens});          // cada serie empieza con 7 s en rojo
       if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg, ens:!!ph.ens}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg, ens:!!ph.ens}); } }
@@ -3546,7 +3547,15 @@
       T.nx=performance.now()+1000; if(!T.tick) T.tick=setInterval(sessionTick,200); }
     updHud();
   }
+  let FIN_SER=false;
   function finalizarSesion(){
+    // (v32.1) se acaba con una serie a medias (vídeo cargado que termina, Finalizar en verde…): foto de esa serie antes de cerrar,
+    // para que sus impactos cuenten en su serie (o como ensayo) igual que si hubiera llegado la luz roja
+    if(PM.on && PM.ser && PM.serOpen && !FIN_SER && S.phase==='running'){ FIN_SER=true; clearTick(); if(VF.on) video.pause(); PM.stopSer=true;
+      (async()=>{ try{ await PM.run; }catch(e){}
+        try{ const o=PM.serOpen; PM.serOpen=null; if(o&&PM.A){ PM.on=true; const tR=performance.now(); await serShot((o.tG+tR)/2,false,tR,null); } }catch(e){}
+        PM.on=false; PM.stopSer=false; finalizarSesion(); FIN_SER=false; })();
+      return; }
     puestoSave();
     clearTick(); S.phase='review'; modBtn();             // revisión antes del informe: añadir o borrar impactos
     S.showDots=true; ringsUI();                           // en la revisión hacen falta los impactos
@@ -4266,6 +4275,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     $('#modPause').closest('.grid2').style.display='none';   // (v32.0) rojo fijo de 7 s en las modalidades
     $('#modPause').value=T.modPause; $('#modFirst').value=T.modFirst;
     $('#myDel').style.display=my?'':'none';
+    $('#swEns').closest('.switchrow').style.display=on&&!my&&MODS[T.mod].ph.some(ph=>ph.ens)?'':'none'; $('#swEns').classList.toggle('on',!T.ensOff);
     if(on) document.querySelectorAll('#timerMode button').forEach(x=>x.classList.remove('sel'));
     ['cardDown','cardBeep','cardAlt'].forEach(id=>{ if(on) $('#'+id).style.display='none'; });
     const lc=$('#swLights').closest('.card'), mc=$('#swMaxShots').closest('.card'); lc.style.display=mc.style.display=on?'none':'';
@@ -4288,6 +4298,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     try{ localStorage.setItem('tirofijo_myser',JSON.stringify(myLoad().filter(x=>x.name!==M.n))); }catch(e){}
     T.mode='up'; T.mod=''; modListUI(); document.querySelector('#timerMode button[data-tm=up]').click(); };
   modListUI();
+  $('#swEns').onclick=()=>{ T.ensOff=!T.ensOff; modUI(); try{ puestoSave(); }catch(e){} };
   $('#modPause').oninput=e=>{ T.modPause=Math.max(3,Math.min(900,+e.target.value||60)); };
   $('#modFirst').oninput=e=>{ T.modFirst=Math.max(3,Math.min(120,+e.target.value||7)); };
   modUI();
@@ -4421,7 +4432,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   function storeProfiles(o){ try{ localStorage.setItem(PKEY, JSON.stringify(o)); return true; }catch(e){ return false; } }
   const SKEYS=['galLight','tgLock','backlit','countOut','askShot','fireMode','dianaMode','detectType','thr','minpx','cooldown','rings','radiusPct','realmm','fit','ringColor','ringW','minRing',
     'holeThr','minHole','maxHole','confirm','roundMax','insideOnly','lightComp','center','edge','laserMax','holeSens','caliber','target','scoreRule','bestOf','shotLimit','modal'];
-  const TKEYS=['sound','mode','startCount','downSecs','loop','beepSecs','altA','altB','cycles','lights','mod','modPause','modFirst'];
+  const TKEYS=['sound','mode','startCount','downSecs','loop','beepSecs','altA','altB','cycles','lights','mod','modPause','modFirst','ensOff'];
   function snapshot(){
     const o={S:{},T:{},REP:{...REP},fields:{},saved:Date.now()};
     SKEYS.forEach(k=>o.S[k]=S[k]); o.S.persp=JSON.parse(JSON.stringify(S.persp));
