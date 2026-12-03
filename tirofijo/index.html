@@ -960,7 +960,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.0', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.1', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2418,8 +2418,11 @@
     PM.ms=Math.round(performance.now()-tp); PM.n++;
     if(!res){ const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } return; }   // diana movida o tapada: se sigue desde aquí (el análisis final lo revisa)
     const hs=[]; res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
-    const tol=Math.max(2.5*bulletR(),0.06)*0.6, nw=hs.filter(hh=>!S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<((hh.cen>0&&hh.cen<2*HOLE_PK)?tol:Math.max(1.0*bulletR(),0.025))));
-    let ok=nw.filter(hh=>!(hh.cen>0&&hh.cen<2*HOLE_PK)), weak=nw.filter(hh=>hh.cen>0&&hh.cen<2*HOLE_PK), B=res.B, Wm=res.Wm;
+    // (v33.1) un agujero flojo (negro sobre negro) pegado a uno ya contado es casi siempre ese mismo agujero que ha cambiado de aspecto:
+    // margen de un agujero entero (medido en la tirada) en vez de medio
+    const tol=Math.max(2.5*bulletR(),0.06)*0.6, tolW=Math.max(2.5*bulletR(),0.06,FX.h1>0?2.2*Math.sqrt(FX.h1/Math.PI):0);
+    const nw=hs.filter(hh=>!S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<((hh.cen>0&&hh.cen<2*HOLE_PK)?tolW:Math.max(1.0*bulletR(),0.025))));
+    let ok=nw.filter(hh=>!(hh.cen>0&&hh.cen<2*HOLE_PK)), weak=previa?[]:nw.filter(hh=>hh.cen>0&&hh.cen<2*HOLE_PK), B=res.B, Wm=res.Wm;   // en la foto de antes del verde (rojo) los flojos no se apuntan
     // débiles (agujero oscuro sobre el negro): otra foto si da tiempo antes del verde. Un agujero de verdad no cambia de una
     // foto a la otra; lo que sí cambia (la hora que pinta la cámara, un reflejo) no es un disparo
     const left=redLeft();
