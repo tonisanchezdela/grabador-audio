@@ -960,7 +960,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v32.9', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.0', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2466,10 +2466,10 @@
       Object.assign(s,{rx:hh.rx, ry:hh.ry, dRel:hh.dRel, ring:hh.dRel>1?0:ring, dec:hh.dRel>1?0:dec}); });
     const t=S.shots.length?S.shots[S.shots.length-1].t:Date.now(); let nr=0;
     miss.forEach(hh=>{ const {ring,dec}=scoreFromDist(hh.dRel), o={rx:hh.rx, ry:hh.ry, dRel:hh.dRel, ring:hh.dRel>1?0:ring, dec:hh.dRel>1?0:dec, t, rec:true};
-      if(auto && !(hh.cen>0 && hh.cen<2*HOLE_PK)){ S.shots.push(o); nr++; } else FX.sug.push(o); });   // (v29.9) los débiles quedan como sugerencia
+      if(auto && !(hh.cen>0 && hh.cen<2*HOLE_PK) && !hh.h1k){ S.shots.push(o); nr++; } else FX.sug.push(o); });   // (v33.0) los que salen solo por el tamaño del agujero (montados) se proponen, no se cuentan solos   // (v29.9) los débiles quedan como sugerencia
     renderStats(); try{ abInfo(); }catch(e){}
     const nDbl=new Set(use.filter(hh=>hh.h1k).map(hh=>hh.b)).size;
-    if(auto) fxUI('🔬 Análisis final ('+res.size+'): puntuación según la foto'+(nDbl?' · '+nDbl+' agujero'+(nDbl>1?'s':'')+' con 2 o más impactos (por el tamaño del primer disparo)':'')+' · '+(nr?nr+' recuperado'+(nr>1?'s':'')+' (azul)':'ninguno sin detectar')+(nd?' · '+nd+' dudoso'+(nd>1?'s':'')+' (naranja: compruébalo y bórralo con ➖ si no es un disparo)':'')+(FX.sug.length?' · '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' (círculo azul: «Añadir sugeridos» si lo es)':'')+'.');
+    if(auto) fxUI('🔬 Análisis final ('+res.size+'): puntuación según la foto'+(nDbl?' · '+nDbl+' agujero'+(nDbl>1?'s':'')+' más grande'+(nDbl>1?'s':'')+' de lo normal: puede llevar más impactos (círculo azul)':'')+' · '+(nr?nr+' recuperado'+(nr>1?'s':'')+' (azul)':'ninguno sin detectar')+(nd?' · '+nd+' dudoso'+(nd>1?'s':'')+' (naranja: compruébalo y bórralo con ➖ si no es un disparo)':'')+(FX.sug.length?' · '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' (círculo azul: «Añadir sugeridos» si lo es)':'')+'.');
     else fxUI('🔬 Análisis final ('+res.size+'): '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' impacto'+(FX.sug.length>1?'s':'')+' sin detectar (círculos azules). '+
       (res.ncc<0.9||res.sig>4?'La luz ha cambiado mucho entre las dos fotos: revísalos. ':'')+'Toca ➕ Impacto sobre uno para añadirlo o «Añadir sugeridos».');
     if(S.phase==='review'){ const m=FX.msg; try{ openAdjust('review'); }catch(e){} fxUI(m); }
