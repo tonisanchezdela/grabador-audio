@@ -94,7 +94,7 @@
   /* estado del detector de diana (esquina superior derecha, pequeño) */
   #holeStatus{position:absolute; top:8px; right:10px; z-index:12; display:none; font-size:12px; font-weight:700;
     padding:5px 10px; border-radius:20px; background:rgba(16,19,13,.65); border:1px solid var(--line); color:var(--muted);}
-  #rxInfo{position:absolute; top:40px; right:8px; z-index:12; display:none; font-size:10.5px; font-weight:700; pointer-events:none;
+  #rxInfo{position:absolute; top:40px; right:8px; z-index:12; display:none; font-size:10.5px; font-weight:700; pointer-events:none; white-space:pre-line; word-break:break-all; max-width:calc(100% - 16px); text-align:right;
     padding:3px 8px; border-radius:12px; background:rgba(16,19,13,.6); color:var(--muted); font-variant-numeric:tabular-nums;}
   #rxInfo.low{color:var(--gold);}
   #recDot{position:absolute; top:72px; right:8px; z-index:12; display:none; font-size:11px; font-weight:800; pointer-events:none;
@@ -918,6 +918,7 @@
           <input class="noprint" type="text" id="rTitle" value="Tirada" style="font-size:18px;font-weight:800;border:none;background:#f3f3f3;border-radius:6px;padding:4px 8px;width:100%;color:#111">
           <div class="pv rtitle" id="rTitleP" style="border:none"></div>
           <div class="rdate" id="rDateShow"></div>
+          <div class="rdate" id="rVidShow" style="display:none; word-break:break-all"></div>
         </div>
         <div class="rlogo">TIROFIJO</div>
       </div>
@@ -958,7 +959,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v32.6', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v32.7', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1103,6 +1104,7 @@
     try{ const so=video.srcObject; if(so&&so.getTracks) so.getTracks().forEach(t=>t.stop()); }catch(e){}
     video.srcObject=null; if(VF.url) URL.revokeObjectURL(VF.url);
     VF.url=URL.createObjectURL(f); VF.on=true; VF.name=f.name;
+    try{ VF.date=f.lastModified?new Date(f.lastModified).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''; }catch(e){ VF.date=''; }
     video.loop=false; video.muted=true; video.autoplay=false; video.src=VF.url;
     try{ await new Promise((ok,ko)=>{ video.onloadeddata=ok; video.onerror=()=>ko(new Error('este navegador no puede abrir ese vídeo')); setTimeout(()=>ko(new Error('el vídeo no carga')),15000); }); }
     catch(e){ VF.on=false; $('#pill').style.display='block'; $('#pill').innerHTML='🎞 No se pudo abrir el vídeo: '+e.message; return; }
@@ -1115,7 +1117,7 @@
     const dur=isFinite(video.duration)?' ('+Math.floor(video.duration/60)+':'+String(Math.round(video.duration%60)).padStart(2,'0')+')':'';
     $('#pill').style.display='block';
     $('#pill').innerHTML='🎞 Vídeo «'+f.name+'»'+dur+'. Coloca la diana (🎯 Autocalibrar) y pulsa <b>Nueva sesión</b>: se reproduce desde el principio y se puntúa como en directo.';
-    if($('#vfState')){ $('#vfState').style.display='block'; $('#vfState').textContent='Cargado: '+f.name+dur; }
+    if($('#vfState')){ $('#vfState').style.display='block'; $('#vfState').textContent='Cargado: '+f.name+dur+(VF.date?' · '+VF.date:''); }
   }
   document.querySelectorAll('.vfIn').forEach(inp=>inp.addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; loadVideoFile(f); }));
   async function start(){ // cámara local
@@ -3134,6 +3136,7 @@
 
     $('#analysis').innerHTML=analysisHTML(st);
     $('#rDateShow').textContent=new Date().toLocaleDateString('es-ES');
+    $('#rVidShow').style.display=VF.on&&VF.name?'block':'none'; $('#rVidShow').textContent=VF.on&&VF.name?'🎞 Vídeo: '+VF.name+(VF.date?' · grabado el '+VF.date:''):'';   // (v32.7)
     copyPrintFields();
   }
   // los campos editables se copian a texto para que salgan en el PDF
@@ -3265,7 +3268,7 @@
     else if(video.getVideoPlaybackQuality){ const t=video.getVideoPlaybackQuality().totalVideoFrames; fps=t-(VQ.last||t); VQ.last=t; }
     if(!S.dianaMode||!HD.rv) computeRoi();
     const dpx=HD.rv?Math.round(2*HD.rv):0, vw=video.videoWidth, vh=video.videoHeight;
-    el.textContent=vw+'×'+vh+(fps?' · '+fps+' fps':'')+(dpx?' · diana '+dpx+' px':'');
+    el.textContent=(VF.on&&VF.name?'🎞 '+VF.name+(VF.date?' · '+VF.date:'')+'\n':'')+vw+'×'+vh+(fps?' · '+fps+' fps':'')+(dpx?' · diana '+dpx+' px':'');   // (v32.7) nombre completo del vídeo cargado
     el.classList.toggle('low', Math.min(vw,vh)<720 || (dpx && dpx<340) || (fps && fps<8));
     el.style.display='block';
   },1000);
