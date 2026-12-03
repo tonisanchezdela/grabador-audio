@@ -1046,7 +1046,12 @@ function create(video, overlay){
       // agujeros juntos (dos disparos que se tocan): por tamaño frente a un agujero suelto, y se separan por k-medias
       const singles=good.filter(c=>c.ar<=1.3&&c.fill>=0.7).map(c=>c.n).sort((a,b)=>a-b);
       const nS=singles.length>=3?singles[singles.length>>1]:Math.max(0.65*hA, singles.length?singles[0]:0), lab=LAB.buf, pts=[];
-      for(const c of good){ const r=c.n/nS, k=(r<1.6 || (c.ar<=1.3&&c.fill>=0.7))?1:Math.min((c.fill>=0.6&&c.ar<=1.6)?4:2,Math.round(r));
+      // (v32.2) tamaño de UN agujero medido en los primeros impactos sueltos de la tirada (FX.h1): con poca tolerancia, un agujero
+      // más grande lleva 2 o más impactos aunque salga redondo (dos disparos montados total o parcialmente)
+      const h1=FX.h1>0?FX.h1*A.RR*A.RR:0, coreA=n=>Math.PI*Math.pow(Math.max(0,Math.sqrt(n/Math.PI)-hr),2);
+      // los agujeros sueltos varían bastante de tamaño: hace falta casi el doble si sale redondo, o 1,5 veces si sale alargado
+      for(const c of good){ const r=c.n/nS; let k=(r<1.6 || (c.ar<=1.3&&c.fill>=0.7))?1:Math.min((c.fill>=0.6&&c.ar<=1.6)?4:2,Math.round(r)), hk=false;
+        if(h1 && c.cenv>=2*HOLE_PK){ const R=coreA(c.n)/h1, el=c.ar>=1.35, kn=R<(el?1.5:1.85)?1:R<2.6?2:R<3.5?3:4; if(kn>=2){ k=Math.max(k,kn); hk=true; } else if(k>=2 && R<1.2) k=1; }
         if(k===1){ const q=chordC(c); pts.push({c, x:q.x, y:q.y, k:1}); continue; }
         const x0=Math.max(0,Math.floor(c.cx-c.bw)), x1=Math.min(w,Math.ceil(c.cx+c.bw)), y0=Math.max(0,Math.floor(c.cy-c.bh)), y1=Math.min(h,Math.ceil(c.cy+c.bh)), P=[];
         for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ const i=y*w+x; if(lab[i]===c.id) P.push([x,y,Math.max(0.1,DF[i])]); }
@@ -1056,7 +1061,7 @@ function create(video, overlay){
         for(let it=0;it<10;it++){ const acc=C.map(()=>[0,0,0]);
           for(const [x,y,v] of P){ let bj=0,bd=1e18; C.forEach((q,j)=>{ const d=(x-q[0])**2+(y-q[1])**2; if(d<bd){bd=d;bj=j;} }); acc[bj][0]+=v*x; acc[bj][1]+=v*y; acc[bj][2]+=v; }
           C=C.map((q,j)=>acc[j][2]>0?[acc[j][0]/acc[j][2],acc[j][1]/acc[j][2]]:q); }
-        C.forEach(q=>pts.push({c, x:q[0], y:q[1], k, pair:true})); }
+        C.forEach(q=>pts.push({c, x:q[0], y:q[1], k, pair:true, h1k:hk})); }
       // (v31.7) agujero que YA estaba: en la foto de referencia ese sitio era liso y muy distinto del papel de alrededor (un agujero
       // antiguo, oscuro o con luz detrás). Si la diana se mueve o cambia la luz, su interior cambia, pero no es un disparo nuevo
       const bw0=sm.length?Math.max(20,sm[Math.floor(sm.length*0.9)]-sm[Math.floor(sm.length*0.1)]):100;
@@ -1072,13 +1077,13 @@ function create(video, overlay){
           if(x<0||y<0||x>=w||y>=h) continue; const i=y*w+x; sb+=B[i]; sr+=ref[i]; k++; }
         if(!k) return false; sb/=k; sr/=k; return sb>=paper+25 && sb-sr>25 && sr>mid; };
       for(let i=pts.length-1;i>=0;i--) if(oldHole(pts[i])||glint(pts[i])) pts.splice(i,1);
-      const fx0=A.fix||{dx:0,dy:0}, holes=pts.map(o=>{ let u=affApply(Wm,o.x+0.5,o.y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); const q=toNorm(u.x-fx0.dx,u.y-fx0.dy); return {...o.c, q, k:1, pair:!!o.pair}; })
+      const fx0=A.fix||{dx:0,dy:0}, holes=pts.map(o=>{ let u=affApply(Wm,o.x+0.5,o.y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); const q=toNorm(u.x-fx0.dx,u.y-fx0.dy); return {...o.c, q, k:1, pair:!!o.pair, h1k:!!o.h1k}; })
         .filter(c=>{ if(c.q.dRel<=1.0) return true; if(S.countOut===false||c.q.dRel>1.25) return false;
           if(!(c.cenv>=2*HOLE_PK)||!(c.sharp<0.15)) return false;
           const rh=Math.max(2,hd/2); for(let k2=0;k2<16;k2++){ const a=k2/16*6.2832; for(const f of [2.2,3.2]){ const x=Math.round(c.cx+f*rh*Math.cos(a)), y=Math.round(c.cy+f*rh*Math.sin(a));
             if(x<0||y<0||x>=w||y>=h||ref[y*w+x]<0.7*paper) return false; } } return true; });
       // muchas manchas: luz o enfoque muy distintos entre las dos fotos, el resultado no es fiable
-      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, n:c.n, cen:+c.cenv.toFixed(0), b:c.id})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
+      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, h1k:c.h1k, ca:+(coreA(c.n)/(A.RR*A.RR)).toFixed(7), n:c.n, cen:+c.cenv.toFixed(0), b:c.id})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
       Object.defineProperty(res,'B',{value:B, enumerable:false}); Object.defineProperty(res,'Wm',{value:Wm, enumerable:false}); return res;
     }
   }
@@ -1088,7 +1093,7 @@ function create(video, overlay){
   const PM={on:false, A:null, run:null, n:0, tPrev:0, fails:0, ms:0, st:'', pend:[], paused:false, vid:false, pf:0, tOk:0};
   const pmClose=o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} };
   const elog=t=>{ try{ if(E.onLog) E.onLog(t); }catch(e){} };
-  function pmStart(){ PM.on=false; if(S.detectType!=='holes'||S.fxOn===false||!FX.A) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
+  function pmStart(){ FX.h1s=[]; FX.h1=0; PM.on=false; if(S.detectType!=='holes'||S.fxOn===false||!FX.A) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
   // (v30.1) la tarjeta se mueve en su soporte: la posición actual sale de las fotos y los anillos y los impactos la siguen en pantalla
   function pmCurA(A){ const f=A.fix||{dx:0,dy:0}, F=A.F;
     return affMul(A.curA, affMul([1/F,0,0,0,1/F,0], affMul([1,0,-f.dx,0,1,-f.dy], affMul(A.Wc||AFF_I,[F,0,0,0,F,0])))); }
@@ -1123,9 +1128,9 @@ function create(video, overlay){
       PM.fails=0; PM.tOk=performance.now();
       const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;           // el disparo fue entre las dos fotos
       const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol;
-      const reg=(hh,t)=>{ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); };
+      const reg=(hh,t)=>{ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); };
       const seen=[], hs=[];
-      res.holes.forEach(hh=>{ const g=hh.pair&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
+      res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
       for(const hh of hs){
         const weak=hh.cen>0&&hh.cen<2*HOLE_PK, tl=weak?tol:Math.max(1.0*bulletR(),0.025);
         if(S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<tl)) continue;                  // ya contado
@@ -1169,7 +1174,7 @@ function create(video, overlay){
     const P=await cap(); if(!P||!PM.on){ pmClose(P); if(!P) elog('⚠ '+(previa?'foto antes del verde':'foto de la serie')+': la cámara no la dio (lo revisa el análisis final)'); return; }
     const res=await cmp(PM.A,P); PM.ms=Math.round(performance.now()-tp); PM.n++;
     if(!res){ elog('foto de la serie: no se parece a la anterior (¿diana tapada o movida?) → referencia nueva'); const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } return; }
-    const hs=[]; res.holes.forEach(hh=>{ const g=hh.pair&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
+    const hs=[]; res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
     const tol=Math.max(2.5*bulletR(),0.06)*0.6, isW=hh=>hh.cen>0&&hh.cen<2*HOLE_PK;
     const nw=hs.filter(hh=>!S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<(isW(hh)?tol:Math.max(1.0*bulletR(),0.025))));
     const ok=nw.filter(hh=>!isW(hh)); let weak=nw.filter(isW);
@@ -1185,9 +1190,14 @@ function create(video, overlay){
     if(vr && all.length){ let Pv=null; try{ Pv=await fxVideoAvg(); }catch(e){} const r=Pv?await cmp(vr,Pv):null;
       if(r) all.forEach(hh=>{ if(r.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2*tol,0.05))) late.add(hh); });
       if(late.size) elog('🚦 '+late.size+' disparo'+(late.size>1?'s':'')+' después de la luz roja (no cuenta'+(late.size>1?'n':'')+')'); }
-    for(const hh of all){ const p=normToScreen(hh.rx,hh.ry), t=late.has(hh)?tR+1200:tI; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); }
+    for(const hh of all){ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry), t=late.has(hh)?tR+1200:tI; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); }
     PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; pmTrack();
   }
+  // (v32.2) aprende el tamaño de un agujero con los primeros impactos sueltos (redondos, lejos de otros) de la tirada
+  function h1Learn(hh){ if(!hh||hh.pair||!(hh.ca>0)||!(hh.ar<=1.3)||!(hh.fill>=0.7)||(hh.cen>0&&hh.cen<2*HOLE_PK)) return;
+    FX.h1s=FX.h1s||[]; if(FX.h1s.length>=3) return;
+    if(S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(4*bulletR(),0.08))) return;
+    FX.h1s.push(hh.ca); const a=FX.h1s.slice().sort((x,y)=>x-y); FX.h1=a.length>=3?a[1]:a[a.length-1]; }   // con 1 o 2 muestras, la mayor (menos dobles falsos)
   // compara con los impactos en directo: añade los que faltan (recuperados) y marca dudosos los que no están
   function fxApply(res,forceAdd){
     // deshace un análisis anterior: posiciones del vídeo, sin recuperados ni dudosos
@@ -1198,7 +1208,7 @@ function create(video, overlay){
     const pairs=[]; live.forEach(s=>use.forEach((hh,j)=>{ const d=Math.hypot(s.rx-hh.rx,s.ry-hh.ry); if(d<=tol) pairs.push({s,j,d}); }));
     pairs.sort((a,b)=>a.d-b.d); const done=new Set();
     const hit=new Map(); for(const p of pairs){ if(done.has(p.s)||use[p.j].left<=0) continue; done.add(p.s); hit.set(p.s,use[p.j]); use[p.j].left--; }
-    const miss=[]; use.filter(hh=>hh.left===hh.k).forEach(hh=>{ if(!miss.some(m=>Math.hypot(m.rx-hh.rx,m.ry-hh.ry)<tol*0.6)) miss.push(hh); });   // sin duplicados
+    const miss=[]; use.filter(hh=>hh.left===hh.k).forEach(hh=>{ if(!miss.some(m=>!(hh.h1k&&m.b===hh.b)&&Math.hypot(m.rx-hh.rx,m.ry-hh.ry)<tol*0.6)) miss.push(hh); });   // sin duplicados
     // fotos fiables (luz parecida): la foto manda. Añade los que faltan y la puntuación sale de la posición medida en la foto
     // (más precisa); el vídeo solo aporta el orden. Si la luz cambió mucho, quedan como sugerencias
     const auto=forceAdd || (res.ncc>=0.9 && res.sig<=4);
@@ -1210,7 +1220,8 @@ function create(video, overlay){
     miss.forEach(hh=>{ const {ring,dec}=scoreFromDist(hh.dRel), o={rx:hh.rx, ry:hh.ry, dRel:hh.dRel, ring:hh.dRel>1?0:ring, dec:hh.dRel>1?0:dec, t, rec:true};
       if(auto && !(hh.cen>0 && hh.cen<2*HOLE_PK)){ S.shots.push(o); nr++; } else FX.sug.push(o); });   // los débiles quedan como sugerencia
     markBest(); if(E.changed) try{ E.changed(); }catch(e){}
-    if(auto) fxUI('🔬 Análisis final ('+res.size+'): puntuación según la foto · '+(nr?nr+' recuperado'+(nr>1?'s':'')+' (azul)':'ninguno sin detectar')+(nd?' · '+nd+' dudoso'+(nd>1?'s':'')+' (naranja: compruébalo en ⛶ y quítalo con clic derecho si no es un disparo)':'')+(FX.sug.length?' · '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' (círculo azul: «Añadir sugeridos» si lo es)':'')+'.');
+    const nDbl=new Set(use.filter(hh=>hh.h1k).map(hh=>hh.b)).size;
+    if(auto) fxUI('🔬 Análisis final ('+res.size+'): puntuación según la foto'+(nDbl?' · '+nDbl+' agujero'+(nDbl>1?'s':'')+' con 2 o más impactos (por el tamaño del primer disparo)':'')+' · '+(nr?nr+' recuperado'+(nr>1?'s':'')+' (azul)':'ninguno sin detectar')+(nd?' · '+nd+' dudoso'+(nd>1?'s':'')+' (naranja: compruébalo en ⛶ y quítalo con clic derecho si no es un disparo)':'')+(FX.sug.length?' · '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' (círculo azul: «Añadir sugeridos» si lo es)':'')+'.');
     else fxUI('🔬 Análisis final ('+res.size+'): '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' impacto'+(FX.sug.length>1?'s':'')+' sin detectar (círculos azules). '+
       (res.ncc<0.9||res.sig>4?'La luz ha cambiado mucho entre las dos fotos: revísalos. ':'')+'Mayús+clic sobre uno para añadirlo, o «✓ Añadir sugeridos».');
     return {nr,nd,sug:FX.sug.length};
@@ -1883,7 +1894,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v4.2', PCDATE='03-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v4.3', PCDATE='03-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
