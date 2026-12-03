@@ -958,7 +958,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v32.4', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v32.5', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2257,14 +2257,20 @@
       const nS=singles.length>=3?singles[singles.length>>1]:Math.max(0.65*hA, singles.length?singles[0]:0), lab=LAB.buf, pts=[];   // (v29.9) con pocos agujeros, el tamaño sale de los propios agujeros redondos y no solo del calibre puesto
       // (v32.2) tamaño de UN agujero medido en los primeros impactos sueltos de la tirada (FX.h1): con poca tolerancia, un agujero
       // más grande lleva 2 o más impactos aunque salga redondo (dos disparos montados total o parcialmente)
-      const h1=FX.h1>0?FX.h1*A.RR*A.RR:0, coreA=n=>Math.PI*Math.pow(Math.max(0,Math.sqrt(n/Math.PI)-hr),2);
+      const h1=FX.h1>0?FX.h1*A.RR*A.RR:0, lab0=LAB.buf;
+      // (v32.5) área de un agujero independiente del contraste: los píxeles con al menos la mitad del cambio máximo de esa mancha
+      // (un agujero negro sobre el negro cambia poco, pero su mancha mide lo mismo que la de uno sobre el blanco)
+      const relA=c=>{ if(c.na!=null) return c.na; const x0=Math.max(0,Math.floor(c.cx-c.bw)), x1=Math.min(w,Math.ceil(c.cx+c.bw)), y0=Math.max(0,Math.floor(c.cy-c.bh)), y1=Math.min(h,Math.ceil(c.cy+c.bh));
+        const v=[]; for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ const i=y*w+x; if(lab0[i]===c.id) v.push(DF[i]); }
+        if(!v.length) return c.na=c.n; v.sort((a,b)=>a-b); const t=0.5*v[Math.floor(0.85*(v.length-1))];   // «máximo» robusto: un brillo suelto no lo dispara
+        let n=0; for(const x of v) if(x>=t) n++; return c.na=n; };
       const dk=S.dblK==null?1.85:+S.dblK;   // (v32.3) proporción elegida en los ajustes
       // (v32.4) tamaño de referencia: el medido en la tirada (FX.h1) o, si aún no hay, el de los agujeros redondos de esta misma foto
       // solo agujeros de un tamaño razonable para el calibre puesto (entre 1/4 y 6 veces): un trozo de agujero viejo no vale de medida
-      const ceA=Math.PI*Math.pow(hd/2,2), sgC=good.filter(c=>c.ar<=1.3&&c.fill>=0.7&&c.cenv>=2*HOLE_PK).map(c=>coreA(c.n)).filter(a=>a>=0.25*ceA&&a<=6*ceA).sort((a,b)=>a-b);
+      const ceA=Math.PI*Math.pow(hd/2,2), sgC=good.filter(c=>c.ar<=1.3&&c.fill>=0.7&&c.cenv>=2*HOLE_PK).map(relA).filter(a=>a>=0.25*ceA&&a<=6*ceA).sort((a,b)=>a-b);
       const h1r=h1 || (sgC.length>=3?sgC[sgC.length>>1]:0);
       const KS=good.map(c=>{ const r=c.n/nS; let k=(r<1.6 || (c.ar<=1.3&&c.fill>=0.7))?1:Math.min((c.fill>=0.6&&c.ar<=1.6)?4:2,Math.round(r)), hk=false, R=0;
-        if(h1r && c.cenv>=2*HOLE_PK){ R=coreA(c.n)/h1r;
+        if(h1r && c.cenv>=HOLE_PK){ R=relA(c)/h1r;
           if(dk>0){ const el=c.ar>=1.35, kn=R<(el?1+(dk-1)*0.6:dk)?1:R<dk*1.4?2:R<dk*1.9?3:R<dk*2.4?4:R<dk*2.9?5:6; if(kn>=2){ k=Math.max(k,(c.ar<=1.3&&c.fill>=0.7)?Math.min(kn,3):kn); hk=true; } else if(k>=2 && R<1.2) k=1; } }
         return {c,k,hk,R}; });
       // (v32.4) la serie tenía 'need' disparos y salen menos agujeros: los más grandes llevan los que faltan (disparos montados)
@@ -2303,7 +2309,7 @@
           const rh=Math.max(2,hd/2); for(let k2=0;k2<16;k2++){ const a=k2/16*6.2832; for(const f of [2.2,3.2]){ const x=Math.round(c.cx+f*rh*Math.cos(a)), y=Math.round(c.cy+f*rh*Math.sin(a));
             if(x<0||y<0||x>=w||y>=h||ref[y*w+x]<0.7*paper) return false; } } return true; });
       // muchas manchas: luz o enfoque muy distintos entre las dos fotos, el resultado no es fiable
-      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, h1k:c.h1k, ca:+(coreA(c.n)/(A.RR*A.RR)).toFixed(7), n:c.n, cen:+c.cenv.toFixed(0), b:c.id, ar:+(c.ar||0).toFixed(2), fill:+(c.fill||0).toFixed(2), sh:+(c.sharp||0).toFixed(3)})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
+      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, h1k:c.h1k, ca:+(relA(c)/(A.RR*A.RR)).toFixed(7), n:c.n, cen:+c.cenv.toFixed(0), b:c.id, ar:+(c.ar||0).toFixed(2), fill:+(c.fill||0).toFixed(2), sh:+(c.sharp||0).toFixed(3)})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
       Object.defineProperty(res,'B',{value:B, enumerable:false}); Object.defineProperty(res,'Wm',{value:Wm, enumerable:false}); return res;
     }
   }
