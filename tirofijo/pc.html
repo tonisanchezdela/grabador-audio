@@ -1878,7 +1878,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v4.0', PCDATE='03-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v4.1', PCDATE='03-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2113,12 +2113,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   const rpt=(k,o)=>Array.from({length:k},()=>({...o}));
   // (v3.9) solo estas tres; las series de ensayo (ens) se tiran con su tiempo pero no puntúan. prep: segundos de preparación
   const MODS={
-    '9MM':{tg:'p25', n:'Pistola 9 mm (150 s y 20 s)', prep:180, d:'Preparación 3 min. Ensayo de precisión: 1 serie de 5 en 150 s. Precisión: 6 series de 5 en 150 s. Ensayo de tiro rápido: 1 serie de 5 en 20 s. Tiro rápido: 6 series de 5 en 20 s.',
-      ph:[{l:'Ensayo precisión',ens:true,ser:[{g:150,n:5}]},{l:'Precisión',ser:rpt(6,{g:150,n:5})},{l:'Ensayo tiro rápido',ens:true,ser:[{g:20,n:5}]},{l:'Tiro rápido',ser:rpt(6,{g:20,n:5})}]},
-    'STD':{tg:'p25', n:'Pistola Standard (150, 20 y 10 s)', d:'Ensayo: 1 serie de 5 en 150 s. 1.ª fase (lenta): 4 series de 5 en 150 s. 2.ª fase (media): 4 series de 5 en 20 s. 3.ª fase (rápida): 4 series de 5 en 10 s.',
-      ph:[{l:'Ensayo',ens:true,ser:[{g:150,n:5}]},{l:'1.ª fase (lenta)',ser:rpt(4,{g:150,n:5})},{l:'2.ª fase (media)',ser:rpt(4,{g:20,n:5})},{l:'3.ª fase (rápida)',ser:rpt(4,{g:10,n:5})}]},
-    'PFC':{tg:'p25', n:'Pistola 25 m (precisión y duelo)', d:'60 disparos en dos fases de 30. Ensayo de precisión: 1 serie de 5 en 5 min. Precisión: 6 series de 5 en 5 min. Ensayo de tiro rápido (duelo): 1 serie de 5, cada disparo 7 s en rojo y 3 s en verde. Tiro rápido (duelo): 6 series de 5.',
-      ph:[{l:'Ensayo precisión',ens:true,ser:[{g:300,n:5}]},{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Ensayo duelo',ens:true,tg:'rf25',ser:[{duel:5,g:3,r:7,n:5}]},{l:'Tiro rápido (duelo)',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
+    'FC':{tg:'p25', n:'Fuego central', d:'Ensayo y 6 series de 5 en 5 min (FC PRECISIÓN, diana de precisión). Ensayo y 6 series de duelo (FC DUELO, diana de velocidad): 5 veces 3 s en verde y 7 s en rojo. Cada serie empieza con 7 s en rojo.',
+      ph:[{l:'FC PRECISIÓN (ensayo)',ens:true,ser:[{g:300,n:5}]},{l:'FC PRECISIÓN',ser:rpt(6,{g:300,n:5})},{l:'FC DUELO (ensayo)',ens:true,tg:'rf25',ser:[{duel:5,g:3,r:7,n:5}]},{l:'FC DUELO',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]},
+    'STD':{tg:'p25', n:'Pistola standard', d:'Ensayo de 5 en 150 s. STD PRECISIÓN: 4 series de 5 en 150 s. STD 20 SEG: 4 series de 5 en 20 s. STD 10 SEG: 4 series de 5 en 10 s. Cada serie empieza con 7 s en rojo.',
+      ph:[{l:'STD PRECISIÓN (ensayo)',ens:true,ser:[{g:150,n:5}]},{l:'STD PRECISIÓN',ser:rpt(4,{g:150,n:5})},{l:'STD 20 SEG',ser:rpt(4,{g:20,n:5})},{l:'STD 10 SEG',ser:rpt(4,{g:10,n:5})}]},
+    '9MM':{tg:'p25', n:'Pistola 9 mm', prep:180, d:'Preparación 3 min. Ensayo y 6 series de 5 en 150 s (9MM PRECISIÓN, diana de precisión). Ensayo y 6 series de duelo (9MM DUELO, diana de velocidad): 5 veces 3 s en verde y 7 s en rojo. Cada serie empieza con 7 s en rojo.',
+      ph:[{l:'9MM PRECISIÓN (ensayo)',ens:true,ser:[{g:150,n:5}]},{l:'9MM PRECISIÓN',ser:rpt(6,{g:150,n:5})},{l:'9MM DUELO (ensayo)',ens:true,tg:'rf25',ser:[{duel:5,g:3,r:7,n:5}]},{l:'9MM DUELO',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
   };
   // (v3.9) mis series: verde, rojo, número de series y disparos por serie, guardadas con nombre en este PC
   function myLoad(){ let a=[]; try{ a=JSON.parse(LS('pc_myser')||'[]'); }catch(e){} return Array.isArray(a)?a:[]; }
@@ -2132,7 +2132,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
     M.ph.forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
-      st.push({c:'red', secs:M.my?Math.max(3,M.r):(k===1?(M.prep||+RT.modFirst||0):(+RT.modPause||0)), ser:k, l, pre:true, tg, ens:!!ph.ens});
+      if(k===1&&M.prep) st.push({c:'red', secs:M.prep, ser:1, l:'Preparación', pre:true, tg});              // (v32.0) 9MM: 3 min de preparación
+      st.push({c:'red', secs:M.my?Math.max(3,M.r):7, ser:k, l, pre:true, tg, ens:!!ph.ens});          // cada serie empieza con 7 s en rojo
       if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg, ens:!!ph.ens}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg, ens:!!ph.ens}); } }
       else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg, ens:!!ph.ens}); }); });
     return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+(ph.ens?0:ph.ser.reduce((b,sr)=>b+sr.n,0)),0)};
@@ -2296,10 +2297,10 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     $('#myDel').hidden=!myM;
     $('#pMode').value=TP.mode; $('#pDown').value=TP.downMin; $('#pBeep').value=TP.beepSecs; $('#pAltA').value=TP.altA; $('#pAltB').value=TP.altB; $('#pCyc').value=TP.cycles;
     $('#pLights').checked=!!TP.lights; $('#pSer').checked=TP.serFoto!==false; $('#pMax').value=TP.maxShots; $('#pFirst').value=TP.modFirst; $('#pPause').value=TP.modPause; $('#pLead').value=TP.lead; $('#pSound').checked=!!TP.sound;
-    document.querySelectorAll('#prog .pL').forEach(e=>e.hidden=isMod); document.querySelectorAll('#prog .pM').forEach(e=>e.hidden=!isMod||myM);
+    document.querySelectorAll('#prog .pL').forEach(e=>e.hidden=isMod); document.querySelectorAll('#prog .pM').forEach(e=>e.hidden=true);   // (v4.1) rojo fijo de 7 s en las modalidades
     if(!isMod){ document.querySelectorAll('#prog .pDown').forEach(e=>e.hidden=TP.mode!=='down'); document.querySelectorAll('#prog .pBeep').forEach(e=>e.hidden=TP.mode!=='beep');
       document.querySelectorAll('#prog .pAlt').forEach(e=>e.hidden=TP.mode!=='alt'); }
-    $('#pDesc').textContent=isMod?MODS[sel.value].d+(myM?' Luces siempre activas; se puntúa con décimas.':' Las series de ensayo no puntúan. Luces siempre activas; se puntúa en enteros.')
+    $('#pDesc').textContent=isMod?MODS[sel.value].d+(myM?' Luces siempre activas; se puntúa con décimas.':' Las series de ensayo no puntúan. Se puntúa en enteros.')
       :'Todos los puestos tiran a la vez. Con 🚦 Luces, lo que se dispara en rojo no cuenta.';
     $('#pStart').disabled=GP.on;
   }

@@ -956,7 +956,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v31.9', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v32.0', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -3117,18 +3117,19 @@
   const rpt=(k,o)=>Array.from({length:k},()=>({...o}));
   // (v31.9) solo estas tres; las series de ensayo (ens) se tiran con su tiempo pero no puntúan. prep: segundos de preparación antes de empezar
   const MODS={
-    '9MM':{tg:'p25', n:'Pistola 9 mm (150 s y 20 s)', prep:180, d:'Preparación 3 min. Ensayo de precisión: 1 serie de 5 en 150 s. Precisión: 6 series de 5 en 150 s. Ensayo de tiro rápido: 1 serie de 5 en 20 s. Tiro rápido: 6 series de 5 en 20 s.',
-      ph:[{l:'Ensayo precisión',ens:true,ser:[{g:150,n:5}]},{l:'Precisión',ser:rpt(6,{g:150,n:5})},{l:'Ensayo tiro rápido',ens:true,ser:[{g:20,n:5}]},{l:'Tiro rápido',ser:rpt(6,{g:20,n:5})}]},
-    'STD':{tg:'p25', n:'Pistola Standard (150, 20 y 10 s)', d:'Ensayo: 1 serie de 5 en 150 s. 1.ª fase (lenta): 4 series de 5 en 150 s. 2.ª fase (media): 4 series de 5 en 20 s. 3.ª fase (rápida): 4 series de 5 en 10 s.',
-      ph:[{l:'Ensayo',ens:true,ser:[{g:150,n:5}]},{l:'1.ª fase (lenta)',ser:rpt(4,{g:150,n:5})},{l:'2.ª fase (media)',ser:rpt(4,{g:20,n:5})},{l:'3.ª fase (rápida)',ser:rpt(4,{g:10,n:5})}]},
-    'PFC':{tg:'p25', n:'Pistola 25 m (precisión y duelo)', d:'60 disparos en dos fases de 30. Ensayo de precisión: 1 serie de 5 en 5 min. Precisión: 6 series de 5 en 5 min. Ensayo de tiro rápido (duelo): 1 serie de 5, cada disparo 7 s en rojo y 3 s en verde. Tiro rápido (duelo): 6 series de 5.',
-      ph:[{l:'Ensayo precisión',ens:true,ser:[{g:300,n:5}]},{l:'Precisión',ser:rpt(6,{g:300,n:5})},{l:'Ensayo duelo',ens:true,tg:'rf25',ser:[{duel:5,g:3,r:7,n:5}]},{l:'Tiro rápido (duelo)',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
+    'FC':{tg:'p25', n:'Fuego central', d:'Ensayo y 6 series de 5 en 5 min (FC PRECISIÓN, diana de precisión). Ensayo y 6 series de duelo (FC DUELO, diana de velocidad): 5 veces 3 s en verde y 7 s en rojo. Cada serie empieza con 7 s en rojo.',
+      ph:[{l:'FC PRECISIÓN (ensayo)',ens:true,ser:[{g:300,n:5}]},{l:'FC PRECISIÓN',ser:rpt(6,{g:300,n:5})},{l:'FC DUELO (ensayo)',ens:true,tg:'rf25',ser:[{duel:5,g:3,r:7,n:5}]},{l:'FC DUELO',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]},
+    'STD':{tg:'p25', n:'Pistola standard', d:'Ensayo de 5 en 150 s. STD PRECISIÓN: 4 series de 5 en 150 s. STD 20 SEG: 4 series de 5 en 20 s. STD 10 SEG: 4 series de 5 en 10 s. Cada serie empieza con 7 s en rojo.',
+      ph:[{l:'STD PRECISIÓN (ensayo)',ens:true,ser:[{g:150,n:5}]},{l:'STD PRECISIÓN',ser:rpt(4,{g:150,n:5})},{l:'STD 20 SEG',ser:rpt(4,{g:20,n:5})},{l:'STD 10 SEG',ser:rpt(4,{g:10,n:5})}]},
+    '9MM':{tg:'p25', n:'Pistola 9 mm', prep:180, d:'Preparación 3 min. Ensayo y 6 series de 5 en 150 s (9MM PRECISIÓN, diana de precisión). Ensayo y 6 series de duelo (9MM DUELO, diana de velocidad): 5 veces 3 s en verde y 7 s en rojo. Cada serie empieza con 7 s en rojo.',
+      ph:[{l:'9MM PRECISIÓN (ensayo)',ens:true,ser:[{g:150,n:5}]},{l:'9MM PRECISIÓN',ser:rpt(6,{g:150,n:5})},{l:'9MM DUELO (ensayo)',ens:true,tg:'rf25',ser:[{duel:5,g:3,r:7,n:5}]},{l:'9MM DUELO',tg:'rf25',ser:rpt(6,{duel:5,g:3,r:7,n:5})}]}
   };
   // pasos del programa: rojo (pausa/aviso) y verde (serie). Cada paso sabe a qué serie pertenece
   function modSteps(key){
     const M=MODS[key], st=[], lbl=[]; let k=0;
     M.ph.forEach(ph=>{ const tg=ph.tg||M.tg; ph.ser.forEach((sr,si)=>{ k++; const l=ph.l+' · serie '+(si+1)+'/'+ph.ser.length; lbl[k]=l;
-      st.push({c:'red', secs:M.my?Math.max(3,M.r):(k===1?(M.prep||T.modFirst):T.modPause), ser:k, l, pre:true, tg, ens:!!ph.ens});
+      if(k===1&&M.prep) st.push({c:'red', secs:M.prep, ser:1, l:'Preparación', pre:true, tg});              // (v32.0) 9MM: 3 min de preparación
+      st.push({c:'red', secs:M.my?Math.max(3,M.r):7, ser:k, l, pre:true, tg, ens:!!ph.ens});          // cada serie empieza con 7 s en rojo
       if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg, ens:!!ph.ens}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg, ens:!!ph.ens}); } }
       else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg, ens:!!ph.ens}); }); });
     return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+(ph.ens?0:ph.ser.reduce((b,sr)=>b+sr.n,0)),0)};
@@ -4262,7 +4263,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     const on=T.mode==='mod'&&!!MODS[T.mod], my=on&&!!MODS[T.mod].my;
     $('#modBox').style.display=on?'block':'none';
     if(on){ const P=modSteps(T.mod); $('#modDesc').innerHTML='<b>'+(my?'⭐ ':T.mod+' · ')+escH(MODS[T.mod].n)+'</b><br>'+MODS[T.mod].d+(MODS[T.mod].av||my?'':' '+P.nSer+(P.nSer>1?' series':' serie')+', '+P.tot+' disparos.'); }
-    $('#modPause').closest('.grid2').style.display=my?'none':'';
+    $('#modPause').closest('.grid2').style.display='none';   // (v32.0) rojo fijo de 7 s en las modalidades
     $('#modPause').value=T.modPause; $('#modFirst').value=T.modFirst;
     $('#myDel').style.display=my?'':'none';
     if(on) document.querySelectorAll('#timerMode button').forEach(x=>x.classList.remove('sel'));
@@ -4434,6 +4435,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
     if(o.S && !('target' in o.S)) S.target = S.rings===10 ? 'p25' : 'custom';   // perfiles antiguos
     if(o.S && o.S.persp) S.persp={top:null,right:null,bottom:null,left:null,center:null,...o.S.persp};
     TKEYS.forEach(k=>{ if(o.T && k in o.T) T[k]=o.T[k]; });
+    if(T.mode==='mod' && !MODS[T.mod]){ T.mode='up'; T.mod=''; }   // (v32.0) modalidad antigua que ya no existe → cronómetro
     if(o.REP) Object.assign(REP,o.REP);
     if(o.fields) Object.entries(o.fields).forEach(([id,v])=>{ const el=$('#'+id); if(el) el.value=v||''; });
     syncUI();
