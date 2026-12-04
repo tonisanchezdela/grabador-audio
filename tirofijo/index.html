@@ -383,9 +383,16 @@
   #hud .iconrow .btn{color:var(--hi); padding:14px 6px;}
   /* (v33.3) resumen en directo durante la tirada: puntos por serie y totales por anillos */
   #liveSum{background:#000; border:1px solid var(--edge); border-radius:8px; padding:6px 10px; margin-bottom:10px; color:#fff;
-    font-family:'Share Tech Mono',ui-monospace,monospace; font-size:15px; line-height:1.35; max-height:92px; overflow-y:auto}
+    font-family:'Share Tech Mono',ui-monospace,monospace; font-size:15px; line-height:1.35; max-height:104px; overflow-y:auto}
   #liveSum .ls-s{display:inline-block; margin-right:12px; white-space:nowrap} #liveSum .ls-s b{color:var(--gold)} #liveSum .ls-cur{color:#8fd14f}
-  #liveSum .ls-t{margin-top:2px; color:#d9d2ad} #liveSum .ls-t b{color:#fff}
+  #liveSum .ls-top{display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px}
+  #liveSum .ls-tot{font-size:20px; letter-spacing:1px; color:#d9d2ad} #liveSum .ls-tot b{font-size:26px; color:var(--gold); margin-left:4px}
+  #liveSum .ls-n{color:#d9d2ad}
+  #liveSum .ls-rr{display:flex; flex-wrap:wrap; gap:2px 14px}
+  #liveSum .ls-ser{margin-top:4px; padding-top:4px; border-top:1px solid #333}
+  #liveSum .ls-r{white-space:nowrap; display:inline-flex; align-items:center; gap:3px} #liveSum .ls-r b{color:#fff; min-width:1.3em; text-align:right; margin-right:2px}
+  #liveSum .ls-d{display:inline-block; width:9px; height:9px; border-radius:50%; background:#e53935; box-shadow:0 0 0 1px #000}
+  #liveSum .ls-x{font-style:normal; font-size:12px; line-height:1; color:#ff8a80; font-weight:700}
   #hud{background:linear-gradient(transparent, rgba(10,12,8,.72) 55%);}
   .pill, #holeStatus, #rxInfo, #zoomHint, #govSt, #recDot, .chip{border-radius:2px;}
   .pill{background:rgba(16,19,13,.82); border-color:#5b6640; font-family:'Share Tech Mono',monospace; letter-spacing:.3px;}
@@ -966,7 +973,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.3', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.4', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2886,20 +2893,23 @@
   function liveSumUI(){ const box=$('#liveSum'), row=document.querySelector('#hud .iconrow'); if(!box) return;
     const on=['leadin','running','paused'].includes(S.phase); box.style.display=on?'block':'none'; if(row) row.style.display=on?'none':'';
     if(!on) return;
-    const I=INTS(), cs=counted(), pts=a=>I?String(a.reduce((x,s)=>x+s.ring,0)):a.reduce((x,s)=>x+s.dec,0).toFixed(1).replace('.',',');
-    // serie de cada disparo: la del programa (modalidad o serie mía) o, con luces a intervalos, el nº de verde
-    const greens=(T.lh||[]).filter(h=>h.c==='green').map(h=>h.t), serOf=s=>s.ser!=null?s.ser:(greens.length?Math.max(1,greens.filter(t=>t<=(s.tp||0)+50).length):0);
+    const cs=counted(), pts=a=>String(a.reduce((x,s)=>x+(s.ring>0?s.ring:0),0));      // (v33.4) en el cuadro, todo en enteros
+    // arriba: total resaltado y los anillos (un punto rojo por impacto que cuenta, una x pequeña por el que llegó con luz roja)
+    const R={}, X={}; cs.forEach(s=>{ const r=s.ring>0?s.ring:0; R[r]=(R[r]||0)+1; });
+    S.shots.filter(s=>s.late&&!s.ens&&!s.drop).forEach(s=>{ const r=s.ring>0?s.ring:0; X[r]=(X[r]||0)+1; });
+    const rk=[...new Set([...Object.keys(R),...Object.keys(X)].map(Number))].sort((a,b)=>b-a);
+    const rt=rk.map(r=>'<span class="ls-r"><b>'+r+'</b> '+'<i class="ls-d"></i>'.repeat(R[r]||0)+'<i class="ls-x">×</i>'.repeat(X[r]||0)+'</span>').join('');
+    let h='<div class="ls-top"><span class="ls-tot">TOTAL <b>'+pts(cs)+'</b></span><span class="ls-n">'+cs.length+' tiro'+(cs.length===1?'':'s')+'</span>'+(rt?'<span class="ls-rr">'+rt+'</span>':'')+'</div>';
+    // debajo: puntos de cada serie del temporizador (la del programa o, con luces a intervalos, el nº de verde)
+    const greens=(T.lh||[]).filter(x=>x.c==='green').map(x=>x.t), serOf=s=>s.ser!=null?s.ser:(greens.length?Math.max(1,greens.filter(t=>t<=(s.tp||0)+50).length):0);
     let cur=0; if(T.mode==='mod'&&T.ms&&T.ms[T.mi]) cur=T.ms[T.mi].ser||0; else if(greens.length) cur=greens.length;
     const G={}; cs.forEach(s=>{ const k=serOf(s); if(k) (G[k]=G[k]||[]).push(s); });
     const nS=T.mode==='mod'&&T.ms?Math.max(...T.ms.map(x=>x.ser||0)):Math.max(cur,...Object.keys(G).map(Number),0);
-    let h='';
-    if(nS>0){ for(let k=1;k<=nS;k++){ if(k>cur && !G[k]) break; const a=G[k]||[];
+    let sh=''; for(let k=1;k<=nS;k++){ if(k>cur && !G[k]) break; const a=G[k]||[];
       const lab=T.mode==='mod'&&T.ms?(()=>{ const st=T.ms.find(x=>x.ser===k); return st&&st.ens?'Ens':'S'+k; })():'S'+k;
-      h+='<span class="ls-s'+(k===cur&&S.phase!=='paused'?' ls-cur':'')+'">'+lab+': <b>'+pts(a)+'</b>'+(a.length?' ('+a.length+')':'')+'</span>'; } }
-    const R={}; cs.forEach(s=>{ const r=s.ring>0?s.ring:0; R[r]=(R[r]||0)+1; });
-    const rt=Object.keys(R).map(Number).sort((a,b)=>b-a).map(r=>'<b>'+R[r]+'×'+r+'</b>').join(' · ');
-    h+='<div class="ls-t">Total <b>'+pts(cs)+'</b> · '+cs.length+' tiro'+(cs.length===1?'':'s')+(rt?' · '+rt:'')+'</div>';
-    box.innerHTML=h; box.scrollTop=box.scrollHeight; }
+      sh+='<span class="ls-s'+(k===cur&&S.phase!=='paused'?' ls-cur':'')+'">'+lab+': <b>'+pts(a)+'</b>'+(a.length?' ('+a.length+')':'')+'</span>'; }
+    if(sh) h+='<div class="ls-ser">'+sh+'</div>';
+    box.innerHTML=h; }
   function renderStats(){
     try{ liveSumUI(); }catch(e){}
     markBest(); const n=S.shots.length, cs=counted(), dec=cs.reduce((a,s)=>a+s.dec,0), I=INTS();
