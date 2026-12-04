@@ -384,8 +384,9 @@
   #hud .iconrow .btn{color:var(--hi); padding:14px 6px;}
   /* (v33.3) resumen en directo durante la tirada: puntos por serie y totales por anillos */
   #liveSum{background:#000; border:1px solid var(--edge); border-radius:8px; padding:6px 10px; margin-bottom:10px; color:#fff;
-    font-family:'Share Tech Mono',ui-monospace,monospace; font-size:15px; line-height:1.35; max-height:104px; overflow-y:auto}
+    font-family:'Share Tech Mono',ui-monospace,monospace; font-size:15px; line-height:1.35; max-height:38vh; overflow-y:auto}
   #liveSum .ls-s{display:inline-block; margin-right:12px; white-space:nowrap} #liveSum .ls-s b{color:var(--gold)} #liveSum .ls-cur{color:#8fd14f}
+  #endBar .btn{padding:8px 6px !important; font-size:14px !important; min-height:0 !important; line-height:1.15}   /* (v33.7) botones bajos */
   #liveSum .ls-top{display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px}
   #liveSum .ls-tot{font-size:20px; letter-spacing:1px; color:#d9d2ad} #liveSum .ls-tot b{font-size:26px; color:var(--gold); margin-left:4px}
   #liveSum .ls-n{color:#d9d2ad}
@@ -981,7 +982,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.6', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.7', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
