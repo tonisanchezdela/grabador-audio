@@ -161,7 +161,8 @@
   #bigLight.fade{animation:lightMove .7s ease-in 1.1s forwards;}
   @keyframes lightMove{to{top:64px; transform:translate(-50%,0); font-size:20px; padding:7px 16px; border-width:3px; opacity:.95;}}
   /* ocultar controles para ver la diana */
-  #stage.controls-hidden #hud, #stage.controls-hidden #pill{display:none !important;}
+  #stage.controls-hidden #hud:not(.ls-on), #stage.controls-hidden #pill{display:none !important;}
+  #stage.controls-hidden #hud.ls-on > :not(#liveSum){display:none !important;}   /* (v33.5) tirada con el menú oculto: solo el cuadro de puntos */
   #tapHint{position:absolute; bottom:10px; left:50%; transform:translateX(-50%);
     background:rgba(16,19,13,.6); border:1px solid var(--line); color:var(--muted);
     font-size:12px; padding:6px 12px; border-radius:20px; display:none; backdrop-filter:blur(4px);}
@@ -590,6 +591,10 @@
         <button class="btn" id="btnQuick" aria-label="Ajustes rápidos">⚡</button>
       </div>
       <div id="liveSum" style="display:none"></div>
+      <div class="row" id="endBar" style="display:none; margin-bottom:10px">
+        <button class="btn primary" id="btnRevGo" style="flex:1">🔍 Revisar disparos</button>
+        <button class="btn" id="btnRevCancel" style="flex:1">↩ Anular y volver al inicio</button>
+      </div>
       <div class="row" style="margin:-4px 0 10px">
         <button class="btn sm" id="btnRings" style="flex:1">◎ Mostrar diana</button>
         <button class="btn sm" id="btnDots" style="flex:1">● Mostrar puntos</button>
@@ -973,7 +978,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.4', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.5', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2492,7 +2497,8 @@
     else if(noFx) fxUI('🔬 Análisis final: la diana o la luz han cambiado mucho entre la primera foto y la última, así que no se puede comparar. Se quedan los '+live.length+' impactos detectados durante la tirada.');
     else fxUI('🔬 Análisis final ('+res.size+'): '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' impacto'+(FX.sug.length>1?'s':'')+' sin detectar (círculos azules). '+
       (res.ncc<0.9||res.sig>4?'La luz ha cambiado mucho entre las dos fotos: revísalos. ':'')+'Toca ➕ Impacto sobre uno para añadirlo o «Añadir sugeridos».');
-    if(S.phase==='review'){ const m=FX.msg; try{ openAdjust('review'); }catch(e){} fxUI(m); }
+    if(S.phase==='review'&&!S.revGate){ const m=FX.msg; try{ openAdjust('review'); }catch(e){} fxUI(m); }
+    try{ liveSumUI(); }catch(e){}
     return {nr,nd,sug:FX.sug.length};
   }
   function fxUI(t){ FX.msg=t; const el=$('#fxInfo'); if(el){ el.textContent=t; el.style.display=t?'block':'none'; } }
@@ -2890,13 +2896,21 @@
   /* ---------- stats ---------- */
   // (v33.3) cuadro negro bajo la diana durante la tirada (en el sitio de los iconos, que siguen en MENÚ):
   // puntos de cada serie del temporizador y totales por anillos
+  let LS_ON=false;
   function liveSumUI(){ const box=$('#liveSum'), row=document.querySelector('#hud .iconrow'); if(!box) return;
-    const on=['leadin','running','paused'].includes(S.phase); box.style.display=on?'block':'none'; if(row) row.style.display=on?'none':'';
+    const run=['leadin','running','paused'].includes(S.phase), gate=S.phase==='review'&&S.revGate, on=run||gate;
+    box.style.display=on?'block':'none'; if(row) row.style.display=run?'none':''; $('#endBar').style.display=gate?'flex':'none';
+    $('#hud').classList.toggle('ls-on',run);
+    // (v33.5) al empezar la tirada el menú de abajo se oculta (solo el cuadro de puntos); MENÚ lo saca en cualquier momento.
+    // Al acabar vuelve el menú con los puntos y los botones de revisar o anular
+    if(run && !LS_ON) $('#stage').classList.add('controls-hidden');
+    if(!run && LS_ON) $('#stage').classList.remove('controls-hidden');
+    LS_ON=run;
     if(!on) return;
     const cs=counted(), pts=a=>String(a.reduce((x,s)=>x+(s.ring>0?s.ring:0),0));      // (v33.4) en el cuadro, todo en enteros
     // arriba: total resaltado y los anillos (un punto rojo por impacto que cuenta, una x pequeña por el que llegó con luz roja)
     const R={}, X={}; cs.forEach(s=>{ const r=s.ring>0?s.ring:0; R[r]=(R[r]||0)+1; });
-    S.shots.filter(s=>s.late&&!s.ens&&!s.drop).forEach(s=>{ const r=s.ring>0?s.ring:0; X[r]=(X[r]||0)+1; });
+    S.shots.filter(s=>s.late&&!s.ens).forEach(s=>{ const r=s.ring>0?s.ring:0; X[r]=(X[r]||0)+1; });
     const rk=[...new Set([...Object.keys(R),...Object.keys(X)].map(Number))].sort((a,b)=>b-a);
     const rt=rk.map(r=>'<span class="ls-r"><b>'+r+'</b> '+'<i class="ls-d"></i>'.repeat(R[r]||0)+'<i class="ls-x">×</i>'.repeat(X[r]||0)+'</span>').join('');
     let h='<div class="ls-top"><span class="ls-tot">TOTAL <b>'+pts(cs)+'</b></span><span class="ls-n">'+cs.length+' tiro'+(cs.length===1?'':'s')+'</span>'+(rt?'<span class="ls-rr">'+rt+'</span>':'')+'</div>';
@@ -3644,14 +3658,16 @@
     if(VF.on) video.pause();
     beep(880,0.15); setTimeout(()=>beep(880,0.15),180); setTimeout(()=>beep(1200,0.3),380);
     $('#rowRun').style.display='none'; $('#timerHud').style.display='none'; $('#timerHud').classList.remove('lt-green','lt-red'); $('#stage').classList.remove('lt-green','lt-red'); $('#bigLight').className=''; lastLight=null;
-    openAdjust('review'); calMode=null; refreshAbSel();
+    S.revGate=true; calMode=null; liveSumUI();          // (v33.5) primero el resumen con «Revisar disparos» o «Anular y volver al inicio»
     const fin=()=>FX.A ? fxRun().catch(()=>fxUI('🔬 Análisis final: error')) : null;
     const pFx=pmStop().then(fin,fin);        // (v30.0) espera a que acabe la comparación en curso
     REV_IT=null;
     if(RPL){ const pRep=new Promise(ok=>repStop(ok));   // (v30.4) con grabación: al acabar el análisis, ¿revisamos algún disparo?
-      Promise.all([pRep,pFx]).then(([it])=>{ REV_IT=it; if(it&&S.phase==='review') revAsk(it); }); }
+      Promise.all([pRep,pFx]).then(([it])=>{ REV_IT=it; if(it&&S.phase==='review'&&!S.revGate) revAsk(it); }); }
   }
   let REV_IT=null;
+  $('#btnRevGo').onclick=()=>{ S.revGate=false; liveSumUI(); openAdjust('review'); refreshAbSel(); fxUI(FX.msg||''); if(REV_IT) revAsk(REV_IT); };
+  $('#btnRevCancel').onclick=()=>{ if(S.shots.length && !confirm('¿Anular esta tirada y volver al inicio? No se guardará.')) return; try{ saveConfig(); }catch(e){} location.reload(); };
   function finishReview(){
     diagStop();
     S.phase='ready'; $('#rowReady').style.display='flex'; resetZoom(); closeAdjust();
