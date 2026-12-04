@@ -381,6 +381,11 @@
   .btn.on{background:#233019; border-color:#4f7a2b; color:#a8dc74; font-family:'Black Ops One',sans-serif; font-weight:400; letter-spacing:2px;}
   .btn.danger{background:#3a1a10; border-color:var(--accent); color:#f0a080; font-family:'Black Ops One',sans-serif; font-weight:400; letter-spacing:2px;}
   #hud .iconrow .btn{color:var(--hi); padding:14px 6px;}
+  /* (v33.3) resumen en directo durante la tirada: puntos por serie y totales por anillos */
+  #liveSum{background:#000; border:1px solid var(--edge); border-radius:8px; padding:6px 10px; margin-bottom:10px; color:#fff;
+    font-family:'Share Tech Mono',ui-monospace,monospace; font-size:15px; line-height:1.35; max-height:92px; overflow-y:auto}
+  #liveSum .ls-s{display:inline-block; margin-right:12px; white-space:nowrap} #liveSum .ls-s b{color:var(--gold)} #liveSum .ls-cur{color:#8fd14f}
+  #liveSum .ls-t{margin-top:2px; color:#d9d2ad} #liveSum .ls-t b{color:#fff}
   #hud{background:linear-gradient(transparent, rgba(10,12,8,.72) 55%);}
   .pill, #holeStatus, #rxInfo, #zoomHint, #govSt, #recDot, .chip{border-radius:2px;}
   .pill{background:rgba(16,19,13,.82); border-color:#5b6640; font-family:'Share Tech Mono',monospace; letter-spacing:.3px;}
@@ -577,6 +582,7 @@
         <button class="btn" id="btnTorch" style="display:none">🔦</button>
         <button class="btn" id="btnQuick" aria-label="Ajustes rápidos">⚡</button>
       </div>
+      <div id="liveSum" style="display:none"></div>
       <div class="row" style="margin:-4px 0 10px">
         <button class="btn sm" id="btnRings" style="flex:1">◎ Mostrar diana</button>
         <button class="btn sm" id="btnDots" style="flex:1">● Mostrar puntos</button>
@@ -960,7 +966,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.2', APPDATE='03-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.3', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2866,7 +2872,7 @@
         if(!late&&stp.n){ T.cnt[L.i]=(T.cnt[L.i]||0)+1; if(T.cnt[L.i]>stp.n){ over=true; late=true; } }
         if(stp.ens && !(stp.c==='red'&&stp.pre&&stp.ser>1)){ ens=true; late=true; } } }   // (v31.9) ensayo: se ve pero no puntúa
     const {ring,dec}=scoreWith(tg,dRel);
-    S.shots.push({rx,ry,dRel,ring,dec,t:Date.now(),late,over,ser,tg,ens}); repMark(S.shots[S.shots.length-1],x,y,tI);
+    S.shots.push({rx,ry,dRel,ring,dec,t:Date.now(),tp:(tI!=null?tI:performance.now()),late,over,ser,tg,ens}); repMark(S.shots[S.shots.length-1],x,y,tI);
     if(late){ flashScore(ens?'E'+ring:'✕'); renderStats(); if(navigator.vibrate) navigator.vibrate([80,60,80]); return; }   // luz roja: no cuenta
     flashScore(ring); renderStats();
     if(navigator.vibrate) navigator.vibrate(ring>0?60:[30,40,30]);
@@ -2875,7 +2881,27 @@
   function flashScore(sc){ const f=$('#flash'); f.textContent=sc; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
 
   /* ---------- stats ---------- */
+  // (v33.3) cuadro negro bajo la diana durante la tirada (en el sitio de los iconos, que siguen en MENÚ):
+  // puntos de cada serie del temporizador y totales por anillos
+  function liveSumUI(){ const box=$('#liveSum'), row=document.querySelector('#hud .iconrow'); if(!box) return;
+    const on=['leadin','running','paused'].includes(S.phase); box.style.display=on?'block':'none'; if(row) row.style.display=on?'none':'';
+    if(!on) return;
+    const I=INTS(), cs=counted(), pts=a=>I?String(a.reduce((x,s)=>x+s.ring,0)):a.reduce((x,s)=>x+s.dec,0).toFixed(1).replace('.',',');
+    // serie de cada disparo: la del programa (modalidad o serie mía) o, con luces a intervalos, el nº de verde
+    const greens=(T.lh||[]).filter(h=>h.c==='green').map(h=>h.t), serOf=s=>s.ser!=null?s.ser:(greens.length?Math.max(1,greens.filter(t=>t<=(s.tp||0)+50).length):0);
+    let cur=0; if(T.mode==='mod'&&T.ms&&T.ms[T.mi]) cur=T.ms[T.mi].ser||0; else if(greens.length) cur=greens.length;
+    const G={}; cs.forEach(s=>{ const k=serOf(s); if(k) (G[k]=G[k]||[]).push(s); });
+    const nS=T.mode==='mod'&&T.ms?Math.max(...T.ms.map(x=>x.ser||0)):Math.max(cur,...Object.keys(G).map(Number),0);
+    let h='';
+    if(nS>0){ for(let k=1;k<=nS;k++){ if(k>cur && !G[k]) break; const a=G[k]||[];
+      const lab=T.mode==='mod'&&T.ms?(()=>{ const st=T.ms.find(x=>x.ser===k); return st&&st.ens?'Ens':'S'+k; })():'S'+k;
+      h+='<span class="ls-s'+(k===cur&&S.phase!=='paused'?' ls-cur':'')+'">'+lab+': <b>'+pts(a)+'</b>'+(a.length?' ('+a.length+')':'')+'</span>'; } }
+    const R={}; cs.forEach(s=>{ const r=s.ring>0?s.ring:0; R[r]=(R[r]||0)+1; });
+    const rt=Object.keys(R).map(Number).sort((a,b)=>b-a).map(r=>'<b>'+R[r]+'×'+r+'</b>').join(' · ');
+    h+='<div class="ls-t">Total <b>'+pts(cs)+'</b> · '+cs.length+' tiro'+(cs.length===1?'':'s')+(rt?' · '+rt:'')+'</div>';
+    box.innerHTML=h; box.scrollTop=box.scrollHeight; }
   function renderStats(){
+    try{ liveSumUI(); }catch(e){}
     markBest(); const n=S.shots.length, cs=counted(), dec=cs.reduce((a,s)=>a+s.dec,0), I=INTS();
     // cabecera: total con décimas (en modalidades, en enteros) y nº de tiros (si se descartan, cuántos cuentan)
     $('#hdrTotal').textContent = n ? (I?String(cs.reduce((a,s)=>a+s.ring,0)):dec.toFixed(1).replace('.',','))+' · '+(cs.length<n?cs.length+'/':'')+n+(n===1?' tiro':' tiros') : '0';
@@ -3228,6 +3254,7 @@
   }
   function fmt(s){ s=Math.max(0,s); const m=Math.floor(s/60), ss=s%60; return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); }
   function updHud(){
+    try{ liveSumUI(); }catch(e){}
     const hud=$('#timerHud'); hud.style.display='block';
     if(S.phase==='leadin'){ hud.querySelector('.ph').textContent=(T.lights?'🔴 ':'')+'PREPARADOS'; hud.querySelector('.tc').textContent=T.lead;
       hud.classList.add('alert'); lightUI(); return; }
