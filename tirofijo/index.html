@@ -392,8 +392,11 @@
   #liveSum .ls-rr{display:flex; flex-wrap:wrap; gap:2px 14px}
   #liveSum .ls-ser{margin-top:4px; padding-top:4px; border-top:1px solid #333}
   #liveSum .ls-r{white-space:nowrap; display:inline-flex; align-items:center; gap:3px} #liveSum .ls-r b{color:#fff; min-width:1.3em; text-align:right; margin-right:2px}
-  #liveSum .ls-d{display:inline-block; width:9px; height:9px; border-radius:50%; background:#e53935; box-shadow:0 0 0 1px #000}
-  #liveSum .ls-x{font-style:normal; font-size:12px; line-height:1; color:#ff8a80; font-weight:700}
+  #liveSum .ls-d{display:inline-block; width:10px; height:10px; border-radius:50%; background:#43c84a; box-shadow:0 0 0 1px #000}
+  /* × roja del mismo tamaño que el punto: disparo fuera de tiempo */
+  #liveSum .ls-x{display:inline-block; position:relative; width:10px; height:10px; font-size:0}
+  #liveSum .ls-x::before, #liveSum .ls-x::after{content:''; position:absolute; left:-1px; top:4px; width:12px; height:3px; border-radius:2px; background:#e53935}
+  #liveSum .ls-x::before{transform:rotate(45deg)} #liveSum .ls-x::after{transform:rotate(-45deg)}
   #hud{background:linear-gradient(transparent, rgba(10,12,8,.72) 55%);}
   .pill, #holeStatus, #rxInfo, #zoomHint, #govSt, #recDot, .chip{border-radius:2px;}
   .pill{background:rgba(16,19,13,.82); border-color:#5b6640; font-family:'Share Tech Mono',monospace; letter-spacing:.3px;}
@@ -978,7 +981,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.5', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.6', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2908,11 +2911,11 @@
     LS_ON=run;
     if(!on) return;
     const cs=counted(), pts=a=>String(a.reduce((x,s)=>x+(s.ring>0?s.ring:0),0));      // (v33.4) en el cuadro, todo en enteros
-    // arriba: total resaltado y los anillos (un punto rojo por impacto que cuenta, una x pequeña por el que llegó con luz roja)
+    // arriba: total resaltado y los anillos (un punto verde por impacto que cuenta, una × roja por el que llegó con luz roja)
     const R={}, X={}; cs.forEach(s=>{ const r=s.ring>0?s.ring:0; R[r]=(R[r]||0)+1; });
     S.shots.filter(s=>s.late&&!s.ens).forEach(s=>{ const r=s.ring>0?s.ring:0; X[r]=(X[r]||0)+1; });
     const rk=[...new Set([...Object.keys(R),...Object.keys(X)].map(Number))].sort((a,b)=>b-a);
-    const rt=rk.map(r=>'<span class="ls-r"><b>'+r+'</b> '+'<i class="ls-d"></i>'.repeat(R[r]||0)+'<i class="ls-x">×</i>'.repeat(X[r]||0)+'</span>').join('');
+    const rt=rk.map(r=>'<span class="ls-r"><b>'+r+'</b> '+'<i class="ls-d"></i>'.repeat(R[r]||0)+'<i class="ls-x" title="fuera de tiempo">×</i>'.repeat(X[r]||0)+'</span>').join('');
     let h='<div class="ls-top"><span class="ls-tot">TOTAL <b>'+pts(cs)+'</b></span><span class="ls-n">'+cs.length+' tiro'+(cs.length===1?'':'s')+'</span>'+(rt?'<span class="ls-rr">'+rt+'</span>':'')+'</div>';
     // debajo: puntos de cada serie del temporizador (la del programa o, con luces a intervalos, el nº de verde)
     const greens=(T.lh||[]).filter(x=>x.c==='green').map(x=>x.t), serOf=s=>s.ser!=null?s.ser:(greens.length?Math.max(1,greens.filter(t=>t<=(s.tp||0)+50).length):0);
@@ -3689,7 +3692,7 @@
   function revAsk(it){
     const body=$('#revAskBody'), I=INTS(); repSync(it);
     body.innerHTML='<h2>🎬 Revisar disparos</h2><div class="card"><p>¿Necesitas que revisemos algún disparo antes de generar el informe? Dime cuál ha sido y te llevo al momento de su impacto en la grabación.</p>'+
-      '<div id="raChips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px">'+(it.shots.length?it.shots.map((s,i)=>'<button class="btn sm" data-i="'+i+'" style="min-width:64px">'+(i+1)+' · '+(s.ring===0?'0':I?s.ring:f1(s.dec))+'</button>').join(''):'<span class="hint">No hay disparos.</span>')+'</div></div>'+
+      '<div id="raChips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px">'+(it.shots.length?it.shots.map((s,i)=>'<button class="btn sm" data-i="'+i+'" style="min-width:64px">'+(i+1)+' · '+(s.ring===0?'0':I?s.ring:f1(s.dec))+'</button>').join(''):'<span class="hint">No hay disparos.</span>')+'<button class="btn sm" data-i="-1" style="min-width:64px">🎬 Todo</button></div></div>'+
       '<button class="btn primary" id="raNo" style="width:100%; margin-top:6px">No, seguir con la revisión</button>'+
       '<p class="hint" style="margin-top:10px; font-size:12px; color:var(--muted)">📍 La grabación ya está guardada en este aparato, dentro de Tirofijo: ⚙︎ → Grabación → 🎬 Repeticiones guardadas.</p>';
     body.querySelectorAll('#raChips [data-i]').forEach(b=>b.onclick=()=>{ $('#sheetRevAsk').classList.remove('open'); repView(it,false,+b.dataset.i,it); });
