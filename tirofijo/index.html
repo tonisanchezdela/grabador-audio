@@ -983,7 +983,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.8', APPDATE='05-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.9', APPDATE='05-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2467,6 +2467,8 @@
       if(P2&&PM.on){ try{ r2=fxCmp(Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}),P2,true); }catch(e){} } else pmClose(P2);
       if(r2) weak=weak.filter(hh=>!r2.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<1.5*tol)); }
     if(!PM.on) return;
+    // (v33.9) si salen más agujeros que disparos tiene la serie, los que sobran («de más») deben ser los menos claros: primero los más marcados
+    ok.sort((a,b)=>(b.cen||0)-(a.cen||0)); weak=weak.filter(hh=>(hh.cen||0)>=20).sort((a,b)=>(b.cen||0)-(a.cen||0));   // un cambio muy flojo (<20) no es un agujero
     const late=await serLate(ok.concat(weak), vr, tol);
     for(const hh of ok.concat(weak)){ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,late.has(hh)?tR+1200:tI); const o=S.shots[S.shots.length-1]; if(o) o.ph=1; diagLog('serie'); }
     PM.A=Object.assign({},PM.A,{g:B, Wc:affMul(PM.A.Wc||AFF_I,Wm)}); PM.tPrev=tp; pmTrack();
