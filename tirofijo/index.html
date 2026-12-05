@@ -554,6 +554,7 @@
             <option value="9.65">9,65 mm · .38 / .357</option><option value="10.2">10,2 mm · .40</option>
             <option value="11.43">11,43 mm · .45 / avancarga</option><option value="otro">Otro (mm o pulg.)…</option></select>
           <input type="number" id="qCalMm" inputmode="decimal" placeholder="mm o pulgadas" style="display:none; margin-top:4px"></div>
+        <div style="grid-column:1/-1"><label>⏱ Tiempos de la tirada</label><select id="qTm"></select></div>
       </div>
       <div class="qRow">
         <button class="qb wide" id="qAuto">🎯 Autocalibrar diana</button>
@@ -982,7 +983,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.7', APPDATE='04-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v33.8', APPDATE='05-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1314,9 +1315,22 @@
     $(inp).style.display=$(id).value==='otro'?'':'none'; if($(id).value==='otro') $(inp).focus(); else preApply(); });
   ['#qAroMm','#qCalMm'].forEach(id=>$(id).onchange=()=>preApply());
   let QPRE=false;
+  // (v33.8) tiempos de la tirada al empezar: sin tiempos (cronómetro normal), el temporizador libre puesto, o una modalidad / serie mía
+  const TMN={up:'Cronómetro', down:'Cuenta atrás', beep:'Intervalo con pitido', alt:'Rojo y verde alternos'};
+  function qTmUI(){ const sel=$('#qTm'); if(!sel) return; try{ myMods(); }catch(e){}
+    const ks=Object.keys(MODS), my=ks.filter(k=>MODS[k].my), md=ks.filter(k=>!MODS[k].my);
+    let h='<option value="up">⏱ Sin tiempos · cronómetro normal</option>';
+    if(T.mode!=='up'&&T.mode!=='mod') h+='<option value="keep">⏱ '+TMN[T.mode]+' (temporizador libre)</option>';
+    if(md.length) h+='<optgroup label="Modalidades">'+md.map(k=>'<option value="M:'+k+'">'+k+' · '+escH(MODS[k].n)+'</option>').join('')+'</optgroup>';
+    if(my.length) h+='<optgroup label="⭐ Mis series">'+my.map(k=>'<option value="M:'+escH(k)+'">⭐ '+escH(MODS[k].n)+'</option>').join('')+'</optgroup>';
+    sel.innerHTML=h; sel.value=T.mode==='mod'&&MODS[T.mod]?'M:'+T.mod:(T.mode==='up'?'up':'keep'); }
+  $('#qTm').onchange=e=>{ const v=e.target.value;
+    if(v==='up') document.querySelector('#timerMode button[data-tm=up]').click();
+    else if(v.startsWith('M:')) modPick(v.slice(2));
+    qTmUI(); try{ saveConfig(); }catch(err){} };
   function preSession(){
     if(S.phase!=='ready') return;
-    QPRE=true; openQuick(); $('#quickBar').classList.add('pre');
+    QPRE=true; openQuick(); try{ qTmUI(); }catch(e){} $('#quickBar').classList.add('pre');
     $('#qClose').textContent='▶ Empezar sesión';
     qMsg('Antes de empezar: confirma el diámetro del anillo 1 (mídelo con regla) y el calibre. La distancia no importa.');
   }
@@ -4367,11 +4381,12 @@ function autoCalib(rgba, W, H, TARGETS, pref){
       d:o.ns+(o.ns>1?' series':' serie')+' de '+o.n+' disparo'+(o.n>1?'s':'')+' · '+o.g+' s en verde · '+o.r+' s en rojo.', ph:[{l:o.name, ser:rpt(o.ns,{g:o.g,n:o.n})}]}; }); }
   const modBtnH=k=>'<button data-mod="'+escH(k)+'"><b>'+(MODS[k].my?'⭐':k)+'</b><span>'+escH(MODS[k].n)+'</span></button>';
   function modListUI(){ myMods(); const ks=Object.keys(MODS), my=ks.filter(k=>MODS[k].my), fire=ks.filter(k=>!MODS[k].my&&!MODS[k].av), av=ks.filter(k=>!MODS[k].my&&MODS[k].av);
-    $('#modList').innerHTML=(my.length?'<div class="modHd">⭐ Mis series</div>'+my.map(modBtnH).join(''):'')
+    $('#modList').innerHTML='<button data-mod="" id="modNone"><b>⏱</b><span>Sin modalidad · cronómetro normal, sin tiempos</span></button>'+(my.length?'<div class="modHd">⭐ Mis series</div>'+my.map(modBtnH).join(''):'')
       +(fire.length?'<div class="modHd">🔫 Arma de fuego</div>'+fire.map(modBtnH).join(''):'')+(av.length?'<div class="modHd">💨 Avancarga</div>'+av.map(modBtnH).join(''):'');
-    document.querySelectorAll('#modList button').forEach(b=>b.onclick=()=>modPick(b.dataset.mod)); }
+    document.querySelectorAll('#modList button').forEach(b=>b.onclick=()=>b.dataset.mod?modPick(b.dataset.mod):document.querySelector('#timerMode button[data-tm=up]').click()); }
   function modUI(){
-    document.querySelectorAll('#modList button').forEach(b=>b.classList.toggle('sel',T.mode==='mod'&&b.dataset.mod===T.mod));
+    document.querySelectorAll('#modList button').forEach(b=>b.classList.toggle('sel',b.dataset.mod?(T.mode==='mod'&&b.dataset.mod===T.mod):T.mode!=='mod'));
+    try{ qTmUI(); }catch(e){}
     const on=T.mode==='mod'&&!!MODS[T.mod], my=on&&!!MODS[T.mod].my;
     $('#modBox').style.display=on?'block':'none';
     if(on){ const P=modSteps(T.mod); $('#modDesc').innerHTML='<b>'+(my?'⭐ ':T.mod+' · ')+escH(MODS[T.mod].n)+'</b><br>'+MODS[T.mod].d+(MODS[T.mod].av||my?'':' '+P.nSer+(P.nSer>1?' series':' serie')+', '+P.tot+' disparos.'); }
