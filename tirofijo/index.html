@@ -983,7 +983,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v33.9', APPDATE='05-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.0', APPDATE='05-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1132,8 +1132,17 @@
     VF.url=URL.createObjectURL(f); VF.on=true; VF.name=f.name;
     try{ VF.date=f.lastModified?new Date(f.lastModified).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''; }catch(e){ VF.date=''; }
     video.loop=false; video.muted=true; video.autoplay=false; video.src=VF.url;
-    try{ await new Promise((ok,ko)=>{ video.onloadeddata=ok; video.onerror=()=>ko(new Error('este navegador no puede abrir ese vídeo')); setTimeout(()=>ko(new Error('el vídeo no carga')),15000); }); }
-    catch(e){ VF.on=false; $('#pill').style.display='block'; $('#pill').innerHTML='🎞 No se pudo abrir el vídeo: '+e.message; return; }
+    // (v34.0) vídeos grandes o grabados por la propia app (mp4 en trozos, sin duración en la cabecera): más tiempo para abrir,
+    // vale con los datos de la primera imagen, y la duración se calcula aparte
+    $('#pill').style.display='block'; $('#pill').innerHTML='🎞 Abriendo «'+f.name+'» ('+(f.size/1048576).toFixed(0)+' MB)… los vídeos grandes pueden tardar un poco.';
+    try{ await new Promise((ok,ko)=>{ let done=false; const fin=()=>{ if(!done){ done=true; ok(); } };
+        video.onloadeddata=fin; video.oncanplay=fin;
+        video.onerror=()=>{ const er=video.error; ko(new Error('el navegador no puede leerlo'+(er?' (código '+er.code+(er.message?': '+er.message:'')+')':''))); };
+        setTimeout(()=>{ if(!done) ko(new Error('no termina de cargar en 60 s')); },60000); try{ video.load(); }catch(e){} }); }
+    catch(e){ VF.on=false; $('#pill').style.display='block'; $('#pill').innerHTML='🎞 No se pudo abrir el vídeo «'+f.name+'»: '+e.message+'.<br><small>Si es una grabación de la app, prueba a abrirla antes en la galería del móvil o mándamela para revisarla.</small>'; return; }
+    if(!isFinite(video.duration)){   // grabaciones de la app: el navegador no sabe la duración hasta llegar al final
+      try{ await new Promise(r=>{ const t=setTimeout(r,8000); video.ondurationchange=()=>{ if(isFinite(video.duration)){ clearTimeout(t); r(); } }; video.currentTime=1e7; }); }catch(e){}
+      video.ondurationchange=null; }
     video.pause(); try{ video.currentTime=0; }catch(e){}
     video.onended=()=>{ if(VF.on && (S.phase==='running'||S.phase==='paused')) finalizarSesion(); };
     document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open'));
