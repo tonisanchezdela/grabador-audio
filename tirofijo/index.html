@@ -162,7 +162,11 @@
   @keyframes lightMove{to{top:64px; transform:translate(-50%,0); font-size:20px; padding:7px 16px; border-width:3px; opacity:.95;}}
   /* ocultar controles para ver la diana */
   #stage.controls-hidden #hud:not(.ls-on), #stage.controls-hidden #pill{display:none !important;}
-  #stage.controls-hidden #hud.ls-on > :not(#liveSum){display:none !important;}   /* (v33.5) tirada con el menú oculto: solo el cuadro de puntos */
+  #stage.controls-hidden #hud.ls-on > :not(#liveSum):not(#contBar){display:none !important;}
+  /* (v34.1) PAUSA entre series: pantalla roja y letrero */
+  #stage.lt-hold::before{background:rgba(255,30,30,.38) !important;}
+  #holdTag{display:none; position:absolute; left:0; right:0; top:34%; z-index:7; text-align:center; pointer-events:none; font-family:'Black Ops One',sans-serif; font-size:64px; letter-spacing:6px; color:#fff; text-shadow:0 0 12px #b00, 0 3px 0 #000}
+  #stage.lt-hold #holdTag{display:block}   /* (v33.5) tirada con el menú oculto: solo el cuadro de puntos */
   #tapHint{position:absolute; bottom:10px; left:50%; transform:translateX(-50%);
     background:rgba(16,19,13,.6); border:1px solid var(--line); color:var(--muted);
     font-size:12px; padding:6px 12px; border-radius:20px; display:none; backdrop-filter:blur(4px);}
@@ -580,6 +584,7 @@
 
     <div id="bigLight"></div>
     <div id="govSt"></div>
+    <div id="holdTag">PAUSA</div>
     <div id="timerHud">
       <div class="ph" id="thPhase">SESIÓN</div>
       <div class="tc" id="thClock">00:00</div>
@@ -595,6 +600,7 @@
         <button class="btn" id="btnTorch" style="display:none">🔦</button>
         <button class="btn" id="btnQuick" aria-label="Ajustes rápidos">⚡</button>
       </div>
+      <div class="row" id="contBar" style="display:none; margin-bottom:8px"><button class="btn primary" id="btnCont" style="flex:1; font-size:22px; padding:14px 6px">▶ CONTINUAR</button></div>
       <div id="liveSum" style="display:none"></div>
       <div class="row" id="endBar" style="display:none; margin-bottom:10px">
         <button class="btn primary" id="btnRevGo" style="flex:1">🔍 Revisar disparos</button>
@@ -983,7 +989,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.0', APPDATE='05-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.1', APPDATE='06-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -3256,7 +3262,9 @@
       if(k===1&&M.prep) st.push({c:'red', secs:M.prep, ser:1, l:'Preparación', pre:true, tg});              // (v32.0) 9MM: 3 min de preparación
       st.push({c:'red', secs:M.my?Math.max(3,M.r):7, ser:k, l, pre:true, tg, ens:!!ph.ens});          // cada serie empieza con 7 s en rojo
       if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg, ens:!!ph.ens}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg, ens:!!ph.ens}); } }
-      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg, ens:!!ph.ens}); }); });
+      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg, ens:!!ph.ens});
+      st.push({c:'red', hold:true, secs:0, ser:k, l:'PAUSA', tg, ens:!!ph.ens}); }); });     // (v34.1) tras el verde, PAUSA hasta que el árbitro pulse CONTINUAR
+    if(st.length&&st[st.length-1].hold) st.pop();                                              // tras la última serie se acaba sola
     return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+(ph.ens?0:ph.ser.reduce((b,sr)=>b+sr.n,0)),0)};
   }
   function modNext(){
@@ -3266,6 +3274,7 @@
     const stp=T.ms[T.mi]; T.clock=stp.secs; if(!T.tAt||performance.now()-T.tAt>900) T.tAt=performance.now();
     if(stp.tg && modTg(stp.tg)!==S.target && TARGETS[modTg(stp.tg)]) S.target=modTg(stp.tg);      // cambia la diana de la fase (anillos dibujados)
     if(stp.c==='green') beep(880,0.4,0.6); else beep(440,0.45,0.6);        // verde: ¡fuego! · rojo: alto
+    if(stp.hold) T.clock=0;
     updHud(); modBtn();
   }
   function modBtn(){ const b=$('#btnModNext'); if(!b) return; const stp=T.mode==='mod'&&T.ms?T.ms[T.mi]:null;
@@ -3276,6 +3285,11 @@
     if(S.detectType!=='holes') return now-150;
     return (S.lastMov && now-S.lastMov<6000) ? S.lastMov-250 : now-1200; }
   // luces: verde = los impactos cuentan, rojo = no cuentan (null si las luces están apagadas)
+  // (v34.1) PAUSA entre series: rojo, sin tiempo, hasta que el árbitro pulse CONTINUAR
+  function holdOn(){ if(S.phase!=='running') return false; if(T.mode==='mod'&&T.ms) return !!(T.ms[T.mi]&&T.ms[T.mi].hold); return T.mode==='alt'&&T.altOn==='H'; }
+  function contNext(){ if(!holdOn()) return; const now=performance.now();
+    if(T.mode==='mod') modNext(); else { T.cyc++; T.altOn='A'; T.clock=T.altA; beep(520,0.35,0.55); }
+    T.tAt=now; T.nx=now+1000; updHud(); }
   function lightState(){
     if(T.mode==='mod'){ if(S.phase==='leadin'||S.phase==='paused') return 'red'; if(S.phase!=='running') return null;
       const stp=T.ms&&T.ms[T.mi]; return stp&&stp.c==='green'?'green':'red'; }
@@ -3313,11 +3327,13 @@
       hud.classList.add('alert'); lightUI(); return; }
     let lbl='SESIÓN';
     if(S.phase==='paused') lbl='PAUSA';
+    else if(holdOn()) lbl='PAUSA · pulsa CONTINUAR';
     else if(T.mode==='down') lbl='CUENTA ATRÁS';
     else if(T.mode==='mod'&&T.ms&&T.ms[T.mi]) lbl=T.mod+' · '+(T.ms[T.mi].c==='red'&&T.ms[T.mi].pre?'pausa → ':'')+T.ms[T.mi].l;
     else if(T.mode==='alt') lbl=(T.lights?'':(T.altOn==='A'?'🔴 ROJO':'🟢 VERDE')+' · ')+'CICLO '+Math.max(1,T.cyc)+(T.cycles>0?'/'+T.cycles:'');
     hud.querySelector('.ph').textContent=lbl;
-    hud.querySelector('.tc').textContent=fmt(T.clock);
+    hud.querySelector('.tc').textContent=holdOn()?'PAUSA':fmt(T.clock);
+    $('#stage').classList.toggle('lt-hold',holdOn()); $('#contBar').style.display=holdOn()?'flex':'none';
     hud.classList.toggle('alert', (T.mode==='down'||T.mode==='alt'||T.mode==='mod') && T.clock<=3 && T.clock>0);
     const l=lightState(); if(l) hud.querySelector('.ph').textContent=(l==='green'?'🟢 FUEGO · ':'🔴 ALTO · ')+lbl;
     lightUI();
@@ -3638,6 +3654,7 @@
   function sessionTick1(){
     if(S.phase!=='running') return;
     if(T.mode==='mod'&&T.ms){
+      if(T.ms[T.mi]&&T.ms[T.mi].hold){ updHud(); return; }       // PAUSA: espera a CONTINUAR
       T.clock--; const stp=T.ms[T.mi];
       if(T.clock<=3 && T.clock>0 && (stp.c==='red'||stp.secs>=30)) beep(660,0.12,0.35);
       if(T.clock<=0){ modNext(); return; }
@@ -3649,6 +3666,7 @@
       if(T.clock<=0){ beep(440,0.5,0.6); T.clock = T.loop ? T.downSecs : 0;
         if(!T.loop){ clearTick(); if(CP.active&&CP.active.started){ updHud(); setTimeout(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); } else updHud(); } }
     } else if(T.mode==='alt'){
+      if(T.altOn==='H'){ updHud(); return; }                    // PAUSA: espera a CONTINUAR
       T.clock--;
       if(T.clock<=3 && T.clock>0) beep(660,0.12,0.35);
       if(T.clock<=0){
@@ -3657,6 +3675,7 @@
         else if(T.cycles>0 && T.cyc>=T.cycles){                                              // último ciclo terminado
           beep(440,0.5,0.6); T.clock=0; T.altOn='A'; clearTick(); updHud();
           flashScore('✓'); setTimeout(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); return; }
+        else if(T.lights){ T.altOn='H'; T.clock=0; beep(440,0.5,0.6); }                   // (v34.1) verde → PAUSA (con luces): espera al árbitro
         else { T.cyc++; T.altOn='A'; T.clock=T.altA; beep(520,0.35,0.55); }              // verde → rojo: siguiente ciclo
       }
     } else {
@@ -3695,6 +3714,7 @@
       Promise.all([pRep,pFx]).then(([it])=>{ REV_IT=it; if(it&&S.phase==='review'&&!S.revGate) revAsk(it); }); }
   }
   let REV_IT=null;
+  $('#btnCont').onclick=()=>contNext();
   $('#btnRevGo').onclick=()=>{ S.revGate=false; liveSumUI(); openAdjust('review'); refreshAbSel(); fxUI(FX.msg||''); if(REV_IT) revAsk(REV_IT); };
   $('#btnRevCancel').onclick=()=>{ if(S.shots.length && !confirm('¿Anular esta tirada y volver al inicio? No se guardará.')) return; try{ saveConfig(); }catch(e){} location.reload(); };
   function finishReview(){

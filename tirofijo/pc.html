@@ -113,6 +113,8 @@
   #hLbl{font-size:17px; font-weight:800;}
   body.lt-green .tile.inprog{border-color:#2ea043; box-shadow:0 0 0 3px #2ea043 inset;}
   body.lt-red .tile.inprog{border-color:#f85149; box-shadow:0 0 0 3px #f85149 inset;}
+  body.lt-hold::after{content:'PAUSA'; position:fixed; left:50%; top:72%; transform:translate(-50%,-50%); font-size:min(16vh,160px); font-weight:900; letter-spacing:.1em; color:#fff; text-shadow:0 0 18px #b00,0 4px 0 #000; pointer-events:none; z-index:69; opacity:.85}
+  body.lt-hold{background:#3a0b0b;}
   #bigLight{position:fixed; left:50%; top:46%; transform:translate(-50%,-50%); font-size:min(22vh,220px); font-weight:900; pointer-events:none; opacity:0; z-index:70;
     text-shadow:0 0 18px #000,0 0 4px #000;}
   #bigLight.g{color:#3fb950;} #bigLight.r{color:#f85149;}
@@ -277,7 +279,7 @@
   <span class="hint" id="allMsg"></span>
 </div>
 <div id="hud"><span class="lt n" id="hLt">—</span><div><div id="hLbl"></div><div class="hint" id="hSub"></div></div><span class="clk" id="hClk">00:00</span>
-  <span class="sp"></span><button id="hNext" title="Empezar ya la siguiente serie">⏭ Empezar ya</button><button id="hPause">⏸ Pausa</button><button class="primary" id="hStop">⏹ Terminar</button></div>
+  <span class="sp"></span><button id="hCont" class="primary" style="display:none; font-size:1.25em; padding:8px 22px">▶ CONTINUAR</button><button id="hNext" title="Empezar ya la siguiente serie">⏭ Empezar ya</button><button id="hPause">⏸ Pausa</button><button class="primary" id="hStop">⏹ Terminar</button></div>
 <div id="bigLight"></div>
 
 <div class="cfg" id="cfg">
@@ -1916,7 +1918,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.1', PCDATE='05-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.2', PCDATE='06-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2175,7 +2177,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(k===1&&M.prep) st.push({c:'red', secs:M.prep, ser:1, l:'Preparación', pre:true, tg});              // (v32.0) 9MM: 3 min de preparación
       st.push({c:'red', secs:M.my?Math.max(3,M.r):7, ser:k, l, pre:true, tg, ens:!!ph.ens});          // cada serie empieza con 7 s en rojo
       if(sr.duel){ for(let j=0;j<sr.duel;j++){ if(j) st.push({c:'red', secs:sr.r, ser:k, l, tg, ens:!!ph.ens}); st.push({c:'green', secs:sr.g, ser:k, l, n:1, tg, ens:!!ph.ens}); } }
-      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg, ens:!!ph.ens}); }); });
+      else st.push({c:'green', secs:sr.g, ser:k, l, n:sr.n, tg, ens:!!ph.ens});
+      st.push({c:'red', hold:true, secs:0, ser:k, l:'PAUSA', tg, ens:!!ph.ens}); }); });     // (v5.2) tras el verde, PAUSA hasta que el árbitro pulse CONTINUAR
+    if(st.length&&st[st.length-1].hold) st.pop();
     return {st, lbl, nSer:k, tot:M.ph.reduce((a,ph)=>a+(ph.ens?0:ph.ser.reduce((b,sr)=>b+sr.n,0)),0)};
   }
   let RT=TP;                                   // (v1.7) ajustes de la tirada en marcha: los de 🚦 o los de ▶ Comenzar todos
@@ -2185,6 +2189,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=freq; o.connect(g); g.connect(actx.destination);
     g.gain.setValueAtTime(vol,actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur); o.start(); o.stop(actx.currentTime+dur); }catch(e){} }
   // luz del momento: verde = los impactos cuentan, rojo = no (null: sin luces)
+  // (v5.2) PAUSA entre series: rojo, sin tiempo, hasta que el árbitro pulse CONTINUAR
+  function holdOn(){ if(!GP.on||GP.phase!=='running') return false; if(GP.isMod&&GP.ms) return !!(GP.ms[GP.mi]&&GP.ms[GP.mi].hold); return RT.mode==='alt'&&GP.altOn==='H'; }
+  function contNext(){ if(!holdOn()) return; const now=performance.now();
+    if(GP.isMod) modNext(); else { GP.cyc++; GP.altOn='A'; GP.clock=+RT.altA||1; beepG(520,0.35,0.55); }
+    GP.tAt=now; GP.nx=now+1000; log('▶ CONTINUAR'); hudUI(); }
   function lightState(){
     if(!GP.on) return null;
     if(GP.isMod){ if(GP.phase==='leadin'||GP.phase==='paused') return 'red'; if(GP.phase!=='running') return null;
@@ -2222,10 +2231,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(GP.phase==='leadin'){ lbl='PREPARADOS'; }
     else if(GP.isMod&&GP.ms&&GP.ms[GP.mi]){ const st=GP.ms[GP.mi]; lbl=GP.key+' · '+(st.c==='red'&&st.pre?'pausa → ':'')+st.l; sub=MODS[GP.key].n; }
     else if(RT.mode==='down') lbl='Cuenta atrás'; else if(RT.mode==='alt') lbl='Alterno · ciclo '+Math.max(1,GP.cyc)+(RT.cycles>0?'/'+RT.cycles:''); else if(RT.mode==='beep') lbl='Intervalo';
-    if(GP.phase==='paused') lbl='PAUSA · '+lbl;
+    if(GP.phase==='paused') lbl='PAUSA · '+lbl; else if(holdOn()) lbl='PAUSA · pulsa CONTINUAR · '+lbl;
     const parts=P.filter(p=>p.inProg).length; sub=(sub?sub+' · ':'')+parts+(parts===1?' puesto':' puestos');
     $('#hLbl').textContent=lbl; $('#hSub').textContent=sub;
-    const c=$('#hClk'); c.textContent=GP.phase==='leadin'?String(GP.lead):fmtT(GP.clock);
+    const c=$('#hClk'); c.textContent=GP.phase==='leadin'?String(GP.lead):holdOn()?'PAUSA':fmtT(GP.clock);
+    $('#hCont').style.display=holdOn()?'':'none'; document.body.classList.toggle('lt-hold',holdOn());
     c.classList.toggle('alert', GP.phase==='leadin' || ((GP.isMod||RT.mode==='down'||RT.mode==='alt') && GP.clock<=3 && GP.clock>0));
     const st=GP.isMod&&GP.ms?GP.ms[GP.mi]:null; $('#hNext').style.display=(st&&st.c==='red'&&st.pre&&GP.phase==='running')?'':'none';
     $('#hPause').textContent=GP.phase==='paused'?'▶ Reanudar':'⏸ Pausa'; $('#hPause').style.display=GP.phase==='leadin'?'none':'';
@@ -2286,6 +2296,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(st.tg && TARGETS[st.tg]) progParts().forEach(p=>{ const tg=p.m.S.tgLock&&TARGETS[p.m.S.tgLock]?p.m.S.tgLock:st.tg; if(p.m.S.target!==tg){ p.m.S.target=tg; paint(p); } });   // (v2.4) diana de la fase
     if(st.c==='green') beepG(880,0.4,0.6); else beepG(440,0.45,0.6);          // verde: ¡fuego! · rojo: alto
     hudUI();
+    if(st.hold){ GP.clock=0; hudUI(); return; }
     if(st.secs<=0) modNext();
   }
   /* (v3.8) el reloj va por la hora real: si el PC está ocupado y el aviso de cada segundo llega tarde, se recuperan los segundos */
@@ -2295,15 +2306,16 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   }
   function progTick1(){
     if(GP.phase!=='running') return;
-    if(GP.isMod&&GP.ms){ GP.clock--; const st=GP.ms[GP.mi];
+    if(GP.isMod&&GP.ms){ if(GP.ms[GP.mi]&&GP.ms[GP.mi].hold){ hudUI(); return; } GP.clock--; const st=GP.ms[GP.mi];
       if(GP.clock<=3 && GP.clock>0 && (st.c==='red'||st.secs>=30)) beepG(660,0.12,0.35);
       if(GP.clock<=0){ modNext(); return; } hudUI(); return; }
     if(RT.mode==='down'){ GP.clock--; if(GP.clock<=5&&GP.clock>0) beepG(660,0.12,0.35);
       if(GP.clock<=0){ beepG(440,0.5,0.6); GP.clock=0; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },finDelayG()); return; } }
-    else if(RT.mode==='alt'){ GP.clock--; if(GP.clock<=3&&GP.clock>0) beepG(660,0.12,0.35);
+    else if(RT.mode==='alt'){ if(GP.altOn==='H'){ hudUI(); return; } GP.clock--; if(GP.clock<=3&&GP.clock>0) beepG(660,0.12,0.35);
       if(GP.clock<=0){
         if(GP.altOn==='A'){ GP.altOn='B'; GP.clock=+RT.altB||1; beepG(880,0.35,0.55); }
         else if(RT.cycles>0 && GP.cyc>=RT.cycles){ beepG(440,0.5,0.6); GP.clock=0; GP.altOn='A'; clearTickG(); hudUI(); setTimeout(()=>{ if(GP.on) endProgram(); },finDelayG()); return; }
+        else if(RT.lights){ GP.altOn='H'; GP.clock=0; beepG(440,0.5,0.6); }      // (v5.2) verde → PAUSA hasta CONTINUAR
         else { GP.cyc++; GP.altOn='A'; GP.clock=+RT.altA||1; beepG(520,0.35,0.55); } } }
     else { GP.clock++; if(RT.mode==='beep'){ GP.beepAcc++; if(GP.beepAcc>=(+RT.beepSecs||10)){ GP.beepAcc=0; beepG(880,0.15,0.4); } } }
     hudUI();
@@ -2364,6 +2376,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#pOk').onclick=()=>{ readProg(); $('#prog').classList.add('hide'); };            // (v26.5) Aceptar: guarda y cierra
   $('#pStart').onclick=()=>startProgram();
   $('#hPause').onclick=pauseProgram;
+  $('#hCont').onclick=()=>contNext();
   $('#hNext').onclick=()=>{ if(GP.on&&GP.isMod&&GP.phase==='running'){ GP.clock=0; modNext(); } };
   $('#hStop').onclick=()=>{ if(confirm('¿Terminar la competición multitirador en todos los puestos?')) endProgram(); };
 
