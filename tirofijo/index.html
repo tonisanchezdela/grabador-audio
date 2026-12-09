@@ -549,6 +549,7 @@
     <div id="quickBar">
       <div class="qT" id="qT">Ajustes rápidos · la imagen sigue en directo</div>
       <div class="qPre">
+        <div style="grid-column:1/-1"><label>👤 Nombre del tirador</label><input type="text" id="qName" autocomplete="off" placeholder="(opcional)"></div>
         <div><label>Diámetro anillo 1</label>
           <select id="qAro"><option value="155.5">Pistola aire 10 m · 155,5 mm</option><option value="45.5">Carabina aire 10 m · 45,5 mm</option>
             <option value="154.4">Carabina 50 m · 154,4 mm</option><option value="500">Pistola 25/50 m · 500 mm</option>
@@ -991,7 +992,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.3', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.4', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1295,6 +1296,7 @@
     qMsg(focusResultTxt(r,center)); quickUI();
   }
   function quickUI(){
+    if(document.activeElement!==$('#qName')) $('#qName').value=$('#rName').value;   // (v34.4) mismo nombre que el del informe
     const holes=S.detectType==='holes';
     $('#qSens').textContent = holes ? 'Sens '+S.holeSens : 'Umbral '+S.thr;
     $('#qSensM').textContent = holes ? 'Sens −' : 'Sens − (umbral +)';
@@ -2940,10 +2942,20 @@
     const rk=[...new Set([...Object.keys(R),...Object.keys(X)].map(Number))].sort((a,b)=>b-a);
     const rt=rk.map(r=>'<span class="ls-r"><b>'+r+'</b> '+'<i class="ls-d"></i>'.repeat(R[r]||0)+'<i class="ls-x" title="fuera de tiempo">×</i>'.repeat(X[r]||0)+'</span>').join('');
     return '<div class="ls-top"><span class="ls-tot">TOTAL <b>'+lsPts(cs)+'</b></span><span class="ls-n">'+cs.length+' tiro'+(cs.length===1?'':'s')+'</span>'+(rt?'<span class="ls-rr">'+rt+'</span>':'')+'</div>'; }
+  // (v34.4) modalidad y periodo en curso para el cuadro: «Fuego Central · PRECISIÓN · Serie 2/6», «… · ENSAYO · DUELO», «… · PREPARACIÓN»
+  function modPer(M,ms,mi){ if(!M||!ms||!ms.length) return ''; const st=ms[Math.min(Math.max(mi|0,0),ms.length-1)]||{};
+    const nm=String(M.n||'').replace(/(^|\s)([a-záéíóúñ])(?=[a-záéíóúñ]{2})/g,(a,b,c)=>b+c.toUpperCase());
+    if(M.my) return nm+(st.ser?' · Serie '+st.ser:'');
+    if(st.l==='Preparación') return nm+' · PREPARACIÓN';
+    const L=((st.l&&st.l!=='PAUSA')?st:ms.find(x=>x.ser===st.ser&&x.l&&x.l!=='PAUSA'&&x.l!=='Preparación')||{}).l||'';
+    const m=L.match(/^\S+\s+(.*?)(?:\s*\(ensayo\))?\s*·\s*serie\s+(\S+)$/); if(!m) return nm;
+    return nm+' · '+(st.ens?'ENSAYO · '+m[1]:m[1]+' · Serie '+m[2]); }
+  // (v34.4) línea de arriba del cuadro: tirador (vacío si no se ha puesto), puesto y modalidad/serie
+  function lsWho(name,parts){ parts=parts.filter(Boolean); return '<div class="ls-who"><b>'+esc(name||'')+'</b>'+(name&&parts.length?' · ':'')+parts.map(esc).join(' · ')+'</div>'; }
   // (v34.3) pantalla del puesto gobernada por el máster (modo competición): tirador, puesto, modalidad/serie, total, anillos y series
   function govSum(box){ const x=GOV.x, g=GOV.g||{}; box.style.display=x?'block':'none'; if(!x) return;
-    const cs=counted(), md=g.on&&g.lbl?g.lbl:(x.mod?(x.mod.name||x.mod.key||''):'');
-    let h='<div class="ls-who"><b>'+esc(x.shooter||'Sin nombre')+'</b> · '+esc(GOV.src)+(md?' · '+esc(md):'')+'</div>'+lsTop(cs);
+    const cs=counted(), md=g.per||(x.mod?(x.mod.name||x.mod.key||''):'')||(g.on?g.lbl:'');
+    let h=lsWho(x.shooter,[GOV.src,md])+lsTop(cs);
     const G={}; cs.forEach(s=>{ if(s.ser) (G[s.ser]=G[s.ser]||[]).push(s); });
     const cur=g.on?(+g.ser||0):0, nS=Math.max(cur,...Object.keys(G).map(Number),0);
     let sh=''; for(let k=1;k<=nS;k++){ const a=G[k]||[]; if(k>cur && !a.length) continue;
@@ -2962,7 +2974,8 @@
     LS_ON=run;
     if(!on) return;
     const cs=counted(), pts=lsPts;      // (v33.4) en el cuadro, todo en enteros
-    let h=lsTop(cs);
+    const md=T.mode==='mod'&&T.ms?modPer(MODS[T.mod],T.ms,T.mi):T.mode==='alt'&&T.cyc?'Ciclo '+T.cyc+(T.cycles>0?'/'+T.cycles:''):(S.modInfo&&S.modInfo.name)||'';
+    let h=lsWho(($('#rName')&&$('#rName').value.trim())||'',[galIp()?GAL.src:'',md])+lsTop(cs);
     // debajo: puntos de cada serie del temporizador (la del programa o, con luces a intervalos, el nº de verde)
     const greens=(T.lh||[]).filter(x=>x.c==='green').map(x=>x.t), serOf=s=>s.ser!=null?s.ser:(greens.length?Math.max(1,greens.filter(t=>t<=(s.tp||0)+50).length):0);
     let cur=0; if(T.mode==='mod'&&T.ms&&T.ms[T.mi]) cur=T.ms[T.mi].ser||0; else if(greens.length) cur=greens.length;
@@ -3793,6 +3806,7 @@
   $('#btnType').onclick=()=>setDetectType(S.detectType==='laser'?'holes':'laser');
   // (v29.6) el tipo de diana se elige al inicio; aquí va el autocalibrado (después se pueden arrastrar los puntos)
   $('#btnAutoCal').onclick=()=>runAutoCalib();
+  $('#qName').oninput=()=>{ $('#rName').value=$('#qName').value; try{ $('#rName').dispatchEvent(new Event('input')); }catch(e){} saveConfig(); try{ liveSumUI(); }catch(e){} };
   $('#suLocal').onclick=()=>{ $('#startup').style.display='none'; start(); };
   $('#suCam').onclick=startAsCamera;
   $('#suView').onclick=()=>{ $('#suViewBox').style.display='block'; $('#suCode').focus(); };

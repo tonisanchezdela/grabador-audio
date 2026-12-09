@@ -1918,7 +1918,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.3', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.4', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3226,8 +3226,17 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#rankBtn').onclick=()=>{ const w=RANKW=window.open('pc.html?pantalla=clasificacion','tirofijo_clasificacion','popup,width=1280,height=720');
     if(!w) say('El navegador ha bloqueado la ventana: permite las ventanas emergentes de esta página',1);
     else log('📺 Pantalla de clasificación abierta: llévala al proyector o a la tele y tócala para pantalla completa. En otro equipo de la red: http://IP-DE-ESTE-PC:1984/pc.html?pantalla=clasificacion'); };
+  // (v34.4) modalidad y periodo en curso para el cuadro: «Fuego Central · PRECISIÓN · Serie 2/6», «… · ENSAYO · DUELO», «… · PREPARACIÓN»
+  function modPer(M,ms,mi){ if(!M||!ms||!ms.length) return ''; const st=ms[Math.min(Math.max(mi|0,0),ms.length-1)]||{};
+    const nm=String(M.n||'').replace(/(^|\s)([a-záéíóúñ])(?=[a-záéíóúñ]{2})/g,(a,b,c)=>b+c.toUpperCase());
+    if(M.my) return nm+(st.ser?' · Serie '+st.ser:'');
+    if(st.l==='Preparación') return nm+' · PREPARACIÓN';
+    const L=((st.l&&st.l!=='PAUSA')?st:ms.find(x=>x.ser===st.ser&&x.l&&x.l!=='PAUSA'&&x.l!=='Preparación')||{}).l||'';
+    const m=L.match(/^\S+\s+(.*?)(?:\s*\(ensayo\))?\s*·\s*serie\s+(\S+)$/); if(!m) return nm;
+    return nm+' · '+(st.ens?'ENSAYO · '+m[1]:m[1]+' · Serie '+m[2]); }
   function pubState(){
     const g={ver:PCVER, on:GP.on, phase:GP.phase, light:lightState(), lbl:$('#hLbl').textContent, sub:$('#hSub').textContent, clk:$('#hClk').textContent,
+      per:GP.isMod&&GP.ms?modPer(MODS[GP.key],GP.ms,GP.mi):'',
       ser:GP.on?(GP.isMod&&GP.ms&&GP.ms[GP.mi]?(GP.ms[GP.mi].ser||0):(RT.mode==='alt'?Math.max(1,GP.cyc||0):0)):0,   // (v5.3) serie en curso, para el cuadro de la pantalla del puesto
       gov:[...GOVSET].filter(n=>P.some(p=>p.src.kind==='g2r'&&p.src.name===n)), rank:rankRows()};
     const ps={}; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const m=p.m, S=m.S;
