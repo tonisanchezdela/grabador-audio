@@ -40,6 +40,8 @@
   .chip.ok{background:#1f6f35; color:#d7ffe0;} .chip.cand{background:var(--gold); color:#1a1200;} .chip.mov{background:#6e4b00; color:#ffe7a8;}
   .chip.off{background:var(--accent); color:#fff;} .chip.wait{background:#30363d; color:#c9d1d9;}
   .stage{position:relative; flex:1; min-height:120px; background:#000;}
+  .acW{display:none; position:absolute; left:50%; top:8px; transform:translateX(-50%); z-index:20; background:#2a1300; border:2px solid #ff9f1a; color:#ffd8a8; padding:5px 8px; border-radius:5px; font-weight:700; font-size:13px; gap:6px; align-items:center; white-space:nowrap}
+  .acW button{font:inherit; font-size:12px; padding:3px 8px; border-radius:4px; border:1px solid #ff9f1a; background:#3d1d00; color:#fff; cursor:pointer} .acW button[data-x=fix]{background:#ff9f1a; color:#1a0d00}
   .stage video,.stage canvas{position:absolute; inset:0; width:100%; height:100%; object-fit:contain;}
   .stage canvas{pointer-events:none;}
   .flash{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.6); font-size:min(16vh,120px); font-weight:900; color:#ffd60a;
@@ -1216,6 +1218,7 @@ function create(video, overlay){
       if(late.size) elog('🚦 '+late.size+' disparo'+(late.size>1?'s':'')+' después de la luz roja (no cuenta'+(late.size>1?'n':'')+')'); }
     for(const hh of all){ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry), t=late.has(hh)?tR+1200:tI; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); }
     PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; pmTrack();
+    if(!previa && E.onSerie) setTimeout(()=>{ try{ E.onSerie(); }catch(e){} },300);   // (v5.6) comprobación de la diana
   }
   // (v32.2) aprende el tamaño de un agujero con los primeros impactos sueltos (redondos, lejos de otros) de la tirada
   function h1Learn(hh){ if(!hh||hh.pair||!(hh.ca>0)||!(hh.ar<=1.3)||!(hh.fill>=0.7)||(hh.cen>0&&hh.cen<2*HOLE_PK)) return;
@@ -1580,9 +1583,7 @@ function create(video, overlay){
     const c=ap(0,0), pts=[ap(1,0),ap(-1,0),ap(0,1),ap(0,-1)];
     return {cx:c[0], cy:c[1], R:Math.max(...pts.map(p=>Math.hypot(p[0]-c[0],p[1]-c[1])))};
   }
-  async function runAutoCalib(){
-    if(!video.videoWidth) return {ok:false, msg:'Sin imagen de la cámara.'};
-    setSize();
+  async function acBestM(){
     const vw=video.videoWidth, vh=video.videoHeight, full={x:0,y:0,w:vw,h:vh}, res=[];
     for(let f=0;f<3;f++){ res.push(acFrame(full)); await new Promise(r=>setTimeout(r,140)); }
     const ok=res.filter(x=>x.ok); if(!ok.length) return res[0];
@@ -1594,7 +1595,28 @@ function create(video, overlay){
       for(let f=0;f<3;f++){ cr.push(acFrame(rc)); await new Promise(z=>setTimeout(z,140)); }
       const ok2=cr.filter(x=>x.ok).sort((a,b)=>acScore(b)-acScore(a));
       if(ok2.length){ const g2=acRadius(ok2[0]); if(Math.hypot(g2.cx-g0.cx,g2.cy-g0.cy)<0.15*g0.R && Math.abs(g2.R/g0.R-1)<0.2) r=ok2[0]; } }
-    const W=vw, H=vh;
+    return r;
+  }
+  /* (v5.6) comprobación de la diana tras la foto de la serie: autocalibrado de prueba que NO se aplica; si los anillos ya no
+     coinciden con la diana (se ha movido más que el seguimiento) devuelve cuánto, para avisar al árbitro */
+  function acNowM(){ const vw=video.videoWidth, vh=video.videoHeight, T=trackT(), a=mapCover(0,0), b=mapCover(1,1);
+    const toV=(x,y)=>{ let p=normToScreen(x,y); if(T) p=affApply(T,p.x,p.y); return [(p.x-a.x)/(b.x-a.x)*vw,(p.y-a.y)/(b.y-a.y)*vh]; };
+    const c=toV(0,0); return {cx:c[0], cy:c[1], R:Math.max(...[[1,0],[-1,0],[0,1],[0,-1]].map(([u,v])=>{ const q=toV(u,v); return Math.hypot(q[0]-c[0],q[1]-c[1]); }))}; }
+  function acDiffM(r){ const g=acRadius(r), c=acNowM(); if(!(c.R>0)||!(g.R>0)) return null; return {mm:Math.hypot(g.cx-c.cx,g.cy-c.cy)/c.R*targetD()/2, sz:Math.abs(g.R/c.R-1), g}; }
+  const acLimM=()=>Math.max(2,0.015*targetD()/2);
+  async function acCheckM(){
+    if(S.detectType!=='holes'||S.dianaMode!=='persp'||!S.Hinv||!video.videoWidth||!setSize()) return null;
+    const r1=await acBestM(); if(!r1||!r1.ok) return null; const d1=acDiffM(r1); if(!d1||(d1.mm<=acLimM()&&d1.sz<=0.025)) return null;
+    const r2=await acBestM(); if(!r2||!r2.ok) return null; const d2=acDiffM(r2); if(!d2||!(d2.mm>acLimM()||d2.sz>0.025)) return null;
+    if(Math.hypot(d2.g.cx-d1.g.cx,d2.g.cy-d1.g.cy)/d1.g.R*targetD()/2>acLimM()/2) return null;     // dos autocalibrados que no coinciden: no se fía
+    return {mm:d2.mm, sz:d2.sz, big:d2.mm>acLimM(), r:r2}; }
+  async function acFixM(r){ if(!r) return; if(TARGETS[S.target]) r.model=S.target;   // solo la posición: el modelo de diana no cambia en plena tirada
+    await runAutoCalib(r); await fxSleep(900); if(PM.on){ try{ const A=await fxStart(true,true); if(A){ PM.A=A; pmTrack(); } }catch(e){} } }
+  async function runAutoCalib(rIn){
+    if(!video.videoWidth) return {ok:false, msg:'Sin imagen de la cámara.'};
+    setSize();
+    const r=rIn||await acBestM(); if(!r||!r.ok) return r||{ok:false,msg:'No se encuentra la diana.'};
+    const vw=video.videoWidth, vh=video.videoHeight, W=vw, H=vh;
     // (v25.8) solo se ajusta la POSICIÓN de la diana: modelo, anillos, diámetro del anillo 1, calibre y demás ajustes se conservan
     const detName=r.model==='custom'?'diana de '+r.n+' anillos':TARGETS[r.model].name;
     const myName=TARGETS[S.target]?TARGETS[S.target].name:'personalizada de '+S.rings+' anillos';
@@ -1707,7 +1729,7 @@ function create(video, overlay){
   function setRings(n){ n=Math.max(5,Math.min(10,Math.round(+n)||10)); if(S.rings===n) return; S.rings=n; rescoreAll(); resetHoles(); }
 
   Object.assign(E,{ perspCss, perspNear, perspNudge, perspNext, perspRot, perspClear, perspInfo, perspDefault, PNAME, setRings, adjust:false, uz:1,
-    parseCal, step, status, totals, save, load, setTarget, setModal, setDetect, setAroCal, targetCenterVid, targetD, autoCalib:runAutoCalib, ringRadii, scoreShot, scoreWith, minR,
+    parseCal, step, status, totals, save, load, setTarget, setModal, setDetect, setAroCal, targetCenterVid, targetD, autoCalib:runAutoCalib, acCheck:acCheckM, acFix:acFixM, ringRadii, scoreShot, scoreWith, minR,
     clear(){ pmStop(); S.shots=[]; HD.recent=[]; resetHoles(); ASK.evt=null; ASK.okOff=null; FX.A=null; FX.res=null; FX.sug=[]; FX.msg=''; S.phase='idle'; }, addZero,
     // sesión: «running» mientras se tira; «review» al terminar (números, recuperados y dudosos a la vista)
     async sessionStart(){ S.phase='running'; HD.cands=[]; HD.recent=[]; E.lastMov=0; FX.res=null; FX.sug=[]; FX.A=null;
@@ -1922,7 +1944,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.5', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.6', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2049,6 +2071,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     p.m.onShot=sh=>onShot(p,sh);
     p.m.light=()=>p.inProg && RT.serFoto!==false && (GP.isMod||RT.mode==='alt'||RT.mode==='down') ? lightState() : null;   // (v3.8) conteo por series (programas con luz roja)
     p.m.redLeft=redLeftG;
+    p.m.onSerie=()=>acQueue(p);
     p.m.serNeed=t=>{ if(!GP.isMod||!GP.ms) return 0; const L=lightAt(t), st=GP.ms[L.i]; return st&&st.c==='green'&&st.n ? Math.max(0,st.n-((p.cnt&&p.cnt[L.i])||0)) : 0; };   // (v4.5) disparos que faltan en la serie
     p.m.photoGap=()=>(!p.inProg || (!GP.isMod && (RT.mode==='up'||RT.mode==='beep'))) ? 5000 : 0;   // (v3.9) cronómetro: foto cada 5 s
     p.m.onLog=t=>log(p.label+': '+t);                          // (v3.1) registro del modo foto y del análisis
@@ -2124,6 +2147,19 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function removePuesto(p){ clearInterval(p.ledT); if(p.inProg){ p.inProg=false; } recStop(p); closeMedia(p); p.el.remove(); P.splice(P.indexOf(p),1); renumber(); layout(); saveList(); }
   function renumber(){ P.forEach((p,i)=>{ p.n=i+1; p.el.querySelector('.pn').textContent='Puesto '+(i+1); }); }
   function saveList(){ LS('pc_cams', JSON.stringify(P.filter(p=>p.src.kind==='cam').map(p=>p.src))); }
+  // (v5.6) tras la foto de la serie, de uno en uno (no carga el PC): ¿los anillos siguen sobre la diana?
+  let ACQ=Promise.resolve();
+  function acQueue(p){ if(p.acBusy || (p.acLast && performance.now()-p.acLast<15000)) return; p.acBusy=true;
+    ACQ=ACQ.then(async()=>{ try{
+      const left=redLeftG(); if(!GP.on || GP.phase!=='running' || (left!=null && left<5000)) return;   // que acabe antes del verde
+      p.acLast=performance.now(); const d=await p.m.acCheck(); if(!d || !GP.on) return;
+      acWarn(p,d); log('⚠ '+(p.shooter||p.label)+': la diana se ha movido '+(d.big?(d.mm.toFixed(1).replace('.',',')+' mm'):'(tamaño '+Math.round(d.sz*100)+' %)'));
+    }catch(e){} finally{ p.acBusy=false; } }); }
+  function acWarn(p,d){ let w=p.el.querySelector('.acW'); if(!w){ w=document.createElement('div'); w.className='acW'; p.stage.appendChild(w); }
+    w.innerHTML='<span>⚠ Diana movida '+(d.big?d.mm.toFixed(1).replace('.',',')+' mm':'(tamaño '+Math.round(d.sz*100)+' %)')+'</span><button data-x="fix">🎯 Recolocar</button><button data-x="no">✕</button>';
+    w.style.display='flex'; p.acR=d.r; beepG(660,0.25,0.5);
+    w.querySelector('[data-x=fix]').onclick=async e=>{ e.stopPropagation(); w.style.display='none'; const r=p.acR; p.acR=null; await p.m.acFix(r); persist(p); paint(p); msg(p,'🎯 Diana recolocada'); setTimeout(()=>msg(p,''),3000); };
+    w.querySelector('[data-x=no]').onclick=e=>{ e.stopPropagation(); w.style.display='none'; p.acR=null; }; }
   function msg(p,t){ p.msgTxt=t; const m=p.el.querySelector('.msg'); m.textContent=t; m.classList.toggle('show',!!t); }
 
   function qSelSet(sel, inp, v){ const o=[...sel.options].find(o=>o.value!=='otro'&&Math.abs(+o.value-v)<0.01);

@@ -131,7 +131,11 @@
     border:1px solid var(--line); padding:6px 10px; border-radius:20px;
     font-size:12px; color:var(--muted); backdrop-filter:blur(4px);}
   .pill b{color:var(--txt);}
-  #stage > .pill{max-width:calc(58% - 14px);}   /* (v34.5) no tapa «Diana lista» */
+  #stage > .pill{max-width:calc(58% - 14px);}
+  #acWarn{display:none; position:absolute; left:50%; top:64px; transform:translateX(-50%); z-index:30; background:#2a1300; border:2px solid #ff9f1a; color:#ffd8a8;
+    padding:8px 10px; border-radius:6px; font-size:14px; font-weight:700; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; max-width:calc(100% - 20px); box-shadow:0 4px 18px rgba(0,0,0,.6)}
+  #acWarn button{font:inherit; font-size:13px; padding:6px 10px; border-radius:5px; border:1px solid #ff9f1a; background:#3d1d00; color:#fff; cursor:pointer}
+  #acWarn #acFix{background:#ff9f1a; color:#1a0d00}   /* (v34.5) no tapa «Diana lista» */
 
   /* temporizador superpuesto */
   /* (v27.5) puesto gobernado por el PC central de la galería: la app solo muestra, sin controles */
@@ -473,6 +477,7 @@
     <div id="linkLost"><b>⚠ SIN SEÑAL DEL MÓVIL-CÁMARA</b><span id="llTxt">La imagen está congelada. Reconectando…</span>
       <button class="btn primary" id="llRetry">Reconectar ahora</button></div>
     <div class="pill" id="pill">Pulsa <b>Iniciar</b></div>
+    <div id="acWarn"><span id="acWTxt"></span><button id="acFix">🎯 Recolocar</button><button id="acIgn">✕ Ignorar</button></div>
     <div class="scoreflash" id="flash"></div>
     <div id="tapHint">Pulsa MENÚ para ver los controles</div>
 
@@ -993,7 +998,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.5', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.6', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2492,8 +2497,37 @@
     for(const hh of ok.concat(weak)){ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,late.has(hh)?tR+1200:tI); const o=S.shots[S.shots.length-1]; if(o) o.ph=1; diagLog('serie'); }
     PM.A=Object.assign({},PM.A,{g:B, Wc:affMul(PM.A.Wc||AFF_I,Wm)}); PM.tPrev=tp; pmTrack();
     const nOk=S.shots.filter(s=>!s.late).length;
+    if(!previa) setTimeout(()=>acCheck().catch(()=>{}),300);   // (v34.6)
     if(!previa){ const pl=$('#pill'); pl.style.display='block'; pl.textContent='🚦 Serie: '+ok.concat(weak).length+' impacto'+(ok.concat(weak).length===1?'':'s')+' · '+nOk+' contados en total'; setTimeout(()=>{ if(pl.textContent.startsWith('🚦')) pl.style.display='none'; },4000); }
   }
+  /* (v34.6) comprobación de la diana tras la foto de la serie (en rojo o en PAUSA): un autocalibrado de prueba que NO se aplica.
+     Si los anillos ya no coinciden con la diana (se ha movido más que el seguimiento), aviso para que el árbitro la recoloque. */
+  const ACK={busy:false, r:null, last:0};
+  function acNow(){ const vw=video.videoWidth, vh=video.videoHeight, T=trackT();
+    const toV=(a,b)=>{ let p=normToScreen(a,b); if(T) p=affApply(T,p.x,p.y); const u=unmapCover(p.x,p.y); return [u.x*vw,u.y*vh]; };
+    const c=toV(0,0); return {cx:c[0], cy:c[1], R:Math.max(...[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>{ const q=toV(a,b); return Math.hypot(q[0]-c[0],q[1]-c[1]); }))}; }
+  function acDiff(r){ const g=acRadius(r), c=acNow(); if(!(c.R>0)||!(g.R>0)) return null;
+    return {mm:Math.hypot(g.cx-c.cx,g.cy-c.cy)/c.R*targetD()/2, sz:Math.abs(g.R/c.R-1), g}; }
+  const acLim=()=>Math.max(2,0.015*targetD()/2);                  // mm: 2 mm o el 1,5 % del radio del anillo 1 (3,75 mm en la de 25 m)
+  async function acCheck(){
+    if(ACK.busy || GOV || S.detectType!=='holes' || S.dianaMode!=='persp' || !S.Hinv || !video.videoWidth || S.phase!=='running') return;
+    const left=redLeft(); if(left!=null && left<4000) return;       // que acabe antes del verde
+    if(ACK.last && performance.now()-ACK.last<15000) return; ACK.busy=true; ACK.last=performance.now();
+    try{
+      const r1=await acBest(); if(!r1||!r1.ok) return; const d1=acDiff(r1); if(!d1) return;
+      if(d1.mm<=acLim() && d1.sz<=0.025) return;                     // coincide: nada
+      const r2=await acBest(); if(!r2||!r2.ok) return; const d2=acDiff(r2); if(!d2) return;   // se confirma con otra
+      if(!(d2.mm>acLim()||d2.sz>0.025) || Math.hypot(d2.g.cx-d1.g.cx,d2.g.cy-d1.g.cy)/d1.g.R*targetD()/2>acLim()/2) return;   // dos autocalibrados que no coinciden: no se fía
+      if(S.phase!=='running') return;
+      ACK.r=r2; $('#acWTxt').textContent='⚠ La diana se ha movido '+(d2.mm>acLim()?f1(d2.mm)+' mm':'(tamaño '+Math.round(d2.sz*100)+' %)')+': revisa los anillos';
+      $('#acWarn').style.display='flex'; beep(660,0.25,0.5); setTimeout(()=>beep(660,0.25,0.5),320);
+    } finally { ACK.busy=false; }
+  }
+  async function acFix(){ const r=ACK.r; ACK.r=null; $('#acWarn').style.display='none'; if(!r) return;
+    if(TARGETS[S.target]) r.model=S.target;                          // solo la posición: el modelo de diana no cambia en plena tirada
+    acApply(r,true,t=>{ const pl=$('#pill'); pl.style.display='block'; pl.textContent=t; });
+    await fxSleep(900); if(PM.on){ try{ const A=await fxStart(true,true); if(A){ PM.A=A; pmTrack(); } }catch(e){} } }
+  $('#acFix').onclick=()=>acFix(); $('#acIgn').onclick=()=>{ ACK.r=null; $('#acWarn').style.display='none'; };
   // (v31.7) de los agujeros de la serie, los que NO estaban en el vídeo 0,8 s después del rojo: disparados con la luz roja
   async function serLate(hs, vr, tol){ const L=new Set(); if(!vr||!hs.length) return L;
     let Pv=null; try{ Pv=await fxVideoAvg(); }catch(e){} if(!Pv) return L;
