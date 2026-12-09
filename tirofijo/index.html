@@ -998,7 +998,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v35.0', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v35.1', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -4466,6 +4466,10 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   // el botón se marca cuando el menú está oculto
   function syncMenuBtn(){ $('#btnMenu').classList.toggle('off', $('#stage').classList.contains('controls-hidden')); }
   new MutationObserver(syncMenuBtn).observe($('#stage'),{attributes:true, attributeFilter:['class']});
+  // (v35.1) Toni: al pasar del inicio a la imagen, el menú de abajo se oculta; se saca con MENÚ cuando haga falta
+  { let suWas=getComputedStyle($('#startup')).display!=='none';
+    new MutationObserver(()=>{ const vis=getComputedStyle($('#startup')).display!=='none';
+      if(suWas && !vis && !GOV) $('#stage').classList.add('controls-hidden'); suWas=vis; }).observe($('#startup'),{attributes:true, attributeFilter:['style','class']}); }
 
   $('#calAdjust').onclick=()=>openAdjust('calib');
   $('#pAdjust').onclick=()=>openAdjust('persp');
