@@ -20,6 +20,8 @@
   button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
   button.go{background:#238636; border-color:#2ea043; color:#fff;}
   .cfg{display:flex; flex-wrap:wrap; gap:8px 10px; align-items:end; padding:10px 16px; border-bottom:1px solid var(--line);}
+  .calEach{flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; font-size:12px} .calEach:empty{display:none} .calEach > b{font-size:11px; color:var(--muted); font-weight:400; text-transform:uppercase; letter-spacing:.5px}
+  .calEach span{display:inline-flex; gap:5px; align-items:center} .calEach select{padding:3px 4px} .calEach select.own{border-color:var(--gold,#e0a526); color:var(--gold,#e0a526)}
   .cfg label{display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px;}
   .cfg.hide{display:none;}
   #state{color:var(--muted); font-size:13px; align-self:center;}
@@ -257,6 +259,7 @@
   </fieldset>
   <label>Diámetro anillo 1 (todos)<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del anillo 1" style="display:none; width:120px"></label>
   <label>Calibre (todos)<select class="cCal"></select><input type="number" class="cCalMm" placeholder="mm o pulgadas" style="display:none; width:120px"></label>
+  <div class="calEach"></div>
   <label>Cuenta previa (s)<input id="pLead" type="number" min="0" max="30" style="width:70px"></label>
   <label class="chk"><input type="checkbox" id="pSound"> 🔊 Pitidos</label>
   <button id="pOk">✓ Aceptar</button>
@@ -273,6 +276,7 @@
   <b style="align-self:center">▶ Comenzar todos · iguales para todos los puestos:</b>
   <label>Diámetro anillo 1<select class="cAro"></select><input type="number" class="cAroMm" placeholder="mm del anillo 1" style="display:none; width:120px"></label>
   <label>Calibre<select class="cCal"></select><input type="number" class="cCalMm" placeholder="mm o pulgadas" style="display:none; width:120px"></label>
+  <div class="calEach"></div>
   <label>Tiempo (min · 0 = sin límite)<input type="number" id="allMin" min="0" step="0.5" style="width:90px"></label>
   <button id="allCancel">✕ Cancelar</button>
   <button class="go" id="allGo">▶ Comenzar</button>
@@ -416,7 +420,7 @@ function create(video, overlay){
   const work=document.createElement('canvas');
   const wctx=work.getContext('2d',{willReadFrequently:true});
   const S={
-    running:true, fireMode:'auto', dianaMode:'standard', detectType:'laser',
+    running:true, fireMode:'auto', dianaMode:'standard', detectType:'holes',
     thr:160, minpx:4, cooldown:0.5, rings:10, radiusPct:42, realmm:500,
     fit:'contain', ringColor:'#ff2bd6', ringW:1.2, minRing:1, scoreRule:'edge', bestOf:0, shotLimit:0, modal:'issf',
     holeThr:45, minHole:6, maxHole:400, confirm:3, roundMax:2.6, laserMax:1.0, holeSens:5, caliber:9, target:'p25', gun:'pistol',
@@ -1918,7 +1922,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.4', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.5', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2034,14 +2038,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       :'Sin enlace de foto: añade «'+p.src.name+' foto» en go2rtc.yaml para analizar con la foto de la cámara.')); }
   /* ---------- puestos ---------- */
   function cfgKey(p){ return 'tirofijo_pc_'+p.key; }
-  function persist(p){ try{ LS(cfgKey(p), JSON.stringify({m:p.m.save(), shooter:p.shooter||''})); }catch(e){} }
+  function persist(p){ try{ LS(cfgKey(p), JSON.stringify({m:p.m.save(), shooter:p.shooter||'', calOwn:p.calOwn||0})); }catch(e){} }
   function addPuesto(src, label){
     const key=src.kind==='g2r' ? 'g2r:'+src.name : 'cam:'+(src.label||src.deviceId);
     if(P.some(p=>p.key===key)) return;
     const el=$('#tileTpl').content.firstElementChild.cloneNode(true);
     const p={id:++seq, key, src, label:label||src.name, el, video:el.querySelector('video'), canvas:el.querySelector('canvas'), stage:el.querySelector('.stage')};
     p.m=TirofijoMotor.create(p.video, p.canvas);
-    try{ const o=JSON.parse(LS(cfgKey(p))||'null'); if(o){ p.m.load(o.m); p.shooter=o.shooter||''; } }catch(e){}
+    try{ const o=JSON.parse(LS(cfgKey(p))||'null'); if(o){ p.m.load(o.m); p.shooter=o.shooter||''; p.calOwn=+o.calOwn||0; } }catch(e){}
     p.m.onShot=sh=>onShot(p,sh);
     p.m.light=()=>p.inProg && RT.serFoto!==false && (GP.isMod||RT.mode==='alt'||RT.mode==='down') ? lightState() : null;   // (v3.8) conteo por series (programas con luz roja)
     p.m.redLeft=redLeftG;
@@ -2871,12 +2875,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(p.adjOn) adjUI(p); }
   /* (v1.8) ajustes comunes: lo que se cambia en un puesto pasa a todos, menos la colocación de la diana (persp) y la cámara */
   const syncOn=()=>LS('pc_sync')!=='0';
-  function syncFrom(p){ if(!syncOn()) return; const A=p.m.S;
+  function syncFrom(p){ if(!syncOn()) return; const A=p.m.S, calA=p.calOwn>0?0:+A.caliber;   // (v5.5) el calibre propio de un puesto no se reparte
     P.forEach(q=>{ if(q===p||q.inProg) return; const m=q.m, B=m.S;
       if(B.target!==A.target) m.setTarget(A.target);
       if(B.modal!==A.modal) m.setModal(A.modal);
       if(!TARGETS[A.target]) m.setRings(A.rings);
-      m.setAroCal(+A.realmm||m.targetD(), +A.caliber||B.caliber);
+      m.setAroCal(+A.realmm||m.targetD(), q.calOwn>0?q.calOwn:(calA||B.caliber));
       if(B.detectType!==A.detectType) m.setDetect(A.detectType);
       ['holeSens','countOut','askShot','fxOn','dblK'].forEach(k=>{ B[k]=A[k]; });
       if(!A.askShot) askClose(q);
@@ -2915,13 +2919,20 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   const pCal=v=>{ v=+v; return v>0&&v<1.5 ? Math.round(v*25.4*100)/100 : v; };
   function commonFill(box){ let o=null; try{ o=JSON.parse(LS('pc_common')||'null'); }catch(e){}
     if(!o){ const p=P[0]; o=p?{aro:p.m.targetD(), cal:+p.m.S.caliber||4.5}:{aro:155.5, cal:4.5}; }
-    qSelSet(box.querySelector('.cAro'),box.querySelector('.cAroMm'),o.aro); qSelSet(box.querySelector('.cCal'),box.querySelector('.cCalMm'),o.cal); }
+    qSelSet(box.querySelector('.cAro'),box.querySelector('.cAroMm'),o.aro); qSelSet(box.querySelector('.cCal'),box.querySelector('.cCalMm'),o.cal); calEachFill(box); }
+  // (v5.5) calibre por puesto: por defecto el de todos; se puede cambiar alguno (lo guarda el puesto hasta volver a «= todos»)
+  function calEachFill(box){ const el=box.querySelector('.calEach'); if(!el) return; if(P.length<2){ el.innerHTML=''; return; }
+    const ops=[...$('#tileTpl').content.querySelector('.qCal').options].filter(o=>o.value!=='otro'), e=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    el.innerHTML='<b>Calibre de cada puesto</b>'+P.map((p,i)=>{ const own=+p.calOwn||0, has=ops.some(o=>Math.abs(+o.value-own)<0.001);
+      return '<span>'+e(p.label||('Puesto '+p.n))+(p.shooter?' · '+e(p.shooter):'')+' <select data-i="'+i+'"'+(own?' class="own"':'')+'><option value="">= todos</option>'+
+        ops.map(o=>'<option value="'+o.value+'"'+(own&&Math.abs(+o.value-own)<0.001?' selected':'')+'>'+e(o.textContent)+'</option>').join('')+(own&&!has?'<option value="'+own+'" selected>'+own+' mm</option>':'')+'</select></span>'; }).join('');
+    el.querySelectorAll('select').forEach(sl=>sl.onchange=()=>{ const p=P[+sl.dataset.i]; if(!p) return; p.calOwn=+sl.value||0; sl.classList.toggle('own',p.calOwn>0); persist(p); }); }
   function commonRead(box){ const sa=box.querySelector('.cAro'), sc=box.querySelector('.cCal');
     const aro=sa.value==='otro'?+box.querySelector('.cAroMm').value:+sa.value, cal=sc.value==='otro'?pCal(box.querySelector('.cCalMm').value):+sc.value;
     if(!(aro>5)) return {err:'Indica el diámetro del anillo 1 en mm'}; if(!(cal>0.5)) return {err:'Indica el calibre'};
     LS('pc_common',JSON.stringify({aro,cal})); return {aro,cal}; }
   // pone anillo 1 y calibre en todos los puestos con imagen y los deja confirmados
-  function commonApply(v){ P.forEach(p=>{ if(p.inProg) return; p.m.setAroCal(v.aro,v.cal); preFill(p); p.preOk=true; p.el.classList.remove('needPre'); persist(p); paint(p); }); }
+  function commonApply(v){ P.forEach(p=>{ if(p.inProg) return; p.m.setAroCal(v.aro,p.calOwn>0?p.calOwn:v.cal); preFill(p); p.preOk=true; p.el.classList.remove('needPre'); persist(p); paint(p); }); }
   $('#allArm').onclick=()=>{ const b=$('#allP'); if(b.classList.contains('hide')){ commonFill(b); $('#allMin').value=LS('pc_allMin')||'0'; $('#allMsg').textContent=''; } b.classList.toggle('hide'); };
   $('#allCancel').onclick=()=>$('#allP').classList.add('hide');
   $('#allGo').onclick=()=>{
