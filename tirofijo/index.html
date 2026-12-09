@@ -998,7 +998,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.6', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.7', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2634,7 +2634,11 @@
     const R=computeRoi(); if(!R) return null;
     const key=[R.x0,R.y0,R.bw,R.bh,R.w,R.h,S.insideOnly,S.dianaMode,S.countOut].join(',');
     if(key!==HD.key){                                                   // cambió la geometría: rehace la máscara de diana
+      // (v34.7) si solo se ha rehecho la referencia (misma calibración y mismo recorte) se conserva el seguimiento: los impactos
+      // siguen sobre sus agujeros aunque la diana se haya ido moviendo durante la tirada (antes, al acabar, volvían a su sitio inicial)
+      const sig=JSON.stringify(S.persp||null)+'|'+S.dianaMode+'|'+S.W+'x'+S.H, keepA=(HD.R&&HD.calSig===sig&&HD.curA&&HD.R.x0===R.x0&&HD.R.y0===R.y0&&HD.R.w===R.w&&HD.R.h===R.h&&HD.R.bw===R.bw&&HD.R.bh===R.bh)?HD.curA:null;
       HD.key=key; HD.R=R; HD.lastOff={x:0,y:0}; HD.curA=AFF_I; HD.baseA=AFF_I; HD.base=null; HD.avg=null; HD.prevHalf=null; HD.stableSince=0; HD.cands=[];
+      HD.calSig=sig; if(keepA){ HD.curA=keepA; const c0=affApply(keepA,R.w/2,R.h/2); HD.lastOff={x:R.w/2-c0.x, y:R.h/2-c0.y}; }
       const lim=1.04, limD=(S.countOut!==false)?1.27:1.04, ins=new Uint8Array(R.w*R.h), insD=new Uint8Array(R.w*R.h), dr=new Float32Array(R.w*R.h);
       for(let y=0;y<R.h;y++)for(let x=0;x<R.w;x++){ const p=roiToScreen(R,x+0.5,y+0.5), d=normFromScreen(p.x,p.y).dRel, i=y*R.w+x;
         dr[i]=d; if(d<=lim) ins[i]=1; if(d<=limD) insD[i]=1; }
@@ -2986,7 +2990,7 @@
     const m=L.match(/^\S+\s+(.*?)(?:\s*\(ensayo\))?\s*·\s*serie\s+(\S+)$/); if(!m) return nm;
     return nm+' · '+(st.ens?'ENSAYO · '+m[1]:m[1]+' · Serie '+m[2]); }
   // (v34.4) línea de arriba del cuadro: tirador (vacío si no se ha puesto), puesto y modalidad/serie
-  function lsWho(name,parts){ parts=parts.filter(Boolean); return '<div class="ls-who"><b>'+esc(name||'')+'</b>'+(name&&parts.length?' · ':'')+parts.map(esc).join(' · ')+'</div>'; }
+  function lsWho(name,parts){ parts=parts.filter(Boolean); if(!name&&!parts.length) return ''; return '<div class="ls-who"><b>'+esc(name||'')+'</b>'+(name&&parts.length?' · ':'')+parts.map(esc).join(' · ')+'</div>'; }
   // (v34.3) pantalla del puesto gobernada por el máster (modo competición): tirador, puesto, modalidad/serie, total, anillos y series
   function govSum(box){ const x=GOV.x, g=GOV.g||{}; box.style.display=x?'block':'none'; if(!x) return;
     const cs=counted(), md=g.per||(x.mod?(x.mod.name||x.mod.key||''):'')||(g.on?g.lbl:'');
@@ -3762,7 +3766,7 @@
         try{ const o=PM.serOpen; PM.serOpen=null; if(o&&PM.A){ PM.on=true; const tR=performance.now(); await serShot((o.tG+tR)/2,false,tR,null); } }catch(e){}
         PM.on=false; PM.stopSer=false; finalizarSesion(); FIN_SER=false; })();
       return; }
-    puestoSave();
+    puestoSave(); $('#acWarn').style.display='none'; ACK.r=null;   // (v34.7) el aviso de diana movida es para la tirada
     clearTick(); S.phase='review'; modBtn();             // revisión antes del informe: añadir o borrar impactos
     S.showDots=true; ringsUI();                           // en la revisión hacen falta los impactos
     if(VF.on) video.pause();

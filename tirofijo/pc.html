@@ -1268,7 +1268,11 @@ function create(video, overlay){
     const R=computeRoi(); if(!R) return null;
     const key=[R.x0,R.y0,R.bw,R.bh,R.w,R.h,S.insideOnly,S.dianaMode,S.countOut].join(',');
     if(key!==HD.key){                                                   // cambió la geometría: rehace la máscara de diana
+      // (v34.7) si solo se ha rehecho la referencia (misma calibración y mismo recorte) se conserva el seguimiento: los impactos
+      // siguen sobre sus agujeros aunque la diana se haya ido moviendo durante la tirada (antes, al acabar, volvían a su sitio inicial)
+      const sig=JSON.stringify(S.persp||null)+'|'+S.dianaMode+'|'+S.W+'x'+S.H, keepA=(HD.R&&HD.calSig===sig&&HD.curA&&HD.R.x0===R.x0&&HD.R.y0===R.y0&&HD.R.w===R.w&&HD.R.h===R.h&&HD.R.bw===R.bw&&HD.R.bh===R.bh)?HD.curA:null;
       HD.key=key; HD.R=R; HD.lastOff={x:0,y:0}; HD.curA=AFF_I; HD.baseA=AFF_I; HD.base=null; HD.avg=null; HD.prevHalf=null; HD.stableSince=0; HD.cands=[];
+      HD.calSig=sig; if(keepA){ HD.curA=keepA; const c0=affApply(keepA,R.w/2,R.h/2); HD.lastOff={x:R.w/2-c0.x, y:R.h/2-c0.y}; }
       const lim=1.04, limD=(S.countOut!==false)?1.27:1.04, ins=new Uint8Array(R.w*R.h), insD=new Uint8Array(R.w*R.h), dr=new Float32Array(R.w*R.h);
       for(let y=0;y<R.h;y++)for(let x=0;x<R.w;x++){ const p=roiToScreen(R,x+0.5,y+0.5), d=normFromScreen(p.x,p.y).dRel, i=y*R.w+x;
         dr[i]=d; if(d<=lim) ins[i]=1; if(d<=limD) insD[i]=1; }
@@ -1944,7 +1948,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.6', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.7', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2368,6 +2372,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // fin: análisis final de cada puesto (foto) y después se guarda la grabación con el resultado
   function endProgram(){
     if(!GP.on||GP.ending) return; clearTickG(); const parts=progParts();
+    P.forEach(q=>{ const w=q.el.querySelector('.acW'); if(w) w.style.display='none'; q.acR=null; });   // (v5.7) el aviso de diana movida es para la tirada
     const open=parts.filter(p=>p.m.pm&&p.m.pm.on&&p.m.pm.ser&&p.m.pm.serOpen);      // (v4.2) series a medias: su foto antes de cerrar
     if(open.length){ GP.ending=true; log('📸 Foto de la serie en curso antes de terminar…'); Promise.all(open.map(p=>p.m.serClose().catch(()=>{}))).then(()=>{ GP.ending=false; endProgram(); }); return; }
     GP.on=false; GP.phase='done'; beepG(880,0.15); setTimeout(()=>beepG(880,0.15),180); setTimeout(()=>beepG(1200,0.3),380);
