@@ -131,6 +131,7 @@
     border:1px solid var(--line); padding:6px 10px; border-radius:20px;
     font-size:12px; color:var(--muted); backdrop-filter:blur(4px);}
   .pill b{color:var(--txt);}
+  #stage > .pill{max-width:calc(58% - 14px);}   /* (v34.5) no tapa «Diana lista» */
 
   /* temporizador superpuesto */
   /* (v27.5) puesto gobernado por el PC central de la galería: la app solo muestra, sin controles */
@@ -992,7 +993,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.4', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.5', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -4160,10 +4161,10 @@ function autoCalib(rgba, W, H, TARGETS, pref){
       dHint=' · cambiada de '+was+' a la que se ve'; }
     else if(r.model===S.target) S.tgLock=TARGETS[S.target]?S.target:null;
     else dHint=' · parece '+detName+'; se mantiene tu configuración';
-    const name='Diana colocada ('+(TARGETS[S.target]?TARGETS[S.target].name:myName)+' · anillo 1 '+f1(targetD())+' mm · calibre '+f1(S.caliber)+' mm)';
-    if(quick){ const m='🎯 '+name+dHint; say(m+'. Enfocando al centro…'); setTimeout(async()=>{ await camFocus('center'); if(!QF.pend) qMsg(m+' · '+$('#qT').textContent); },300); return; }
+    const name='Diana colocada · '+f1(targetD())+' mm · cal. '+f1(S.caliber)+' mm';   // (v34.5) mensaje corto
+    if(quick){ const m='🎯 '+name+dHint; say(m+'. Enfocando…'); setTimeout(async()=>{ await camFocus('center'); if(!QF.pend) qMsg(m+' · '+$('#qT').textContent); },300); return; }
     openAdjust('persp'); setTimeout(()=>camFocus('center').catch(()=>{}),300);
-    say('🎯 '+name+dHint+'. Comprueba que los anillos de puntuación coinciden y pulsa Hecho.');
+    say('🎯 '+name+dHint+'. Revisa los anillos y pulsa Hecho.');
   }
   $('#autoCal').onclick=()=>{ document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open')); setTimeout(runAutoCalib,150); };
 
