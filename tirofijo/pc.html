@@ -1202,7 +1202,13 @@ function create(video, overlay){
     if(!res){ elog('foto de la serie: no se parece a la anterior (¿diana tapada o movida?) → referencia nueva'); const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } return; }
     const hs=[]; res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
     const tol=Math.max(2.5*bulletR(),0.06)*0.6, isW=hh=>hh.cen>0&&hh.cen<2*HOLE_PK, tolW=Math.max(2.5*bulletR(),0.06,FX.h1>0?2.2*Math.sqrt(FX.h1/Math.PI):0);   // (v4.9) flojo pegado a uno contado: el mismo agujero
-    const nw=hs.filter(hh=>!S.shots.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<(isW(hh)?tolW:Math.max(1.0*bulletR(),0.025))));
+    // (v5.8) lo que APARECE pegado a un impacto ya contado, con forma de trozo de impacto (0,3–0,95 de la plantilla de un agujero
+    // suelto) y desplazado de su centro, es otro disparo montado sobre él (nadie toca la diana)
+    const d1n=FX.h1>0?2*Math.sqrt(FX.h1/Math.PI):0, dS=(o,hh)=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry);
+    const ovOK=hh=>{ if(previa||!(d1n>0)||!(hh.ca>0)||!S.shots.length) return false; const ra=hh.ca/FX.h1, dmin=Math.min(...S.shots.map(o=>dS(o,hh)));
+      return dmin>=0.45*d1n && dmin>=Math.max(1.0*bulletR(),0.025) && ra>=0.3 && ra<=0.95; };
+    const nw=hs.filter(hh=>{ if(!S.shots.some(o=>dS(o,hh)<(isW(hh)?tolW:Math.max(1.0*bulletR(),0.025)))) return true;
+      if(isW(hh) && ovOK(hh)){ hh.ov=true; return true; } return false; });
     const ok=nw.filter(hh=>!isW(hh)).sort((a,b)=>(b.cen||0)-(a.cen||0)); let weak=previa?[]:nw.filter(isW).filter(hh=>(hh.cen||0)>=20).sort((a,b)=>(b.cen||0)-(a.cen||0));   // (v5.1) los más claros primero; un cambio muy flojo no es un agujero
     const left=E.redLeft?E.redLeft():null;
     if(weak.length && E.light && E.light()!=='green' && (left==null || left>PM.capMs+500)){      // débiles: un agujero de verdad no cambia de una foto a otra
@@ -1948,7 +1954,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.7', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.8', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
