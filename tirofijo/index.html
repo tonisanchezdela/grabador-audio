@@ -134,9 +134,11 @@
 
   /* temporizador superpuesto */
   /* (v27.5) puesto gobernado por el PC central de la galería: la app solo muestra, sin controles */
-  body.gov #btnMenu, body.gov #btnComp, body.gov #hud, body.gov #quickBar, body.gov #camCtrl, body.gov #tapHint, body.gov #zoomHint,
+  body.gov #btnMenu, body.gov #btnComp, body.gov #hud > :not(#liveSum), body.gov #quickBar, body.gov #camCtrl, body.gov #tapHint, body.gov #zoomHint,
   body.gov #askShot, body.gov #holeStatus, body.gov #adjustBar, body.gov #recDot{display:none !important;}
   #govSt{display:none; position:absolute; right:10px; bottom:10px; z-index:7; font-size:12px; padding:4px 10px; border-radius:20px; background:rgba(16,19,13,.8); border:1px solid var(--line); color:#3fb950; pointer-events:none;}
+  body.gov #hud{display:block !important; background:none; padding-bottom:40px} body.gov #liveSum{font-size:17px}
+  #liveSum .ls-who{font-size:17px; color:#d9d2ad; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid #333} #liveSum .ls-who b{color:#fff; font-size:20px}
   body.gov #govSt{display:block;} #govSt.err{color:#f85149; border-color:#f85149;}
   #timerHud{position:absolute; top:8px; left:10px;
     background:rgba(16,19,13,.55); border:1px solid var(--line); border-radius:11px;
@@ -989,7 +991,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.2', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.3', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1649,7 +1651,7 @@
     if(c.center) S.center=govFrame(c.center); if(c.edge) S.edge=govFrame(c.edge);
     S.showRings=false; GOV.geo=[video.videoWidth,video.videoHeight,S.W,S.H].join(); buildPersp(); }
   function govApply(d){
-    const x=d.p, g=d.g||{};
+    const x=d.p, g=d.g||{}; GOV.x=x||null; GOV.g=g;
     if(x){
       const cj=JSON.stringify(x.cfg||{}); if(cj!==GOV.cfg){ GOV.cfg=cj; GOV.cfgO=x.cfg||{}; applySnapshot({S:GOV.cfgO}); govGeom(); }
       else if(GOV.geo!==[video.videoWidth,video.videoHeight,S.W,S.H].join()) govGeom();   // giro de pantalla o vídeo nuevo
@@ -1658,9 +1660,8 @@
       S.phase=x.phase==='review'?'review':(x.armed?'running':'ready');
       renderStats();
       if(n0>=0 && sh.length>n0){ const s1=sh[sh.length-1]; flashScore(s1.late?'✕':(INTS()?s1.ring:f1(s1.dec))); if(navigator.vibrate) navigator.vibrate(60); }
-      const who=(x.shooter?x.shooter+' · ':'')+GOV.src, m=x.msg||'';
-      $('#pill').style.display='block';
-      $('#pill').innerHTML=esc(who)+(x.mod&&x.mod.key?' · '+esc(x.mod.key):'')+(m?'<br>'+esc(m):(x.phase==='review'?'<br>Revisión de impactos':x.armed?'':'<br>Esperando al máster'));
+      const m=x.msg||'', pt=m||(x.phase==='review'?'Revisión de impactos':x.armed?'':'Esperando al máster');   // (v34.3) nombre, puesto y modalidad van en el cuadro de abajo
+      $('#pill').style.display=pt?'block':'none'; $('#pill').textContent=pt;
     } else { $('#pill').style.display='block'; $('#pill').innerHTML='🖥 El máster todavía no gobierna <b>'+esc(GOV.src)+'</b>'; }
     // luces y reloj de la tirada, como en la app
     const l=g.on?g.light:null, hud=$('#timerHud'), stg=$('#stage'), b=$('#bigLight');
@@ -2932,7 +2933,25 @@
   // (v33.3) cuadro negro bajo la diana durante la tirada (en el sitio de los iconos, que siguen en MENÚ):
   // puntos de cada serie del temporizador y totales por anillos
   let LS_ON=false;
+  const lsPts=a=>String(a.reduce((x,s)=>x+(s.ring>0?s.ring:0),0));
+  // arriba: total resaltado y los anillos (un punto verde por impacto que cuenta, una × roja por el que llegó con luz roja)
+  function lsTop(cs){ const R={}, X={}; cs.forEach(s=>{ const r=s.ring>0?s.ring:0; R[r]=(R[r]||0)+1; });
+    S.shots.filter(s=>s.late&&!s.ens).forEach(s=>{ const r=s.ring>0?s.ring:0; X[r]=(X[r]||0)+1; });
+    const rk=[...new Set([...Object.keys(R),...Object.keys(X)].map(Number))].sort((a,b)=>b-a);
+    const rt=rk.map(r=>'<span class="ls-r"><b>'+r+'</b> '+'<i class="ls-d"></i>'.repeat(R[r]||0)+'<i class="ls-x" title="fuera de tiempo">×</i>'.repeat(X[r]||0)+'</span>').join('');
+    return '<div class="ls-top"><span class="ls-tot">TOTAL <b>'+lsPts(cs)+'</b></span><span class="ls-n">'+cs.length+' tiro'+(cs.length===1?'':'s')+'</span>'+(rt?'<span class="ls-rr">'+rt+'</span>':'')+'</div>'; }
+  // (v34.3) pantalla del puesto gobernada por el máster (modo competición): tirador, puesto, modalidad/serie, total, anillos y series
+  function govSum(box){ const x=GOV.x, g=GOV.g||{}; box.style.display=x?'block':'none'; if(!x) return;
+    const cs=counted(), md=g.on&&g.lbl?g.lbl:(x.mod?(x.mod.name||x.mod.key||''):'');
+    let h='<div class="ls-who"><b>'+esc(x.shooter||'Sin nombre')+'</b> · '+esc(GOV.src)+(md?' · '+esc(md):'')+'</div>'+lsTop(cs);
+    const G={}; cs.forEach(s=>{ if(s.ser) (G[s.ser]=G[s.ser]||[]).push(s); });
+    const cur=g.on?(+g.ser||0):0, nS=Math.max(cur,...Object.keys(G).map(Number),0);
+    let sh=''; for(let k=1;k<=nS;k++){ const a=G[k]||[]; if(k>cur && !a.length) continue;
+      sh+='<span class="ls-s'+(k===cur?' ls-cur':'')+'">S'+k+': <b>'+lsPts(a)+'</b>'+(a.length?' ('+a.length+')':'')+'</span>'; }
+    if(sh) h+='<div class="ls-ser">'+sh+'</div>';
+    box.innerHTML=h; }
   function liveSumUI(){ const box=$('#liveSum'), row=document.querySelector('#hud .iconrow'); if(!box) return;
+    if(GOV) return govSum(box);
     const run=['leadin','running','paused'].includes(S.phase), gate=S.phase==='review'&&S.revGate, on=run||gate;
     box.style.display=on?'block':'none'; if(row) row.style.display=run?'none':''; $('#endBar').style.display=gate?'flex':'none';
     $('#hud').classList.toggle('ls-on',run);
@@ -2942,13 +2961,8 @@
     if(!run && LS_ON) $('#stage').classList.remove('controls-hidden');
     LS_ON=run;
     if(!on) return;
-    const cs=counted(), pts=a=>String(a.reduce((x,s)=>x+(s.ring>0?s.ring:0),0));      // (v33.4) en el cuadro, todo en enteros
-    // arriba: total resaltado y los anillos (un punto verde por impacto que cuenta, una × roja por el que llegó con luz roja)
-    const R={}, X={}; cs.forEach(s=>{ const r=s.ring>0?s.ring:0; R[r]=(R[r]||0)+1; });
-    S.shots.filter(s=>s.late&&!s.ens).forEach(s=>{ const r=s.ring>0?s.ring:0; X[r]=(X[r]||0)+1; });
-    const rk=[...new Set([...Object.keys(R),...Object.keys(X)].map(Number))].sort((a,b)=>b-a);
-    const rt=rk.map(r=>'<span class="ls-r"><b>'+r+'</b> '+'<i class="ls-d"></i>'.repeat(R[r]||0)+'<i class="ls-x" title="fuera de tiempo">×</i>'.repeat(X[r]||0)+'</span>').join('');
-    let h='<div class="ls-top"><span class="ls-tot">TOTAL <b>'+pts(cs)+'</b></span><span class="ls-n">'+cs.length+' tiro'+(cs.length===1?'':'s')+'</span>'+(rt?'<span class="ls-rr">'+rt+'</span>':'')+'</div>';
+    const cs=counted(), pts=lsPts;      // (v33.4) en el cuadro, todo en enteros
+    let h=lsTop(cs);
     // debajo: puntos de cada serie del temporizador (la del programa o, con luces a intervalos, el nº de verde)
     const greens=(T.lh||[]).filter(x=>x.c==='green').map(x=>x.t), serOf=s=>s.ser!=null?s.ser:(greens.length?Math.max(1,greens.filter(t=>t<=(s.tp||0)+50).length):0);
     let cur=0; if(T.mode==='mod'&&T.ms&&T.ms[T.mi]) cur=T.ms[T.mi].ser||0; else if(greens.length) cur=greens.length;

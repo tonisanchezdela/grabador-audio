@@ -1918,7 +1918,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.2', PCDATE='06-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.3', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3228,6 +3228,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else log('📺 Pantalla de clasificación abierta: llévala al proyector o a la tele y tócala para pantalla completa. En otro equipo de la red: http://IP-DE-ESTE-PC:1984/pc.html?pantalla=clasificacion'); };
   function pubState(){
     const g={ver:PCVER, on:GP.on, phase:GP.phase, light:lightState(), lbl:$('#hLbl').textContent, sub:$('#hSub').textContent, clk:$('#hClk').textContent,
+      ser:GP.on?(GP.isMod&&GP.ms&&GP.ms[GP.mi]?(GP.ms[GP.mi].ser||0):(RT.mode==='alt'?Math.max(1,GP.cyc||0):0)):0,   // (v5.3) serie en curso, para el cuadro de la pantalla del puesto
       gov:[...GOVSET].filter(n=>P.some(p=>p.src.kind==='g2r'&&p.src.name===n)), rank:rankRows()};
     const ps={}; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const m=p.m, S=m.S;
       ps[p.src.name]={n:p.n, shooter:p.shooter||'', cfg:m.save(), phase:S.phase, armed:!!m.armed, inProg:!!p.inProg, ints:!!S.ints, msg:p.msgTxt||'',
