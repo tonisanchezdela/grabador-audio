@@ -998,7 +998,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.9', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v35.0', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2535,6 +2535,7 @@
     if(TARGETS[S.target]) r.model=S.target;                          // solo la posición: el modelo de diana no cambia en plena tirada
     acApply(r,true,t=>{ const pl=$('#pill'); pl.style.display='block'; pl.textContent=t; });
     await fxSleep(900); if(PM.on){ try{ const A=await fxStart(true,true); if(A){ PM.A=A; pmTrack(); } }catch(e){} } }
+  setInterval(()=>{ try{ if($('#acWarn').style.display==='flex' && lightState()==='green'){ $('#acWarn').style.display='none'; ACK.r=null; } }catch(e){} },500);   // (v35.0) con el verde se quita: no tapa la diana
   $('#acFix').onclick=()=>acFix(); $('#acIgn').onclick=()=>{ ACK.r=null; $('#acWarn').style.display='none'; };
   // (v31.7) de los agujeros de la serie, los que NO estaban en el vídeo 0,8 s después del rojo: disparados con la luz roja
   async function serLate(hs, vr, tol){ const L=new Set(); if(!vr||!hs.length) return L;

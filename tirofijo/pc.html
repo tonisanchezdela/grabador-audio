@@ -1954,7 +1954,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v5.8', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v5.9', PCDATE='09-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2159,6 +2159,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function saveList(){ LS('pc_cams', JSON.stringify(P.filter(p=>p.src.kind==='cam').map(p=>p.src))); }
   // (v5.6) tras la foto de la serie, de uno en uno (no carga el PC): ¿los anillos siguen sobre la diana?
   let ACQ=Promise.resolve();
+  setInterval(()=>{ try{ if(GP.on && lightState()==='green') P.forEach(q=>{ const w=q.el.querySelector('.acW'); if(w&&w.style.display==='flex'){ w.style.display='none'; q.acR=null; } }); }catch(e){} },500);   // (v5.9) con el verde se quita
   function acQueue(p){ if(p.acBusy || (p.acLast && performance.now()-p.acLast<15000)) return; p.acBusy=true;
     ACQ=ACQ.then(async()=>{ try{
       const left=redLeftG(); if(!GP.on || GP.phase!=='running' || (left!=null && left<5000)) return;   // que acabe antes del verde
