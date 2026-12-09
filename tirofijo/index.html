@@ -499,8 +499,8 @@
         <p class="appVer" style="font-size:12px; color:var(--muted); text-align:center; margin:-4px 0 10px"></p>
         <p class="su-sub">Tipo de tiro</p>
         <div class="seg" id="targetType">
-          <button data-tt="laser" class="sel">🔴 Colimador láser</button>
-          <button data-tt="holes">🎯 Fuego real (diana)</button>
+          <button data-tt="holes" class="sel">🎯 Fuego real (diana)</button>
+          <button data-tt="laser">🔴 Colimador láser</button>
         </div>
         <div id="suPfBox" style="display:none; margin-top:8px">
           <p class="su-sub" style="margin-bottom:6px">Perfil de ajustes</p>
@@ -655,8 +655,8 @@
     <div class="card" id="cfgTypeCard" style="display:none">
       <h3>Tipo de tiro</h3>
       <div class="seg" id="cfgType">
-        <button data-tt="laser" class="sel">🔴 Colimador láser</button>
-        <button data-tt="holes">🎯 Fuego real (diana)</button>
+        <button data-tt="holes" class="sel">🎯 Fuego real (diana)</button>
+        <button data-tt="laser">🔴 Colimador láser</button>
       </div>
     </div>
     <div class="card" id="cfgLaser">
@@ -989,7 +989,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v34.1', APPDATE='06-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v34.2', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -998,7 +998,7 @@
 
   const S = {
     running:false, fireMode:'auto', dianaMode:'standard',
-    detectType:'laser', // laser | holes
+    detectType:'holes', // laser | holes  (v34.2) por defecto fuego real
     thr:160, minpx:4, cooldown:0.5, rings:10, radiusPct:42, realmm:0,
     fit:'contain', // contain = imagen completa | cover = llenar pantalla
     ringColor:'#ff2bd6', ringW:1.0, minRing:1, scoreRule:'edge', bestOf:0, shotLimit:0, modal:'issf', // anillos: color vivo y grosor
@@ -3367,7 +3367,7 @@
     if(video.requestVideoFrameCallback){ const cb=()=>{ VQ.n++; VQ.lastFrame=performance.now(); video.requestVideoFrameCallback(cb); }; video.requestVideoFrameCallback(cb); }
   })();
   setInterval(()=>{
-    const el=$('#rxInfo');
+    const el=$('#rxInfo'); el.style.display='none'; return;   // (v34.2) Toni: sin el texto de resolución/vídeo encima de la imagen
     if(!S.running || S.phase==='camera' || !video.videoWidth){ el.style.display='none'; return; }
     let fps=0;
     if(video.requestVideoFrameCallback){ fps=VQ.n; VQ.n=0; }
@@ -4670,6 +4670,7 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   (function(){ let cur=null, last=''; try{ cur=JSON.parse(localStorage.getItem('tirofijo_actual')||'null'); last=localStorage.getItem(PKEY+'_last')||''; }catch(e){}
     if(cur){ try{ applySnapshot(cur); return; }catch(e){} }
     const P=loadProfiles(); if(last && P[last]) applySnapshot(P[last]); })();
+  setDetectType('holes');   // (v34.2) al abrir la app siempre empieza en «Fuego real»
   /* =====================================================================
      COMPETICIONES (Firebase: cuenta de Google + Firestore)
      comps/{código}                 configuración (la fija el organizador)
