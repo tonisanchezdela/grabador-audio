@@ -1975,7 +1975,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v6.1', PCDATE='10-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v6.2', PCDATE='10-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3233,8 +3233,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(/\s/.test(dir+fi)){ adMsg('go2rtc no admite espacios: cambia el nombre del archivo o de la carpeta (por ejemplo tirada_1.mp4).','bad'); return; }
       // bucle: plantilla «bucle» de ffmpeg en go2rtc.yaml (go2rtc no admite espacios en lo que se añade desde aquí). Si no está, se añade
       // al archivo y, hasta que se vuelva a abrir Iniciar_galeria.bat, el vídeo se reproduce una vez y vuelve a empezar al reconectar
-      let loop=false; try{ const cf=await (await fetch(G2B()+'/api/config')).text(); loop=/^\s*bucle\s*:/m.test(cf);
-        if(!loop){ const r=await fetch(G2B()+'/api/config',{method:'PATCH', headers:{'Content-Type':'application/yaml'}, body:'ffmpeg:\n  bucle: "-re -stream_loop -1 -i {input}"\n'}); AD.loopNew=r.ok; } }catch(e){}
+      // (v6.2) en Windows go2rtc no busca ffmpeg.exe en su propia carpeta: «bin: ./ffmpeg.exe» (Iniciar_galeria.bat arranca en esa carpeta)
+      let loop=false; try{ const cf=await (await fetch(G2B()+'/api/config')).text(); loop=/^\s*bucle\s*:/m.test(cf); const hasBin=/^\s*bin\s*:/m.test(cf);
+        if(!loop||!hasBin){ const r=await fetch(G2B()+'/api/config',{method:'PATCH', headers:{'Content-Type':'application/yaml'}, body:'ffmpeg:\n'+(hasBin?'':'  bin: ./ffmpeg.exe\n')+(loop?'':'  bucle: "-re -stream_loop -1 -i {input}"\n')}); AD.loopNew=r.ok; } }catch(e){}
       srcs=[[name,'ffmpeg:'+dir+'/'+fi+(loop?'#input=bucle':'')+'#video=h264']]; }
     adMsg('Guardando…');
     try{ const old=AD.edit||name; for(const n of [old,old+' pantalla',old+' foto']) if(AD.list[n]!==undefined) await adRm(n);
