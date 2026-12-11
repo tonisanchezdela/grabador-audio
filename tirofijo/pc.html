@@ -236,7 +236,7 @@
  <button id="govBtn" style="display:none" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
   <button id="rankBtn" title="Abrir la pantalla de clasificación para proyectar en la sala (se actualiza sola)">📺 Pantalla</button>
   <button id="clsBtn" title="Ver la clasificación (se guarda sola al acabar y se rehace sola si corriges un impacto)">🏆 Ver clasificación</button>
-  <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
+  <button id="repBtn" title="Ver las tiradas grabadas, con cada disparo marcado">🎬 Repeticiones</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
   <button id="helpBtn" title="Instalación, conexiones, direcciones IP y modos de trabajo">❓ Ayuda</button>
   <button id="exitBtn" title="Salir de Tirofijo PC: termina lo que esté en marcha, guarda y cierra también go2rtc y tirofijo_cam" style="border-color:var(--accent); color:#f0a080; margin-left:auto">⏻ Salir</button>
@@ -1978,7 +1978,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.3', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v7.4', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2561,7 +2561,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   setInterval(()=>{ if(GP.on||!CLS.parts||CLS.busy) return; const ps=CLS.parts.filter(p=>P.includes(p)); if(!ps.length) return;
     if(ps.some(p=>p.inProg||p.m.S.phase==='running')) return; const sg=clsSig(ps); if(sg===CLS.sig){ CLS.t=0; return; }
     if(!CLS.t){ CLS.t=Date.now(); return; } if(Date.now()-CLS.t<3000) return;
-    CLS.t=0; CLS.busy=true; saveAll(ps,true,!!CLS.last).catch(e=>log('⚠ Clasificación: '+e.message)).finally(()=>{ CLS.busy=false; }); },1000);
+    CLS.t=0; CLS.busy=true; Promise.all(ps.map(recMetaUpdate)).then(()=>saveAll(ps,true,!!CLS.last)).catch(e=>log('⚠ Clasificación: '+e.message)).finally(()=>{ CLS.busy=false; }); },1000);
   function clsStats(meta){
     const ok=meta.shots.filter(s=>s.cuenta), mm=(+meta.aro1mm||0)/2, n10=ok.filter(s=>s.anillo>=10).length;
     let disp=0; for(let i=0;i<ok.length;i++) for(let j=i+1;j<ok.length;j++) disp=Math.max(disp,Math.hypot(ok[i].x-ok[j].x,ok[i].y-ok[j].y));
@@ -2736,11 +2736,18 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
         item.getVideo=()=>R.fh.getFile(); }
       else { const blob=new Blob(R.chunks,{type:R.mt}); item.getVideo=async()=>blob; dl(blob,R.base+'.'+R.ext); dl(json,R.base+'.json'); item.path='Descargas/'+R.base+'.'+R.ext; }
     }catch(e){ log(p.label+': error al cerrar la grabación: '+e.message); }
-    REC.done.unshift(item); p.lastRep=item;
+    REC.done.unshift(item); p.lastRep=item; p.lastRec=R.w?{dir:R.dir, base:R.base, d0:R.d0, meta}:null;
     msg(p,'🎬 Tirada guardada'+(item.path?': '+item.path:'')); setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('🎬')) msg(p,''); },8000);
     log(p.label+': tirada guardada '+(item.path||''));
     if(p.recWanted && !p.rec && p.m.armed) setTimeout(()=>recStart(p),500);
   }
+  /* (v7.4) impactos corregidos después de acabar: la repetición (.json de la grabación) se pone al día */
+  async function recMetaUpdate(p){ const L=p.lastRec; if(!L) return; const M=L.meta, dur=M.dur||0;
+    M.shots=p.m.S.shots.map((s,i)=>{ let vt=s.vt!=null?s.vt:s.t?(s.t-L.d0)/1000-1.5:null; if(vt!=null) vt=Math.max(0,Math.min(dur,vt));
+      return {n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud, vt, vx:s.vx, vy:s.vy}; }).filter(s=>s.vt!=null);
+    M.total=p.m.totals().sum;
+    try{ const jh=await L.dir.getFileHandle(L.base+'.json',{create:true}), jw=await jh.createWritable(); await jw.write(new Blob([JSON.stringify(M,null,1)],{type:'application/json'})); await jw.close(); }
+    catch(e){ log(p.label+': no se pudo poner al día la repetición ('+e.message+')'); } }
   function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
 
   /* ---------- REPETICIONES: lista y visor de cada disparo (cámara lenta, fotograma a fotograma, zoom) ---------- */
@@ -2754,11 +2761,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       '<button class="primary" data-rv="'+i+'">▶ Ver</button></div>'; }
   async function repList(){
     LIST=REC.done.slice();
-    repModal('<h3>🎬 Repeticiones</h3><div class="hint">Tiradas grabadas en esta sesión'+(REC.dir?' y en la carpeta 📁 '+esc(REC.dir.name):'')+'.</div>'+
-      '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px">'+(REC.fs?'<button id="repScan">📂 Buscar en la carpeta de grabaciones</button>':'')+
-      '<label class="chk" style="align-items:center"><button id="repOpenF">📄 Abrir vídeo y .json…</button></label><input type="file" id="repFile" accept=".webm,.mp4,.json,video/*,application/json" multiple style="display:none"></div>'+
+    const auto=REC.srv||!!REC.dir;   // (v7.4) la carpeta de grabaciones se lee sola al abrir
+    repModal('<h3>🎬 Repeticiones</h3><div class="hint">Tiradas grabadas'+(REC.dir?' en 📁 '+esc(REC.dir.name):' en esta sesión')+', la más reciente arriba.</div>'+
+      '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px">'+(REC.fs&&!auto?'<button id="repScan">📂 Buscar en la carpeta de grabaciones</button>':'')+
+      '<label class="chk" style="align-items:center"><button id="repOpenF">📄 Abrir otro vídeo…</button></label><input type="file" id="repFile" accept=".webm,.mp4,.json,video/*,application/json" multiple style="display:none"></div>'+
       '<div id="repItems"></div>');
-    repRender();
+    repRender(); if(auto) repScan();
     if($('#repScan')) $('#repScan').onclick=repScan;
     $('#repOpenF').onclick=()=>$('#repFile').click();
     $('#repFile').onchange=async e=>{ const fs=[...e.target.files], js=fs.filter(f=>/\.json$/i.test(f.name));
@@ -2782,7 +2790,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
               if(vh) found.push({meta, name:b, path:REC.dir.name+'/'+n1+'/'+n2+'/'+vh.name, getVideo:()=>vh.getFile()}); }catch(e){} } } } }
     catch(e){ log('No se pudo leer la carpeta: '+e.message); }
     found.sort((a,b)=>new Date(b.meta.fecha)-new Date(a.meta.fecha));
-    const seen=new Set(LIST.map(i=>i.name)); LIST=LIST.concat(found.filter(f=>!seen.has(f.name)).slice(0,100)); repRender();
+    const seen=new Set(LIST.map(i=>i.name)); LIST=LIST.concat(found.filter(f=>!seen.has(f.name)).slice(0,100));
+    LIST.sort((a,b)=>new Date(b.meta.fecha)-new Date(a.meta.fecha)); repRender();
   }
   let RV=null;
   async function repView(it, fromList){
