@@ -26,7 +26,7 @@ import (
 	"time"
 )
 
-const version = "2.3"
+const version = "2.4"
 
 var listen = ":1985"
 
@@ -485,6 +485,19 @@ func main() {
 		if cors(w, r) {
 			archivos(w, r)
 		}
+	})
+	// 2.4: ⏻ Salir de pc.html cierra también este programa (solo desde este PC)
+	http.HandleFunc("/salir", func(w http.ResponseWriter, r *http.Request) {
+		if !cors(w, r) {
+			return
+		}
+		if r.Method != http.MethodPost {
+			fail(w, 405, "usa POST")
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+		log.Printf("Salir: cerrado desde Tirofijo PC")
+		go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
 	})
 	http.HandleFunc("/reolink", func(w http.ResponseWriter, r *http.Request) {
 		if !cors(w, r) {
