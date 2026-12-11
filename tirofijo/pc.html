@@ -119,7 +119,7 @@
   .rvSer i{font:600 13px system-ui; font-style:normal; min-width:32px; text-align:center; padding:4px; background:#2a2f22; border:1px solid #3a4030; cursor:pointer;} .rvSer i.x{color:#e05050; text-decoration:line-through;} .rvSer i.on{outline:2px solid #fff;}
   .rvSer b{margin-left:auto; color:var(--gold); font-size:15px;}
   .rvOv{position:absolute; inset:0; pointer-events:none; transition:transform .25s;} .rvOv.ed{pointer-events:auto; cursor:crosshair;}
-  .rvOv .m{position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border:2px solid var(--gold); border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.7);} .rvOv .m.x{border-color:#e05050;} .rvOv .m.on{border-color:#fff; border-width:3px;}
+  .rvOv .m{position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; transform:scale(var(--k,1)); border:2px solid var(--gold); border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.7);} .rvOv .m.x{border-color:#e05050;} .rvOv .m.on{border-color:#fff; border-width:3px;}
   .rvOv .m span{position:absolute; left:15px; top:-12px; font:700 11px system-ui; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000;}
   .rchips{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;}
   .rchips button{min-width:58px; padding:6px 9px; font-size:13px;} .rchips button.on,.ctl button.on{background:var(--gold); border-color:var(--gold); color:#1a1200;}
@@ -1996,7 +1996,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.8', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v7.9', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2359,7 +2359,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(GP.on) return;
     if(!ov){ readProg(); const cv=commonRead($('#prog')); if(cv.err){ say('⚠ '+cv.err,1); return; } commonApply(cv); }
     // (v7.8) sin puestos marcados compiten todos: se marcan para que sus portátiles pasen solos a monitor
-    if(!GOVSET.size){ P.forEach(p=>{ if(p.src.kind==='g2r') GOVSET.add(p.src.name); }); LS('pc_gov',JSON.stringify([...GOVSET])); govUI(); }
+    if(!GOVSET.size){ P.forEach(p=>{ if(p.src.kind==='g2r') GOVSET.add(p.src.name); }); LS('pc_gov',JSON.stringify([...GOVSET])); govUI(); layout(); }
     PUB.last='';
     RT=ov?Object.assign({},TP,ov):TP;
     if(actx&&actx.state==='suspended') actx.resume();
@@ -2821,7 +2821,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     // (v7.6) la última tirada de un puesto que sigue abierto se corrige aquí mismo (➕ / ➖) y todo se pone al día
     const lp=P.find(q=>q.lastRec&&q.lastRec.base===it.name)||null;
     if(lp){ try{ await recMetaUpdate(lp); it.meta=lp.lastRec.meta; }catch(e){} }
-    const url=URL.createObjectURL(blob), m=it.meta; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true,lp,mode:null,lastTot:null,showMk:LS('pc_rvmk')!=='0'};   // (v7.7) ver u ocultar las marcas
+    const url=URL.createObjectURL(blob), m=it.meta; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true,lp,mode:null,lastTot:null,showMk:LS('pc_rvmk')!=='0',fz:{s:1,x:0,y:0}};   // (v7.7) ver u ocultar las marcas
     const SH=()=>RV.it.meta.shots||[];
     repModal((fromList?'<button id="rvBack" style="margin-bottom:8px">← Repeticiones</button> ':'')+'<b>'+esc(m.puesto||'')+(m.tirador?' · '+esc(m.tirador):'')+'</b>'+
       '<div class="rvMain" style="margin-top:8px"><div>'+
@@ -2831,7 +2831,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       '<div class="rchips" id="rvChips"></div>'+
       '<div class="ctl" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
       '<div class="ctl"><button id="rvPrev">◀ fotograma</button><button id="rvPlay">⏯</button><button id="rvNext">fotograma ▶</button><button id="rvZoom">🔍 Zoom</button></div>'+
-      '<p class="hint" style="margin-top:6px">Toca un valor de la derecha o un ▲ de la barra para ver ese disparo (se repite desde 2 s antes). Teclas: ← → fotograma, espacio pausa.</p>');
+      '<p class="hint" style="margin-top:6px">Toca un valor de la derecha o un ▲ de la barra para ver ese disparo (se repite desde 2 s antes). Rueda del ratón sobre el vídeo: zoom; arrastra para moverte y doble clic para quitarlo. Teclas: ← → fotograma, espacio pausa.</p>');
     const v=$('#rvVid'); v.src=url;
     if(m.vw&&m.vh) $('#rvWrap').style.aspectRatio=m.vw+'/'+m.vh;
     // los vídeos grabados en el navegador no traen duración: se fuerza a calcularla para poder saltar a cada disparo
@@ -2856,14 +2856,24 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     $('#rvPlay').onclick=()=>{ v.paused?v.play():v.pause(); };
     $('#rvPrev').onclick=()=>{ v.pause(); v.currentTime=Math.max(0,v.currentTime-1/30); };
     $('#rvNext').onclick=()=>{ v.pause(); v.currentTime=v.currentTime+1/30; };
-    $('#rvZoom').onclick=()=>{ RV.zoom=!RV.zoom; rvUI(); };
+    const fzSet=(ns,cx,cy)=>{ const W=$('#rvWrap'), bw=W.clientWidth, bh=W.clientHeight, F=RV.fz; ns=Math.max(1,Math.min(8,ns));
+      if(cx==null){ cx=bw/2; cy=bh/2; } F.x=cx-(cx-F.x)*(ns/F.s); F.y=cy-(cy-F.y)*(ns/F.s); F.s=ns;
+      F.x=Math.min(0,Math.max(bw-bw*F.s,F.x)); F.y=Math.min(0,Math.max(bh-bh*F.s,F.y)); if(F.s<=1.001){ F.s=1; F.x=F.y=0; } RV.zoom=false; rvUI(); };
+    $('#rvZoom').onclick=()=>{ if(RV.fz.s>1.001){ fzSet(1); return; } if(RV.sel>=0){ RV.zoom=!RV.zoom; rvUI(); return; } fzSet(2.5); };
+    const W0=$('#rvWrap'); let drag=null;
+    W0.addEventListener('wheel',e=>{ e.preventDefault(); const r=W0.getBoundingClientRect(); fzSet(RV.fz.s*(e.deltaY<0?1.25:0.8), e.clientX-r.left, e.clientY-r.top); },{passive:false});
+    W0.addEventListener('pointerdown',e=>{ if(RV.fz.s<=1.001) return; drag={x:e.clientX,y:e.clientY,fx:RV.fz.x,fy:RV.fz.y,moved:false}; });
+    addEventListener('pointermove',e=>{ if(!drag||!RV) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>4) drag.moved=true; if(!drag.moved) return;
+      const W=$('#rvWrap'); if(!W) return; const F=RV.fz; F.x=Math.min(0,Math.max(W.clientWidth-W.clientWidth*F.s,drag.fx+dx)); F.y=Math.min(0,Math.max(W.clientHeight-W.clientHeight*F.s,drag.fy+dy)); rvUI(); });
+    addEventListener('pointerup',()=>{ if(drag&&drag.moved){ RV.noClick=true; setTimeout(()=>{ if(RV) RV.noClick=false; },50); } drag=null; });
+    W0.addEventListener('dblclick',e=>{ if(RV.mode) return; e.preventDefault(); const r=W0.getBoundingClientRect(); fzSet(RV.fz.s>1.001?1:2.5, e.clientX-r.left, e.clientY-r.top); });
     const edMode=k=>{ if(!RV.lp) return; RV.mode=RV.mode===k?null:k;
       if(RV.mode){ v.pause(); RV.sel=-1; RV.zoom=false; $('#rvLbl').textContent=RV.mode==='add'?'Toca dónde está el impacto':'Toca la marca que sobra'; const d=dur(); if(d) v.currentTime=Math.max(0,d-0.1); }
       else $('#rvLbl').textContent='Tirada completa';
       rvUI(); };
     $('#rvMkB').onclick=()=>{ RV.showMk=!RV.showMk; LS('pc_rvmk',RV.showMk?'1':'0'); rvUI(); if(RV.bar) RV.bar(); };
     $('#rvAdd').onclick=()=>edMode('add'); $('#rvDel').onclick=()=>edMode('del');
-    $('#rvOv').addEventListener('click',async e=>{ if(!RV||!RV.mode||!RV.lp) return; const ov=$('#rvOv'), r=ov.getBoundingClientRect(), g=rvGeo(r.width,r.height);
+    $('#rvOv').addEventListener('click',async e=>{ if(!RV||!RV.mode||!RV.lp||RV.noClick) return; const ov=$('#rvOv'), r=ov.getBoundingClientRect(), g=rvGeo(r.width,r.height);
       const nx=(e.clientX-r.left-g.ox)/g.dw, ny=(e.clientY-r.top-g.oy)/g.dh; if(nx<0||nx>1||ny<0||ny>1) return;
       const p=RV.lp, mm=p.m;
       if(RV.mode==='add'){ const s0=mm.addShotVid(nx,ny); if(!s0) return; s0.vx=nx; s0.vy=ny; s0.vt=v.currentTime; mm.markBest(); paint(p); persist(p); }
@@ -2895,7 +2905,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(i<0){ RV.zoom=false; v.playbackRate=1; v.currentTime=0; $('#rvLbl').textContent='Tirada completa'; }
     else { const s=shots[i]; v.currentTime=Math.max(0,s.vt-2); v.playbackRate=RV.rate;
       $('#rvLbl').textContent='Disparo '+(i+1)+' · '+(s.ring===0?'0 (fuera)':RV.it.meta.ints?String(s.ring):f1(s.dec))+(s.late||s.drop?' · no cuenta':'')+(s.manual?' · manual':''); }
-    RV.mode=null; v.play().catch(()=>{}); rvScores(); rvMarks(); rvUI();
+    RV.mode=null; RV.fz={s:1,x:0,y:0}; v.play().catch(()=>{}); rvScores(); rvMarks(); rvUI();
   }
   function rvUI(){
     if(!RV) return; const v=$('#rvVid'), m=RV.it.meta, s=RV.sel>=0?(m.shots||[])[RV.sel]:null;
@@ -2913,7 +2923,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       mk.style.left=px+'px'; mk.style.top=py+'px'; v.style.transformOrigin=px+'px '+py+'px';
       v.style.transform=RV.zoom?'translate('+(bw/2-px)+'px,'+(bh/2-py)+'px) scale(3)':'none'; mk.style.display=(RV.zoom||!RV.showMk)?'none':'block';
     } else { mk.style.display='none'; v.style.transform='none'; }
-    const ov2=$('#rvOv'); if(ov2){ ov2.style.transformOrigin=v.style.transformOrigin; ov2.style.transform=v.style.transform; }
+    // (v7.9) zoom libre: rueda del ratón sobre el vídeo, arrastrar para moverse, doble clic para volver
+    const F=RV.fz; if(F.s>1.001){ v.style.transition='none'; v.style.transformOrigin='0 0'; v.style.transform='translate('+F.x+'px,'+F.y+'px) scale('+F.s+')'; mk.style.display='none'; } else v.style.transition='';
+    const ov2=$('#rvOv'); if(ov2){ ov2.style.transition=v.style.transition; ov2.style.transformOrigin=v.style.transformOrigin; ov2.style.transform=v.style.transform;
+      ov2.style.setProperty('--k',String(1/(F.s>1.001?F.s:RV.zoom&&s?3:1))); }
+    $('#rvZoom').classList.toggle('on',RV.zoom||F.s>1.001); $('#rvZoom').textContent=F.s>1.001?'🔍 '+F.s.toFixed(1)+'× · quitar':'🔍 Zoom';
   }
   addEventListener('keydown',e=>{ if(!RV||!$('#repModal').classList.contains('open')) return; const v=$('#rvVid');
     if(e.key==='ArrowLeft'){ v.pause(); v.currentTime=Math.max(0,v.currentTime-1/30); e.preventDefault(); }
@@ -3163,8 +3177,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#cfgOk').onclick=()=>$('#cfg').classList.add('hide');
   $('#cfgBtn').onclick=()=>$('#cfg').classList.toggle('hide');
 
+  // (v7.9) los puestos que no compiten (desmarcados en la configuración) no se ven en la pantalla principal ni en la clasificación
+  function offComp(p){ try{ return GOVSET.size>0 && p.src.kind==='g2r' && !GOVSET.has(p.src.name); }catch(e){ return false; } }
   function layout(){
-    const n=P.length, c=+$('#colsSel').value || (n<=1?1:n<=4?2:n<=9?3:4);
+    P.forEach(p=>{ p.el.style.display=offComp(p)?'none':''; });
+    const n=P.filter(p=>!offComp(p)).length, c=+$('#colsSel').value || (n<=1?1:n<=4?2:n<=9?3:4);
     document.documentElement.style.setProperty('--cols',c); document.documentElement.style.setProperty('--rows',Math.max(1,Math.ceil(n/c)));
     $('#empty').style.display=n?'none':'block';
     say(n?(n===1?'1 puesto':n+' puestos'):'Sin cámaras');
@@ -3439,7 +3456,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#govNone').onclick=()=>$('#govList').querySelectorAll('input').forEach(i=>i.checked=false);
   // (v6.9) los puestos de la competición se eligen en 🚦 Configuración competición y se aplican con ✓ Aceptar
   function govApply(){ if(!$('#govList').querySelector('input')) return; const prev=new Set(GOVSET); GOVSET.clear(); $('#govList').querySelectorAll('input:checked').forEach(i=>GOVSET.add(i.dataset.n));
-    LS('pc_gov',JSON.stringify([...GOVSET])); GOVFIRST=false; govUI(); PUB.last='';
+    LS('pc_gov',JSON.stringify([...GOVSET])); GOVFIRST=false; govUI(); PUB.last=''; layout();
     const on=[...GOVSET].filter(n=>!prev.has(n)), off=[...prev].filter(n=>!GOVSET.has(n));
     log('🏟 Puestos de la competición: '+(GOVSET.size?[...GOVSET].join(', '):'ninguno')+(off.length?' · vuelven a la app: '+off.join(', '):'')); }
   $('#govOk').onclick=()=>{ const prev=new Set(GOVSET); GOVSET.clear(); $('#govList').querySelectorAll('input:checked').forEach(i=>GOVSET.add(i.dataset.n));
@@ -3455,7 +3472,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   const PUB={last:'', t:0};
   /* (v2.1) CLASIFICACIÓN EN DIRECTO para las pantallas grandes de la sala: puntos por serie, total y cuántos X, 10, 9, 8… */
   function rankRows(){
-    const rows=[]; P.forEach(p=>{ const m=p.m, S=m.S; if(!S.shots.length && !p.inProg && !m.armed) return;
+    const rows=[]; P.forEach(p=>{ const m=p.m, S=m.S; if(offComp(p) || (!S.shots.length && !p.inProg && !m.armed)) return;
       const T=m.totals(), I=!!S.ints, ok=S.shots.filter(s=>!s.drop&&!s.late), v=s=>I?s.ring:s.dec, xr=m.xRadius();
       const ser=serieGroups(p).filter(g=>!/^Sin orden/.test(g.t)).map(g=>{ const c=g.sh.filter(s=>!s.drop&&!s.late); return I?c.reduce((a,s)=>a+s.ring,0):Math.round(c.reduce((a,s)=>a+s.dec,0)*10)/10; });
       const c={}; [10,9,8,7,6].forEach(k=>c[k]=ok.filter(s=>s.ring===k).length); c.low=ok.filter(s=>s.ring<=5).length;
