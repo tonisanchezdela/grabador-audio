@@ -3,6 +3,7 @@
 //     (el navegador no puede hablar directamente con la cámara). Solo desde este PC.
 //  2. Pantallas de los puestos (v2): pc.html publica el estado de cada puesto (/pub, solo desde este PC) y las
 //     tablets de los puestos lo reciben en directo (/sub, red local, solo lectura).
+//  4. Carpeta de grabaciones fija (2.3): ver archivos.go.
 //  3. Pedidos de la tablet (2.2): en una tirada independiente, la tablet del puesto pide al máster zoom, enfoque,
 //     brillo o foco de SU cámara (/pide, red local). pc.html los recoge (/pedidos, solo desde este PC), los hace con
 //     su control de la cámara y deja la respuesta (/hecho), que la tablet lee (/hecho?id=).
@@ -25,7 +26,7 @@ import (
 	"time"
 )
 
-const version = "2.2"
+const version = "2.3"
 
 var listen = ":1985"
 
@@ -479,6 +480,12 @@ func main() {
 			hecho(w, r)
 		}
 	})
+	initGrab()
+	http.HandleFunc("/archivos", func(w http.ResponseWriter, r *http.Request) {
+		if cors(w, r) {
+			archivos(w, r)
+		}
+	})
 	http.HandleFunc("/reolink", func(w http.ResponseWriter, r *http.Request) {
 		if !cors(w, r) {
 			return
@@ -518,5 +525,6 @@ func main() {
 		w.Write(b)
 	})
 	log.Printf("Tirofijo · servidor de la galería %s en el puerto %s (deja esta ventana abierta)", version, listen)
+	log.Printf("Grabaciones e informes en %s", grabRoot)
 	log.Fatal(http.ListenAndServe(listen, nil))
 }
