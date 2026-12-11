@@ -96,6 +96,8 @@
   .helpBox{max-width:900px; line-height:1.5} .helpBox h2{margin:4px 0 8px; font-size:20px} .helpBox h3{margin:16px 0 4px; font-size:16px; color:var(--gold,#e0a526)} .helpBox ul{margin:0; padding-left:20px} .helpBox li{margin:3px 0} .helpBox code{background:rgba(255,255,255,.08); padding:1px 4px; border-radius:3px; overflow-wrap:anywhere}
   .addBox{max-width:820px} .addForm{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:end; margin:10px 0} .addForm label{display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--muted)} .addForm label.chk{flex-direction:row; align-items:center; font-size:13px; color:var(--txt)} .adCam,.adVid{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:end; flex-basis:100%} #adMsg{min-height:1.4em; margin:4px 0 8px} #adMsg.ok{color:#5fd38a} #adMsg.bad{color:#ff8a6a}
   .adRow{display:flex; gap:10px; align-items:center; padding:6px 0; border-top:1px solid var(--line); flex-wrap:wrap} .adRow b{min-width:90px} .adRow small{color:var(--muted); flex:1; overflow-wrap:anywhere}
+  #toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%,20px); opacity:0; pointer-events:none; z-index:80; max-width:min(92vw,760px); background:#1d2414; border:1px solid var(--gold,#e0a526); color:var(--txt,#eee); padding:10px 16px; border-radius:8px; font-size:15px; box-shadow:0 6px 24px rgba(0,0,0,.5); transition:opacity .25s, transform .25s}
+  #toast.on{opacity:1; transform:translate(-50%,0)} #toast.err{border-color:#ff7a5a; color:#ffd2c4}
   .modal .box{background:var(--panel); border:1px solid var(--line); border-radius:14px; width:min(1100px,100%); max-height:100%; overflow:auto; padding:14px 16px; position:relative;}
   .modal .x{position:absolute; right:10px; top:10px;}
   .modal h3{margin:2px 0 10px;}
@@ -1975,14 +1977,18 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v6.5', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v6.6', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
   const f1=v=>(Math.round(v*10)/10).toFixed(1).replace('.',',');
   const log=t=>{ const el=$('#log'); el.textContent=(new Date().toLocaleTimeString()+'  '+t+'\n'+el.textContent).slice(0,5000); };
-  const say=(t,err)=>{ const s=$('#state'); s.textContent=t; s.classList.toggle('err',!!err); if(err) $('#cfg').classList.remove('hide'); };
+  // (v6.6) los avisos salen en un cartel abajo unos segundos; la barra ⚙ solo se abre sola si el fallo es de las cámaras (say(t,2))
+  let toastT=0;
+  const say=(t,err)=>{ const s=$('#state'); s.textContent=t; s.classList.toggle('err',!!err); if(err===2) $('#cfg').classList.remove('hide');
+    let el=$('#toast'); if(!el){ el=document.createElement('div'); el.id='toast'; document.body.appendChild(el); }
+    el.textContent=t; el.className=err?'err on':'on'; clearTimeout(toastT); toastT=setTimeout(()=>el.className='',err?7000:4000); };
   if(!window.TirofijoMotor){ say('Error interno: falta el motor',1); return; }
   const {TARGETS, MODALS}=TirofijoMotor;
 
@@ -2439,7 +2445,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     LS('pc_prog',JSON.stringify(TP));
   }
   ['#pMod','#pMode','#pLights','#pEns'].forEach(id=>$(id).addEventListener('change',()=>{ readProg(); progUI(); }));
-  $('#progBtn').onclick=()=>{ progUI(); $('#prog').classList.toggle('hide'); };
+  $('#progBtn').onclick=()=>{ progUI(); $('#cfg').classList.add('hide'); $('#prog').classList.toggle('hide'); };
   $('#mySave').onclick=()=>{ const name=($('#myName').value||'').trim().slice(0,30), num=(id,a,b)=>Math.round(Math.max(a,Math.min(b,+$(id).value||0)));
     if(!name){ say('Ponle un nombre a la serie',1); $('#myName').focus(); return; }
     const o={name, g:num('#myG',1,3600), r:num('#myR',3,900), ns:num('#myN',1,60), n:num('#myS',1,60)};
@@ -3007,7 +3013,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // pone anillo 1 y calibre en todos los puestos con imagen y los deja confirmados
   function commonApply(v){ P.forEach(p=>{ if(p.inProg) return; p.m.setAroCal(v.aro,p.calOwn>0?p.calOwn:v.cal); preFill(p); p.preOk=true; p.el.classList.remove('needPre'); persist(p); paint(p); }); }
   // (v6.4) ▶ Comenzar todos = empezar con lo preparado en 🚦 Configuración competición (si el panel está abierto, con lo que pone)
-  $('#allArm').onclick=()=>{ if(GP.on){ say('Ya hay una competición en marcha (⏹ arriba para terminarla)',1); return; } $('#allP').classList.add('hide');
+  $('#allArm').onclick=()=>{ $('#cfg').classList.add('hide'); if(GP.on){ say('Ya hay una competición en marcha (⏹ arriba para terminarla)',1); return; } $('#allP').classList.add('hide');
     if($('#prog').classList.contains('hide')) progUI(); $('#prog').classList.add('hide'); startProgram(); };
   $('#allCancel').onclick=()=>$('#allP').classList.add('hide');
   $('#allGo').onclick=()=>{
@@ -3176,7 +3182,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   async function readG2r(){
     const base=$('#g2r').value.replace(/\/$/,''); LS('pc_g2r',$('#g2r').value);
     if(location.protocol==='https:' && /^http:/.test(base) && !/^http:\/\/(localhost|127\.)/.test(base)){
-      say('Desde esta página (https) solo se llega a go2rtc en este mismo PC (localhost). Si go2rtc está en otro equipo, abre la página desde él.',1); return; }
+      say('Desde esta página (https) solo se llega a go2rtc en este mismo PC (localhost). Si go2rtc está en otro equipo, abre la página desde él.',2); return; }
     say('Leyendo cámaras…');
     try{
       const r=await fetch(base+'/api/streams'); if(!r.ok) throw new Error('go2rtc respondió '+r.status);
@@ -3185,12 +3191,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       // «Puesto 1 foto» no es un puesto: es el enlace de foto de la cámara de «Puesto 1»
       const isPh=n=>/\s+foto$/i.test(n), names=all.filter(n=>!isPh(n)&&!/\s+pantalla$/i.test(n));   // (v2.3) «Puesto N pantalla»: vídeo ligero para la tablet
       G2R_PHOTO.clear(); all.filter(isPh).forEach(n=>{ const cam=n.replace(/\s+foto$/i,''); if(all.includes(cam)) G2R_PHOTO.set(cam,n); });
-      if(!names.length){ say('go2rtc no tiene cámaras configuradas',1); return; }
+      if(!names.length){ say('go2rtc no tiene puestos: añádelos en ⚙ → ➕ Añadir puesto',2); return; }
       names.forEach(n=>addPuesto({kind:'g2r', name:n}, n));
       P.forEach(p=>{ if(p.src.kind==='g2r'){ const ph=G2R_PHOTO.get(p.src.name)||null; if(ph!==p.photoSrc){ p.photoSrc=ph; p.photoOk=false; } p.noSnap=false; photoInfo(p); } });
       LS('pc_auto','1'); layout(); log('go2rtc: '+names.length+' cámaras'+(G2R_PHOTO.size?' · '+G2R_PHOTO.size+' con foto':''));
       if(!G2R_ASKED){ G2R_ASKED=true; setTimeout(()=>{ govOpen(); govUI(); },300); }   // la primera vez salen todos marcados, pero no cuenta hasta ✓ Aplicar   // (v2.0) al arrancar: qué puestos van en modo galería
-    }catch(e){ say('No se puede leer go2rtc en '+base+' ('+e.message+'). ¿Está abierto go2rtc?',1); }
+    }catch(e){ say('No se puede leer go2rtc en '+base+' ('+e.message+'). ¿Está abierto Iniciar_galeria.bat?',2); }
   }
   $('#connBtn').onclick=readG2r;
   /* (v6.1) añadir / cambiar / quitar puestos desde el máster: go2rtc los añade y los guarda él mismo en go2rtc.yaml
