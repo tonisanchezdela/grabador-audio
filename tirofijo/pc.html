@@ -235,7 +235,7 @@
   <button id="allNew" style="display:none">⟲ Nueva tirada en todos</button>   <!-- (v6.8) sobra: ▶ Comenzar todos ya empieza limpio -->
  <button id="govBtn" style="display:none" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
   <button id="rankBtn" title="Abrir la pantalla de clasificación para proyectar en la sala (se actualiza sola)">📺 Pantalla</button>
-  <button id="clsBtn" title="Guardar los informes de todos los puestos y hacer la clasificación">🏆 Clasificación</button>
+  <button id="clsBtn" title="Ver la clasificación (se guarda sola al acabar y se rehace sola si corriges un impacto)">🏆 Clasificación</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
   <button id="helpBtn" title="Instalación, conexiones, direcciones IP y modos de trabajo">❓ Ayuda</button>
@@ -1978,7 +1978,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.0', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v7.1', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2535,7 +2535,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const m=p.m; if(m.S.phase==='running'||p.inProg){ if(!opt.quiet){ msg(p,'Termina la tirada primero (⏹)'); setTimeout(()=>msg(p,''),3000); } return null; }
     if(!m.S.shots.length){ if(!opt.quiet){ msg(p,'No hay disparos que guardar'); setTimeout(()=>msg(p,''),3000); } return null; }
     if(p.rec) recStop(p);
-    const meta=sessionMeta(p), d0=new Date(), pu=safeName(meta.puesto)||('Puesto '+p.n);
+    const meta=sessionMeta(p), d0=opt.d0||new Date(), pu=safeName(meta.puesto)||('Puesto '+p.n); p.lastSaveD0=d0;   // (v7.1) opt.d0: reescribe el mismo informe
     const base=locStamp(d0)+'_'+pu.replace(/ /g,'_')+(p.shooter?'_'+safeName(p.shooter).replace(/ /g,'_'):'')+'_informe';
     const pdf=await buildPDF(p,meta), rep=pdf||reportHTML(p,meta), ext=pdf?'pdf':'html', json=new Blob([JSON.stringify(meta,null,1)],{type:'application/json'});
     let where='';
@@ -2553,7 +2553,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 
   /* ---------- (v1.9) CLASIFICACIÓN: al acabar la tirada se guardan los informes de cada puesto y la clasificación
      con estadísticas de todos, en el PC central (carpeta de grabaciones › Clasificaciones › AAAAMMDD) ---------- */
-  const CLS={last:null};
+  const CLS={last:null, parts:null, sig:'', t:0};
+  /* (v7.1) si tras acabar se corrige un impacto (revisión: añadir, quitar o mover), el informe del puesto y la clasificación
+     se rehacen solos a los 3 s, en los mismos archivos */
+  const clsSig=ps=>ps.map(p=>p.m.S.shots.map(x=>[+(x.rx||0).toFixed(4),+(x.ry||0).toFixed(4),x.ring,x.dec,x.late?1:0,x.drop?1:0,x.over?1:0].join(',')).join(';')).join('|');
+  setInterval(()=>{ if(GP.on||!CLS.last||!CLS.parts||CLS.busy) return; const ps=CLS.parts.filter(p=>P.includes(p)); if(!ps.length) return;
+    if(ps.some(p=>p.inProg||p.m.S.phase==='running')) return; const sg=clsSig(ps); if(sg===CLS.sig){ CLS.t=0; return; }
+    if(!CLS.t){ CLS.t=Date.now(); return; } if(Date.now()-CLS.t<3000) return;
+    CLS.t=0; CLS.busy=true; saveAll(ps,true,true).catch(e=>log('⚠ Clasificación: '+e.message)).finally(()=>{ CLS.busy=false; }); },1000);
   function clsStats(meta){
     const ok=meta.shots.filter(s=>s.cuenta), mm=(+meta.aro1mm||0)/2, n10=ok.filter(s=>s.anillo>=10).length;
     let disp=0; for(let i=0;i<ok.length;i++) for(let j=i+1;j<ok.length;j++) disp=Math.max(disp,Math.hypot(ok[i].x-ok[j].x,ok[i].y-ok[j].y));
@@ -2594,10 +2601,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     return d.output('blob');
   }
   // guarda los informes de los puestos (sin limpiar la diana) y la clasificación de todos
-  async function saveAll(list,auto){
+  async function saveAll(list,auto,same){   // (v7.1) same: rehace la misma clasificación (mismos archivos) tras corregir impactos
     const ps=(list||P).filter(p=>p.m.S.shots.length && !p.inProg && p.m.S.phase!=='running'); if(!ps.length){ if(!auto) say('No hay disparos que clasificar',1); return null; }
-    const metas=[]; for(const p of ps){ const r=await saveSession(p,{keep:true, quiet:true, noDl:true}); if(r) metas.push(r.meta); }
-    const d0=new Date(), L=clsRank(metas), Sm=clsSummary(L), mods=[...new Set(metas.map(m=>m.modalidad?m.modalidad.clave:'Tirada libre'))], title=mods.join(' · ');
+    const metas=[]; for(const p of ps){ const r=await saveSession(p,{keep:true, quiet:true, noDl:true, d0:same?p.lastSaveD0:undefined}); if(r) metas.push(r.meta); }
+    CLS.parts=ps; CLS.sig=clsSig(ps);
+    const d0=same&&CLS.last?CLS.last.d0:new Date(), L=clsRank(metas), Sm=clsSummary(L), mods=[...new Set(metas.map(m=>m.modalidad?m.modalidad.clave:'Tirada libre'))], title=mods.join(' · ');
     const data={app:'Tirofijo PC', ver:PCVER, fecha:d0.toISOString(), titulo:title, resumen:Sm.n?{tiradores:Sm.n, media:Sm.media, ganador:who(Sm.best), mas_x:who(Sm.bx), grupo_mas_cerrado:Sm.bd?who(Sm.bd):null}:null,
       clasificacion:L.map(m=>({pos:m.pos, puesto:m.puesto, tirador:m.tirador, total:m.total, x:m.x, dieces:m.st.n10, validos:m.validos, disparos:m.disparos, media:m.media, agrupacion_mm:m.st.disp, centro_mm:m.st.off, centro:m.st.dir})),
       puestos:metas};
@@ -2610,7 +2618,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
         where=REC.dir.name+'/Clasificaciones/'+locStamp(d0).slice(0,8)+'/'; }catch(e){ log('Clasificación: no se pudo guardar en la carpeta ('+e.message+')'); } }
     if(!where){ dl(rep,base+'.'+ext); dl(js,base+'.json'); where='Descargas'; }
     CLS.last={rep, js, nRep:base+'.'+ext, nJs:base+'.json', L, Sm, title, d0, where};
-    log('🏆 Clasificación de '+L.length+' puesto'+(L.length===1?'':'s')+' guardada en '+where); clsShow(); return CLS.last;
+    log('🏆 Clasificación de '+L.length+' puesto'+(L.length===1?'':'s')+(same?' actualizada':' guardada')+' en '+where); if(same) say('🏆 Clasificación actualizada'); else clsShow(); return CLS.last;
   }
   function clsShow(){ const c=CLS.last; if(!c){ return; }
     $('#clsBody').innerHTML='<h3>🏆 Clasificación · '+esc(c.title)+' · '+c.d0.toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})+'</h3>'+clsSumHTML(c.Sm)+clsTable(c.L)+
@@ -2620,7 +2628,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#clsClose').onclick=()=>$('#clsModal').classList.remove('open');
   $('#helpBtn').onclick=()=>$('#helpModal').classList.add('open'); $('#helpClose').onclick=()=>$('#helpModal').classList.remove('open');   // (v6.0) ayuda de instalación
   $('#helpModal').onclick=e=>{ if(e.target.id==='helpModal') $('#helpModal').classList.remove('open'); };
-  $('#clsBtn').onclick=()=>{ if(GP.on){ say('Acaba antes la tirada en marcha',1); return; } saveAll(null,false); };
+  $('#clsBtn').onclick=()=>{ if(CLS.last){ clsShow(); return; } if(GP.on){ say('Acaba antes la tirada en marcha',1); return; } saveAll(null,false); };   // (v7.1) ver la última (se hace y se rehace sola)
 
   /* ---------- «¿disparo?» (v25.9): la tarjeta se movió pero no apareció agujero nuevo ---------- */
   function askOpen(p){
