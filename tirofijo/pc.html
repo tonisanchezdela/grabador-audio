@@ -231,7 +231,7 @@
   <button class="primary" id="progBtn" title="Programa de luces común a todos los puestos: modalidades y temporizador">🚦 Configuración competición</button>
   <button class="go" id="allArm" title="Empieza la tirada en todos los puestos con lo preparado en 🚦 Configuración competición">▶ Comenzar todos</button>
   <button id="allStop" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>
-  <button id="allNew">⟲ Nueva tirada en todos</button>
+  <button id="allNew" style="display:none">⟲ Nueva tirada en todos</button>   <!-- (v6.8) sobra: ▶ Comenzar todos ya empieza limpio -->
  <button id="govBtn" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
   <button id="rankBtn" title="Abrir la pantalla de clasificación para proyectar en la sala (se actualiza sola)">📺 Pantalla</button>
   <button id="exitBtn" title="Salir de Tirofijo PC" style="border-color:var(--accent); color:#f0a080">⏻ Salir</button>
@@ -1977,7 +1977,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v6.7', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v6.8', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
