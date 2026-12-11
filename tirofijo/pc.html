@@ -103,10 +103,14 @@
   .modal h3{margin:2px 0 10px;}
   .repItem{display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-top:8px;}
   .repItem div{flex:1;} .repItem .hint{display:block;}
-  .vwrap{position:relative; background:#000; border-radius:12px; overflow:hidden; aspect-ratio:16/9; max-height:62vh; margin:0 auto;}
+  .vwrap{position:relative; background:#000; border-radius:12px; overflow:hidden; aspect-ratio:16/9; max-height:max(220px,calc(100vh - 360px)); margin:0 auto;}
   .vwrap video{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transform-origin:50% 50%; transition:transform .25s;}
   .vwrap .mk{position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border:2px solid var(--gold); border-radius:50%; pointer-events:none; display:none; box-shadow:0 0 0 2px rgba(0,0,0,.5);}
   .vwrap .lbl{position:absolute; left:8px; top:8px; background:rgba(0,0,0,.6); color:#fff; font:700 13px system-ui; padding:4px 8px; border-radius:8px;}
+  .rvBar{display:flex; align-items:center; gap:10px; margin-top:8px; font:600 13px system-ui; color:#ddd;}   /* (v7.5) barra para moverse por el vídeo */
+  .rvTrack{position:relative; flex:1; height:34px;} .rvTrack input{position:absolute; left:0; right:0; top:0; width:100%; margin:0; height:22px; accent-color:var(--gold); cursor:pointer;}
+  .rvTicks{position:absolute; left:0; right:0; top:22px; height:12px;} .rvTicks b{position:absolute; top:0; width:12px; margin-left:-6px; height:12px; background:var(--gold); clip-path:polygon(50% 0,100% 100%,0 100%); cursor:pointer;}
+  .rvTicks b.x{background:#e05050;} .rvTicks b.on{background:#fff;}
   .rchips{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;}
   .rchips button{min-width:58px; padding:6px 9px; font-size:13px;} .rchips button.on,.ctl button.on{background:var(--gold); border-color:var(--gold); color:#1a1200;}
   .ctl{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px;} .ctl button{padding:8px 4px; font-size:13px;}
@@ -1978,7 +1982,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.4', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v7.5', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2800,6 +2804,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const url=URL.createObjectURL(blob), m=it.meta, shots=m.shots||[]; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true};
     repModal((fromList?'<button id="rvBack" style="margin-bottom:8px">← Repeticiones</button> ':'')+'<b>'+esc(m.puesto||'')+(m.tirador?' · '+esc(m.tirador):'')+'</b>'+
       '<div class="vwrap" id="rvWrap" style="margin-top:8px"><video id="rvVid" playsinline muted preload="auto"></video><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div></div>'+
+      '<div class="rvBar"><span id="rvT">0:00</span><div class="rvTrack"><input type="range" id="rvSeek" min="0" max="1000" step="1" value="0"><div class="rvTicks" id="rvTicks"></div></div><span id="rvD">–:––</span></div>'+
       '<div class="rchips" id="rvChips">'+shots.map((s,i)=>'<button data-i="'+i+'">'+(i+1)+' · '+(s.ring===0?'0':f1(s.dec))+'</button>').join('')+'<button data-i="-1">Todo</button></div>'+
       '<div class="ctl" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
       '<div class="ctl"><button id="rvPrev">◀ fotograma</button><button id="rvPlay">⏯</button><button id="rvNext">fotograma ▶</button><button id="rvZoom">🔍 Zoom</button></div>'+
@@ -2809,6 +2814,18 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     // los vídeos grabados en el navegador no traen duración: se fuerza a calcularla para poder saltar a cada disparo
     v.addEventListener('loadedmetadata',()=>{ if(v.duration===Infinity||isNaN(v.duration)){ v.currentTime=1e7; v.addEventListener('timeupdate',function f(){ v.removeEventListener('timeupdate',f); v.currentTime=0; rvSel(shots.length?0:-1); }); } else rvSel(shots.length?0:-1); },{once:true});
     v.addEventListener('timeupdate',()=>{ if(RV&&RV.sel>=0&&RV.loop){ const s=shots[RV.sel]; if(v.currentTime>s.vt+1.5) v.currentTime=Math.max(0,s.vt-2); } });
+    // (v7.5) barra: muestra dónde va, se arrastra para ir a cualquier momento y cada ▲ es un disparo (tócalo para verlo)
+    const dur=()=>isFinite(v.duration)&&v.duration>0?v.duration:(m.dur||0), mmss=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'); };
+    let dragging=false; const sk=$('#rvSeek');
+    const bar=()=>{ if(!RV||!$('#rvSeek')) return; const d=dur(); $('#rvT').textContent=mmss(v.currentTime); $('#rvD').textContent=d?mmss(d):'–:––';
+      if(!dragging&&d) sk.value=Math.round(v.currentTime/d*1000);
+      if(d&&!RV.ticks){ RV.ticks=1; $('#rvTicks').innerHTML=shots.map((s,i)=>'<b data-i="'+i+'" class="'+(s.late||s.drop?'x':'')+'" style="left:'+(Math.min(1,s.vt/d)*100).toFixed(2)+'%" title="Disparo '+(i+1)+'"></b>').join('');
+        $('#rvTicks').querySelectorAll('b').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i)); }
+      $('#rvTicks').querySelectorAll('b').forEach(b=>b.classList.toggle('on',+b.dataset.i===RV.sel)); };
+    ['timeupdate','seeked','durationchange','pause','play'].forEach(ev=>v.addEventListener(ev,bar));
+    (function raf(){ if(!RV||$('#rvVid')!==v) return; if(!v.paused) bar(); requestAnimationFrame(raf); })();
+    sk.addEventListener('input',()=>{ dragging=true; const d=dur(); if(!d) return; if(RV.sel>=0){ RV.sel=-1; $('#rvLbl').textContent='Tirada completa'; rvUI(); } v.currentTime=sk.value/1000*d; $('#rvT').textContent=mmss(v.currentTime); });
+    sk.addEventListener('change',()=>{ dragging=false; bar(); });
     $('#rvChips').querySelectorAll('button').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i));
     $('#rvRates').querySelectorAll('button').forEach(b=>b.onclick=()=>{ RV.rate=+b.dataset.r; v.playbackRate=RV.rate; rvUI(); });
     $('#rvPlay').onclick=()=>{ v.paused?v.play():v.pause(); };
