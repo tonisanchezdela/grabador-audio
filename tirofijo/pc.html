@@ -235,7 +235,7 @@
   <button id="allNew" style="display:none">⟲ Nueva tirada en todos</button>   <!-- (v6.8) sobra: ▶ Comenzar todos ya empieza limpio -->
  <button id="govBtn" style="display:none" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
   <button id="rankBtn" title="Abrir la pantalla de clasificación para proyectar en la sala (se actualiza sola)">📺 Pantalla</button>
-  <button id="clsBtn" title="Ver la clasificación (se guarda sola al acabar y se rehace sola si corriges un impacto)">🏆 Clasificación</button>
+  <button id="clsBtn" title="Ver la clasificación (se guarda sola al acabar y se rehace sola si corriges un impacto)">🏆 Ver clasificación</button>
   <button id="repBtn" title="Repeticiones de las tiradas grabadas">🎬</button>
   <button id="cfgBtn" title="Cámaras, conexión y grabación">⚙</button>
   <button id="helpBtn" title="Instalación, conexiones, direcciones IP y modos de trabajo">❓ Ayuda</button>
@@ -1978,7 +1978,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.2', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v7.3', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
