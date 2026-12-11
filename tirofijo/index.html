@@ -998,7 +998,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v35.1', APPDATE='09-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v35.2', APPDATE='11-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1622,6 +1622,8 @@
     gb.textContent='🏟 Cámara IP del puesto (máster)'; gb.classList.add('primary'); if(lb) lb.classList.remove('primary');
     lb.parentNode.insertBefore(gb,lb); const gx=$('#suGalBox'), mi=$('#suMiP'); gb.after(mi); mi.after(gx);
     $('#suView').textContent='📱 Móvil del tirador como cámara'; $('#suViewHint').style.display='block';
+    // (v35.2) el portátil del puesto puede venir ya con su puesto en la dirección (…/index.html?puesto=1): así no hay que elegirlo a mano
+    const qp=/[?&]puesto=([^&#]+)/.exec(location.search); if(qp){ let n=decodeURIComponent(qp[1]).replace(/[_+]/g,' ').trim(); if(/^\d+$/.test(n)) n='Puesto '+n; if(n) try{ localStorage.setItem(MIP,n); }catch(e){} }
     const mi0=localStorage.getItem(MIP); if(mi0){ $('#suMiP').style.display='block'; $('#suMiP').textContent='📌 Esta tablet es del puesto «'+mi0+'»'; }
     let busy=false;
     setInterval(async()=>{ if(GOV||busy) return; const mi=localStorage.getItem(MIP); let j=null;
