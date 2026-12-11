@@ -258,7 +258,8 @@
 
 <div class="cfg prog hide" id="prog">
   <div class="govSec"><b>🏟 Puestos de la competición</b> <span class="hint">Los marcados compiten: al aceptar, su slave pasa a monitor y todo se maneja desde aquí. Los demás siguen con la app en local, sin contar para la competición.</span>
-    <div class="gl" id="govList"></div><button id="govAll">Todos</button><button id="govNone">Ninguno</button></div>
+    <div class="gl" id="govList"></div><button id="govAll">Todos</button><button id="govNone">Ninguno</button>
+    <div style="margin-top:8px"><button id="govCal" class="go">🎯 Autocalibrar las dianas de los puestos marcados</button> <span class="hint" id="govCalR"></span></div></div>
   <label>Modalidad<select id="pMod"></select></label>
   <span class="hint" id="pDesc"></span>
   <label class="pL">Temporizador<select id="pMode"><option value="up">Cronómetro</option><option value="down">Cuenta atrás</option><option value="beep">Intervalo (pitido)</option><option value="alt">Alterno rojo / verde</option></select></label>
@@ -356,7 +357,7 @@
       <div class="sc"><small>Total</small><b class="tot">0</b><span class="ntir">0 tiros</span></div>
       <div class="sc"><span class="aro"></span></div>
       <div class="btns">
-        <button data-a="arm" title="Empezar / parar la detección">▶</button>
+        <button data-a="arm" title="Empezar / parar la detección" style="display:none">▶</button>
         <button data-a="cal" title="Autocalibrar la diana">🎯</button>
         <button data-a="type" title="Fuego real (diana)" style="display:none">◎</button>
         <button data-a="undo" title="Quitar el último disparo">↩</button>
@@ -1996,7 +1997,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.9', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v8.0', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3453,6 +3454,16 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#govBtn').onclick=()=>{ if($('#govP').classList.contains('hide')) govOpen(); else $('#govP').classList.add('hide'); };
   $('#govCancel').onclick=()=>$('#govP').classList.add('hide');
   $('#govAll').onclick=()=>$('#govList').querySelectorAll('input').forEach(i=>i.checked=true);
+  // (v8.0) autocalibrar todos los puestos marcados a la vez (con el foco encendido si lo tienen)
+  $('#govCal').onclick=async()=>{ if(GP.on){ say('Acaba antes la tirada en marcha',1); return; }
+    const names=[...$('#govList').querySelectorAll('input:checked')].map(i=>i.dataset.n), ps=P.filter(p=>p.src.kind==='g2r'&&names.includes(p.src.name));
+    if(!ps.length){ say('Marca algún puesto',1); return; }
+    const b=$('#govCal'), out=$('#govCalR'); b.disabled=true; out.textContent='🎯 Calibrando '+ps.length+' puesto'+(ps.length===1?'':'s')+' a la vez…';
+    const res=await Promise.all(ps.map(async p=>{ const nm=p.label+(p.shooter?' ('+p.shooter+')':''); msg(p,'Analizando la diana…');   // todos a la vez
+      let r; try{ r=await focoHold(p,()=>fxWait(30).then(()=>p.m.autoCalib())); }catch(e){ r={ok:false,msg:e.message}; }
+      msg(p, r.ok?'🎯 '+r.name+(r.hint?' · '+r.hint:''):'🎯 '+r.msg); setTimeout(()=>{ if(p.msgTxt&&p.msgTxt.startsWith('🎯')) msg(p,''); },6000);
+      persist(p); paint(p); log('🎯 '+nm+': '+(r.ok?r.name:r.msg)); return (r.ok?'✓ ':'⚠ ')+nm+(r.ok?'':' — '+r.msg); }));
+    b.disabled=false; out.textContent=res.join(' · '); say(res.every(x=>x.startsWith('✓'))?'🎯 Dianas calibradas':'⚠ Revisa los puestos marcados con ⚠ (🎯 o ✋ en cada uno)',res.every(x=>x.startsWith('✓'))?0:1); };
   $('#govNone').onclick=()=>$('#govList').querySelectorAll('input').forEach(i=>i.checked=false);
   // (v6.9) los puestos de la competición se eligen en 🚦 Configuración competición y se aplican con ✓ Aceptar
   function govApply(){ if(!$('#govList').querySelector('input')) return; const prev=new Set(GOVSET); GOVSET.clear(); $('#govList').querySelectorAll('input:checked').forEach(i=>GOVSET.add(i.dataset.n));
@@ -3546,7 +3557,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const g={ver:PCVER, on:GP.on, phase:GP.phase, light:lightState(), lbl:$('#hLbl').textContent, sub:$('#hSub').textContent, clk:$('#hClk').textContent,
       per:GP.isMod&&GP.ms?modPer(MODS[GP.key],GP.ms,GP.mi):'',
       ser:GP.on?(GP.isMod&&GP.ms&&GP.ms[GP.mi]?(GP.ms[GP.mi].ser||0):(RT.mode==='alt'?Math.max(1,GP.cyc||0):0)):0,   // (v5.3) serie en curso, para el cuadro de la pantalla del puesto
-      gov:[...GOVSET].filter(n=>P.some(p=>p.src.kind==='g2r'&&p.src.name===n)), rank:rankRows()};
+      gov:(GOVSET.size||!GOVFIRST?[...GOVSET]:P.filter(p=>p.src.kind==='g2r').map(p=>p.src.name)).filter(n=>P.some(p=>p.src.kind==='g2r'&&p.src.name===n)), rank:rankRows()};   // (v8.0) sin configurar aún: todos (salen marcados)
     const ps={}; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const m=p.m, S=m.S;
       ps[p.src.name]={n:p.n, shooter:p.shooter||'', cfg:m.save(), phase:S.phase, armed:!!m.armed, inProg:!!p.inProg, ints:!!S.ints, msg:p.msgTxt||'',
         mod:p.modInfo?{key:p.modInfo.key, name:p.modInfo.name, lbl:p.modInfo.lbl, nSer:p.modInfo.nSer}:null,
