@@ -1996,7 +1996,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.6', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v7.7', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2818,13 +2818,13 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     // (v7.6) la última tirada de un puesto que sigue abierto se corrige aquí mismo (➕ / ➖) y todo se pone al día
     const lp=P.find(q=>q.lastRec&&q.lastRec.base===it.name)||null;
     if(lp){ try{ await recMetaUpdate(lp); it.meta=lp.lastRec.meta; }catch(e){} }
-    const url=URL.createObjectURL(blob), m=it.meta; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true,lp,mode:null,lastTot:null};
+    const url=URL.createObjectURL(blob), m=it.meta; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true,lp,mode:null,lastTot:null,showMk:LS('pc_rvmk')!=='0'};   // (v7.7) ver u ocultar las marcas
     const SH=()=>RV.it.meta.shots||[];
     repModal((fromList?'<button id="rvBack" style="margin-bottom:8px">← Repeticiones</button> ':'')+'<b>'+esc(m.puesto||'')+(m.tirador?' · '+esc(m.tirador):'')+'</b>'+
       '<div class="rvMain" style="margin-top:8px"><div>'+
       '<div class="vwrap" id="rvWrap"><video id="rvVid" playsinline muted preload="auto"></video><div class="rvOv" id="rvOv"></div><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div></div>'+
       '<div class="rvBar"><span id="rvT">0:00</span><div class="rvTrack"><input type="range" id="rvSeek" min="0" max="1000" step="1" value="0"><div class="rvTicks" id="rvTicks"></div></div><span id="rvD">–:––</span></div>'+
-      '</div><div class="rvSide"><div class="ed"><button id="rvAdd">➕ Impacto</button><button id="rvDel">➖ Impacto</button></div><div class="hint" id="rvEdH"></div><div id="rvSc"></div></div></div>'+
+      '</div><div class="rvSide"><div class="ed"><button id="rvAdd">➕ Impacto</button><button id="rvDel">➖ Impacto</button><button id="rvMkB" style="grid-column:span 2"></button></div><div class="hint" id="rvEdH"></div><div id="rvSc"></div></div></div>'+
       '<div class="rchips" id="rvChips"></div>'+
       '<div class="ctl" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
       '<div class="ctl"><button id="rvPrev">◀ fotograma</button><button id="rvPlay">⏯</button><button id="rvNext">fotograma ▶</button><button id="rvZoom">🔍 Zoom</button></div>'+
@@ -2843,7 +2843,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(d&&!RV.ticks){ RV.ticks=1; $('#rvTicks').innerHTML=sh.map((s,i)=>'<b data-i="'+i+'" class="'+(s.late||s.drop?'x':'')+'" style="left:'+(Math.min(1,s.vt/d)*100).toFixed(2)+'%" title="Disparo '+(i+1)+'"></b>').join('');
         $('#rvTicks').querySelectorAll('b').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i)); }
       $('#rvTicks').querySelectorAll('b').forEach(b=>b.classList.toggle('on',+b.dataset.i===RV.sel));
-      const end=d&&v.currentTime>=d-0.3; $('#rvOv').querySelectorAll('.m').forEach(e=>{ const s=sh[+e.dataset.i]; e.style.display=(RV.mode||end||!s||s.vt<=v.currentTime+0.05)?'':'none'; }); };
+      const end=d&&v.currentTime>=d-0.3; $('#rvOv').querySelectorAll('.m').forEach(e=>{ const s=sh[+e.dataset.i]; e.style.display=(RV.mode||(RV.showMk&&(end||!s||s.vt<=v.currentTime+0.05)))?'':'none'; }); };
     RV.bar=bar;
     ['timeupdate','seeked','durationchange','pause','play'].forEach(ev=>v.addEventListener(ev,bar));
     (function raf(){ if(!RV||$('#rvVid')!==v) return; if(!v.paused) bar(); requestAnimationFrame(raf); })();
@@ -2858,6 +2858,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(RV.mode){ v.pause(); RV.sel=-1; RV.zoom=false; $('#rvLbl').textContent=RV.mode==='add'?'Toca dónde está el impacto':'Toca la marca que sobra'; const d=dur(); if(d) v.currentTime=Math.max(0,d-0.1); }
       else $('#rvLbl').textContent='Tirada completa';
       rvUI(); };
+    $('#rvMkB').onclick=()=>{ RV.showMk=!RV.showMk; LS('pc_rvmk',RV.showMk?'1':'0'); rvUI(); if(RV.bar) RV.bar(); };
     $('#rvAdd').onclick=()=>edMode('add'); $('#rvDel').onclick=()=>edMode('del');
     $('#rvOv').addEventListener('click',async e=>{ if(!RV||!RV.mode||!RV.lp) return; const ov=$('#rvOv'), r=ov.getBoundingClientRect(), g=rvGeo(r.width,r.height);
       const nx=(e.clientX-r.left-g.ox)/g.dw, ny=(e.clientY-r.top-g.oy)/g.dh; if(nx<0||nx>1||ny<0||ny>1) return;
@@ -2899,6 +2900,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     document.querySelectorAll('#rvRates button').forEach(b=>b.classList.toggle('on',+b.dataset.r===RV.rate));
     $('#rvZoom').classList.toggle('on',RV.zoom);
     const ad=$('#rvAdd'), de=$('#rvDel'), ov=$('#rvOv');
+    const mb=$('#rvMkB'); if(mb){ mb.textContent=RV.showMk?'👁 Ocultar marcas':'👁 Ver marcas'; mb.classList.toggle('on',!RV.showMk); }
     if(ad){ ad.disabled=de.disabled=!RV.lp; ad.classList.toggle('on',RV.mode==='add'); de.classList.toggle('on',RV.mode==='del'); ov.classList.toggle('ed',!!RV.mode);
       $('#rvEdH').textContent=!RV.lp?'Para corregir impactos abre la última tirada de un puesto que siga abierto en el PC.':RV.mode==='add'?'Toca en el vídeo dónde está el impacto que falta.':RV.mode==='del'?'Toca la marca del impacto que sobra.':'➕ añade un impacto que falta y ➖ quita uno que sobra: la puntuación, la clasificación y los informes se ponen al día solos.'; }
     const mk=$('#rvMk'), W=$('#rvWrap'), vw=m.vw||v.videoWidth, vh=m.vh||v.videoHeight;
@@ -2906,7 +2908,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       const bw=W.clientWidth, bh=W.clientHeight, ar=vw/vh; let dw=bw, dh=bw/ar; if(dh>bh){ dh=bh; dw=bh*ar; }
       const px=(bw-dw)/2+s.vx*dw, py=(bh-dh)/2+s.vy*dh;
       mk.style.left=px+'px'; mk.style.top=py+'px'; v.style.transformOrigin=px+'px '+py+'px';
-      v.style.transform=RV.zoom?'translate('+(bw/2-px)+'px,'+(bh/2-py)+'px) scale(3)':'none'; mk.style.display=RV.zoom?'none':'block';
+      v.style.transform=RV.zoom?'translate('+(bw/2-px)+'px,'+(bh/2-py)+'px) scale(3)':'none'; mk.style.display=(RV.zoom||!RV.showMk)?'none':'block';
     } else { mk.style.display='none'; v.style.transform='none'; }
     const ov2=$('#rvOv'); if(ov2){ ov2.style.transformOrigin=v.style.transformOrigin; ov2.style.transform=v.style.transform; }
   }
