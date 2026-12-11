@@ -111,6 +111,16 @@
   .rvTrack{position:relative; flex:1; height:34px;} .rvTrack input{position:absolute; left:0; right:0; top:0; width:100%; margin:0; height:22px; accent-color:var(--gold); cursor:pointer;}
   .rvTicks{position:absolute; left:0; right:0; top:22px; height:12px;} .rvTicks b{position:absolute; top:0; width:12px; margin-left:-6px; height:12px; background:var(--gold); clip-path:polygon(50% 0,100% 100%,0 100%); cursor:pointer;}
   .rvTicks b.x{background:#e05050;} .rvTicks b.on{background:#fff;}
+  .rvMain{display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start;} @media (max-width:820px){ .rvMain{grid-template-columns:1fr;} }   /* (v7.6) edición */
+  .rvSide{display:flex; flex-direction:column; gap:8px; max-height:max(220px,calc(100vh - 300px)); overflow:auto;}
+  .rvSide .ed{display:grid; grid-template-columns:1fr 1fr; gap:6px;} .rvSide .ed button{padding:10px 4px; font-size:14px;} .rvSide .ed button.on{background:var(--gold); border-color:var(--gold); color:#1a1200;}
+  .rvTot{font:600 14px system-ui; color:#ddd; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;} .rvTot b{font-size:30px; color:var(--gold);} .rvTot em{font-style:normal; color:#7fdc7f; font-weight:700;} .rvTot em.n{color:#e05050;} .rvTot span{color:#aaa; font-size:12px;}
+  .rvSer small{display:block; color:#aaa; font-size:11px; margin:6px 0 3px;} .rvSer div{display:flex; flex-wrap:wrap; gap:4px; align-items:center;}
+  .rvSer i{font:600 13px system-ui; font-style:normal; min-width:32px; text-align:center; padding:4px; background:#2a2f22; border:1px solid #3a4030; cursor:pointer;} .rvSer i.x{color:#e05050; text-decoration:line-through;} .rvSer i.on{outline:2px solid #fff;}
+  .rvSer b{margin-left:auto; color:var(--gold); font-size:15px;}
+  .rvOv{position:absolute; inset:0; pointer-events:none; transition:transform .25s;} .rvOv.ed{pointer-events:auto; cursor:crosshair;}
+  .rvOv .m{position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border:2px solid var(--gold); border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.7);} .rvOv .m.x{border-color:#e05050;} .rvOv .m.on{border-color:#fff; border-width:3px;}
+  .rvOv .m span{position:absolute; left:15px; top:-12px; font:700 11px system-ui; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000;}
   .rchips{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;}
   .rchips button{min-width:58px; padding:6px 9px; font-size:13px;} .rchips button.on,.ctl button.on{background:var(--gold); border-color:var(--gold); color:#1a1200;}
   .ctl{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px;} .ctl button{padding:8px 4px; font-size:13px;}
@@ -1736,7 +1746,11 @@ function create(video, overlay){
   // punto del lienzo (coordenadas CSS dentro del elemento) -> coordenadas del lienzo de trabajo
   function cssToCanvas(cx,cy){ const cw=overlay.clientWidth, ch=overlay.clientHeight, sc=Math.min(cw/S.W, ch/S.H);
     return {x:(cx-(cw-S.W*sc)/2)/sc, y:(cy-(ch-S.H*sc)/2)/sc}; }
-  function addShotCss(cx,cy){ if(!S.W) return null; const p=untrack(...Object.values(cssToCanvas(cx,cy)));
+  function addShotCss(cx,cy){ if(!S.W) return null; return addShotAt(untrack(...Object.values(cssToCanvas(cx,cy)))); }
+  // (v7.6) para la repetición: añadir en un punto del fotograma (0–1) y saber dónde cae cada impacto en el fotograma de ahora
+  function addShotVid(nx,ny){ if(!S.W) return null; return addShotAt(untrack(nx*S.W, ny*S.H)); }
+  function vidOf(s){ if(!S.W) return null; const q=normToScreen(s.rx,s.ry), T=trackT(), u=T?affApply(T,q.x,q.y):q; return {x:u.x/S.W, y:u.y/S.H}; }
+  function addShotAt(p){
     if(FX.sug&&FX.sug.length){ const c0=normToScreen(0,0), e1=normToScreen(1,0), Rs=Math.hypot(e1.x-c0.x,e1.y-c0.y), lim=Math.max(bulletR()*Rs*2.5, 26/(Z.s||1));
       let bi=-1,bd=1e9; FX.sug.forEach((o,i)=>{ const q=normToScreen(o.rx,o.ry), d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){bd=d;bi=i;} });
       if(bi>=0&&bd<=lim){ const s={...FX.sug[bi]}; S.shots.push(s); FX.sug.splice(bi,1); markBest(); if(E.changed) try{ E.changed(); }catch(e){} return s; } }
@@ -1783,7 +1797,7 @@ function create(video, overlay){
     pm:PM,
     fx:FX, fxRedo(){ S.phase='review'; return fxRun(); }, fxUndo(){ fxApply(null); fxUI(''); }, fxAddSug(){ if(FX.res) fxApply(FX.res,true); },
     fxTakePhoto, markBest, undo(){ const s=S.shots.pop(); markBest(); return s; },
-    resetRef(){ resetHoles(); LZ.base=null; }, holeInfo(){ return HD.info||''; }, addShotCss, delNearCss, xRadius, blackRadius, bulletR });
+    resetRef(){ resetHoles(); LZ.base=null; }, holeInfo(){ return HD.info||''; }, addShotCss, addShotVid, vidOf, delNearCss, xRadius, blackRadius, bulletR });
   return E;
 }
 
@@ -1982,7 +1996,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v7.5', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v7.6', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2226,7 +2240,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const S=p.m.S;
     if(on && S.phase!=='running'){                            // empieza una tirada individual (sin luces)
       if(S.shots.length && !confirm('Empezar una tirada nueva en '+(p.shooter||'Puesto '+p.n)+' borra sus '+S.shots.length+' disparos (guárdalos antes con 💾). ¿Seguir?')) return true;
-      p.m.clear(); p.cnt=null; S.ints=false; S.showRings=false; p.modInfo=null; p.m.sessionStart();
+      p.m.clear(); p.cnt=null; p.lastRec=null; S.ints=false; S.showRings=false; p.modInfo=null; p.m.sessionStart();
     }
     p.m.armed=on; if(on) recGo(p); else { recPause(p); askClose(p); } paint(p); return true;
   }
@@ -2328,7 +2342,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function clearTickG(){ if(GP.tick){ clearInterval(GP.tick); GP.tick=null; } }
   // un puesto entra en la competición multitirador (al empezar, o después si se confirma más tarde)
   function joinProg(p){
-    const m=p.m, S=m.S; p.inProg=true; p.el.classList.add('inprog'); p.cnt=[];
+    const m=p.m, S=m.S; p.inProg=true; p.el.classList.add('inprog'); p.cnt=[]; p.lastRec=null;
     if(GP.isMod && MODS[GP.key].av){ const cal=S.caliber; m.setModal('avancarga'); S.caliber=cal; }   // reglas de avancarga, con el calibre del tirador
     // (v2.4) la modalidad pone la diana (y la de la fase en curso); si cambia de tamaño (carabina ↔ pistola), su anillo 1 oficial
     const tg0=GP.isMod&&GP.ms ? (S.tgLock&&TARGETS[S.tgLock] ? S.tgLock : (GP.ms[Math.max(0,GP.mi)]||GP.ms[0]).tg) : null;
@@ -2729,7 +2743,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if(!R.stopped){ // la cámara se cortó a mitad: se guarda lo grabado y se seguirá en otro archivo al reconectar
       R.shots=p.m.S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, vt:s.vt, vx:s.vx, vy:s.vy})).filter(s=>s.vt!=null);
       R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals(); if(p.rec===R) p.rec=null; }
-    const meta={app:'Tirofijo PC', ver:PCVER, puesto:R.pu, tirador:R.shooter||p.shooter||'', fecha:new Date(R.d0).toISOString(), mt:R.mt, vw:R.vw, vh:R.vh, dur:R.dur,
+    const meta={app:'Tirofijo PC', ver:PCVER, ints:!!p.m.S.ints, serLbl:p.modInfo?p.modInfo.lbl:null, puesto:R.pu, tirador:R.shooter||p.shooter||'', fecha:new Date(R.d0).toISOString(), mt:R.mt, vw:R.vw, vh:R.vh, dur:R.dur,
       diana:(TARGETS[p.m.S.target]||{name:'personalizada'}).name, aro1mm:p.m.targetD(), calibremm:+p.m.S.caliber||0,
       total:R.tot?R.tot.sum:0, shots:R.shots||[]};
     const json=new Blob([JSON.stringify(meta,null,1)],{type:'application/json'});
@@ -2749,7 +2763,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   async function recMetaUpdate(p){ const L=p.lastRec; if(!L) return; const M=L.meta, dur=M.dur||0;
     M.shots=p.m.S.shots.map((s,i)=>{ let vt=s.vt!=null?s.vt:s.t?(s.t-L.d0)/1000-1.5:null; if(vt!=null) vt=Math.max(0,Math.min(dur,vt));
       return {n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud, vt, vx:s.vx, vy:s.vy}; }).filter(s=>s.vt!=null);
-    M.total=p.m.totals().sum;
+    M.total=p.m.totals().sum; M.ints=!!p.m.S.ints; M.serLbl=p.modInfo?p.modInfo.lbl:null;
     try{ const jh=await L.dir.getFileHandle(L.base+'.json',{create:true}), jw=await jh.createWritable(); await jw.write(new Blob([JSON.stringify(M,null,1)],{type:'application/json'})); await jw.close(); }
     catch(e){ log(p.label+': no se pudo poner al día la repetición ('+e.message+')'); } }
   function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
@@ -2801,52 +2815,92 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   async function repView(it, fromList){
     if(RV&&RV.url) URL.revokeObjectURL(RV.url);
     let blob; try{ blob=await it.getVideo(); }catch(e){ repModal('<p>No se puede abrir el vídeo: '+esc(e.message)+'</p>'); return; }
-    const url=URL.createObjectURL(blob), m=it.meta, shots=m.shots||[]; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true};
+    // (v7.6) la última tirada de un puesto que sigue abierto se corrige aquí mismo (➕ / ➖) y todo se pone al día
+    const lp=P.find(q=>q.lastRec&&q.lastRec.base===it.name)||null;
+    if(lp){ try{ await recMetaUpdate(lp); it.meta=lp.lastRec.meta; }catch(e){} }
+    const url=URL.createObjectURL(blob), m=it.meta; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true,lp,mode:null,lastTot:null};
+    const SH=()=>RV.it.meta.shots||[];
     repModal((fromList?'<button id="rvBack" style="margin-bottom:8px">← Repeticiones</button> ':'')+'<b>'+esc(m.puesto||'')+(m.tirador?' · '+esc(m.tirador):'')+'</b>'+
-      '<div class="vwrap" id="rvWrap" style="margin-top:8px"><video id="rvVid" playsinline muted preload="auto"></video><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div></div>'+
+      '<div class="rvMain" style="margin-top:8px"><div>'+
+      '<div class="vwrap" id="rvWrap"><video id="rvVid" playsinline muted preload="auto"></video><div class="rvOv" id="rvOv"></div><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div></div>'+
       '<div class="rvBar"><span id="rvT">0:00</span><div class="rvTrack"><input type="range" id="rvSeek" min="0" max="1000" step="1" value="0"><div class="rvTicks" id="rvTicks"></div></div><span id="rvD">–:––</span></div>'+
-      '<div class="rchips" id="rvChips">'+shots.map((s,i)=>'<button data-i="'+i+'">'+(i+1)+' · '+(s.ring===0?'0':f1(s.dec))+'</button>').join('')+'<button data-i="-1">Todo</button></div>'+
+      '</div><div class="rvSide"><div class="ed"><button id="rvAdd">➕ Impacto</button><button id="rvDel">➖ Impacto</button></div><div class="hint" id="rvEdH"></div><div id="rvSc"></div></div></div>'+
+      '<div class="rchips" id="rvChips"></div>'+
       '<div class="ctl" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
       '<div class="ctl"><button id="rvPrev">◀ fotograma</button><button id="rvPlay">⏯</button><button id="rvNext">fotograma ▶</button><button id="rvZoom">🔍 Zoom</button></div>'+
-      '<p class="hint" style="margin-top:8px">Cada disparo se muestra desde 2 s antes hasta 1,5 s después y se repite. La cámara graba unos 25–30 fotogramas por segundo: el balín no suele verse en vuelo, pero sí el instante del impacto, cómo se abre el agujero y cómo reacciona la tarjeta. Teclas: ← → fotograma, espacio pausa.</p>');
+      '<p class="hint" style="margin-top:6px">Toca un valor de la derecha o un ▲ de la barra para ver ese disparo (se repite desde 2 s antes). Teclas: ← → fotograma, espacio pausa.</p>');
     const v=$('#rvVid'); v.src=url;
     if(m.vw&&m.vh) $('#rvWrap').style.aspectRatio=m.vw+'/'+m.vh;
     // los vídeos grabados en el navegador no traen duración: se fuerza a calcularla para poder saltar a cada disparo
-    v.addEventListener('loadedmetadata',()=>{ if(v.duration===Infinity||isNaN(v.duration)){ v.currentTime=1e7; v.addEventListener('timeupdate',function f(){ v.removeEventListener('timeupdate',f); v.currentTime=0; rvSel(shots.length?0:-1); }); } else rvSel(shots.length?0:-1); },{once:true});
-    v.addEventListener('timeupdate',()=>{ if(RV&&RV.sel>=0&&RV.loop){ const s=shots[RV.sel]; if(v.currentTime>s.vt+1.5) v.currentTime=Math.max(0,s.vt-2); } });
+    v.addEventListener('loadedmetadata',()=>{ if(v.duration===Infinity||isNaN(v.duration)){ v.currentTime=1e7; v.addEventListener('timeupdate',function f(){ v.removeEventListener('timeupdate',f); v.currentTime=0; rvSel(SH().length?0:-1); }); } else rvSel(SH().length?0:-1); },{once:true});
+    v.addEventListener('timeupdate',()=>{ if(RV&&RV.sel>=0&&RV.loop){ const s=SH()[RV.sel]; if(s&&v.currentTime>s.vt+1.5) v.currentTime=Math.max(0,s.vt-2); } });
     // (v7.5) barra: muestra dónde va, se arrastra para ir a cualquier momento y cada ▲ es un disparo (tócalo para verlo)
-    const dur=()=>isFinite(v.duration)&&v.duration>0?v.duration:(m.dur||0), mmss=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'); };
+    const dur=()=>isFinite(v.duration)&&v.duration>0?v.duration:(RV.it.meta.dur||0), mmss=t=>{ t=Math.max(0,t||0); return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'); };
+    RV.dur=dur;
     let dragging=false; const sk=$('#rvSeek');
-    const bar=()=>{ if(!RV||!$('#rvSeek')) return; const d=dur(); $('#rvT').textContent=mmss(v.currentTime); $('#rvD').textContent=d?mmss(d):'–:––';
+    const bar=()=>{ if(!RV||!$('#rvSeek')) return; const d=dur(), sh=SH(); $('#rvT').textContent=mmss(v.currentTime); $('#rvD').textContent=d?mmss(d):'–:––';
       if(!dragging&&d) sk.value=Math.round(v.currentTime/d*1000);
-      if(d&&!RV.ticks){ RV.ticks=1; $('#rvTicks').innerHTML=shots.map((s,i)=>'<b data-i="'+i+'" class="'+(s.late||s.drop?'x':'')+'" style="left:'+(Math.min(1,s.vt/d)*100).toFixed(2)+'%" title="Disparo '+(i+1)+'"></b>').join('');
+      if(d&&!RV.ticks){ RV.ticks=1; $('#rvTicks').innerHTML=sh.map((s,i)=>'<b data-i="'+i+'" class="'+(s.late||s.drop?'x':'')+'" style="left:'+(Math.min(1,s.vt/d)*100).toFixed(2)+'%" title="Disparo '+(i+1)+'"></b>').join('');
         $('#rvTicks').querySelectorAll('b').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i)); }
-      $('#rvTicks').querySelectorAll('b').forEach(b=>b.classList.toggle('on',+b.dataset.i===RV.sel)); };
+      $('#rvTicks').querySelectorAll('b').forEach(b=>b.classList.toggle('on',+b.dataset.i===RV.sel));
+      const end=d&&v.currentTime>=d-0.3; $('#rvOv').querySelectorAll('.m').forEach(e=>{ const s=sh[+e.dataset.i]; e.style.display=(RV.mode||end||!s||s.vt<=v.currentTime+0.05)?'':'none'; }); };
+    RV.bar=bar;
     ['timeupdate','seeked','durationchange','pause','play'].forEach(ev=>v.addEventListener(ev,bar));
     (function raf(){ if(!RV||$('#rvVid')!==v) return; if(!v.paused) bar(); requestAnimationFrame(raf); })();
     sk.addEventListener('input',()=>{ dragging=true; const d=dur(); if(!d) return; if(RV.sel>=0){ RV.sel=-1; $('#rvLbl').textContent='Tirada completa'; rvUI(); } v.currentTime=sk.value/1000*d; $('#rvT').textContent=mmss(v.currentTime); });
     sk.addEventListener('change',()=>{ dragging=false; bar(); });
-    $('#rvChips').querySelectorAll('button').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i));
     $('#rvRates').querySelectorAll('button').forEach(b=>b.onclick=()=>{ RV.rate=+b.dataset.r; v.playbackRate=RV.rate; rvUI(); });
     $('#rvPlay').onclick=()=>{ v.paused?v.play():v.pause(); };
     $('#rvPrev').onclick=()=>{ v.pause(); v.currentTime=Math.max(0,v.currentTime-1/30); };
     $('#rvNext').onclick=()=>{ v.pause(); v.currentTime=v.currentTime+1/30; };
     $('#rvZoom').onclick=()=>{ RV.zoom=!RV.zoom; rvUI(); };
+    const edMode=k=>{ if(!RV.lp) return; RV.mode=RV.mode===k?null:k;
+      if(RV.mode){ v.pause(); RV.sel=-1; RV.zoom=false; $('#rvLbl').textContent=RV.mode==='add'?'Toca dónde está el impacto':'Toca la marca que sobra'; const d=dur(); if(d) v.currentTime=Math.max(0,d-0.1); }
+      else $('#rvLbl').textContent='Tirada completa';
+      rvUI(); };
+    $('#rvAdd').onclick=()=>edMode('add'); $('#rvDel').onclick=()=>edMode('del');
+    $('#rvOv').addEventListener('click',async e=>{ if(!RV||!RV.mode||!RV.lp) return; const ov=$('#rvOv'), r=ov.getBoundingClientRect(), g=rvGeo(r.width,r.height);
+      const nx=(e.clientX-r.left-g.ox)/g.dw, ny=(e.clientY-r.top-g.oy)/g.dh; if(nx<0||nx>1||ny<0||ny>1) return;
+      const p=RV.lp, mm=p.m;
+      if(RV.mode==='add'){ const s0=mm.addShotVid(nx,ny); if(!s0) return; s0.vx=nx; s0.vy=ny; s0.vt=v.currentTime; mm.markBest(); paint(p); persist(p); }
+      else { let bi=-1,bd=1e9; mm.S.shots.forEach((s,i)=>{ const q=mm.vidOf(s); if(!q) return; const dd=Math.hypot((q.x-nx)*g.dw,(q.y-ny)*g.dh); if(dd<bd){ bd=dd; bi=i; } });
+        if(bi<0||bd>30){ say('Toca encima de la marca del impacto',1); return; } const s0=mm.S.shots.splice(bi,1)[0]; mm.markBest(); shotGone(p,s0); }
+      RV.mode=null; $('#rvLbl').textContent='Tirada completa'; await recMetaUpdate(p); RV.it.meta=p.lastRec.meta; rvRefresh(); });
     if($('#rvBack')) $('#rvBack').onclick=()=>{ v.pause(); const keep=LIST; repList().then(()=>{ LIST=keep; repRender(); }); };
-    rvUI();
+    rvRefresh();
   }
+  // geometría del vídeo dentro de su caja (object-fit: contain)
+  function rvGeo(bw,bh){ const v=$('#rvVid'), m=RV.it.meta, vw=m.vw||v.videoWidth||16, vh=m.vh||v.videoHeight||9, ar=vw/vh; let dw=bw, dh=bw/ar; if(dh>bh){ dh=bh; dw=bh*ar; } return {ox:(bw-dw)/2, oy:(bh-dh)/2, dw, dh}; }
+  function rvPos(i){ const sh=RV.it.meta.shots||[], s=sh[i], lp=RV.lp; if(lp&&lp.m.S.shots[i]){ const q=lp.m.vidOf(lp.m.S.shots[i]); if(q) return q; } return s&&s.vx!=null?{x:s.vx,y:s.vy}:null; }
+  function rvMarks(){ const ov=$('#rvOv'); if(!ov) return; const W=$('#rvWrap'), g=rvGeo(W.clientWidth,W.clientHeight), sh=RV.it.meta.shots||[];
+    ov.innerHTML=sh.map((s,i)=>{ const q=rvPos(i); if(!q) return ''; return '<div class="m'+(s.late||s.drop?' x':'')+(i===RV.sel?' on':'')+'" data-i="'+i+'" style="left:'+(g.ox+q.x*g.dw).toFixed(1)+'px;top:'+(g.oy+q.y*g.dh).toFixed(1)+'px"><span>'+(i+1)+'</span></div>'; }).join('');
+    if(RV.bar) RV.bar(); }
+  function rvScores(){ const el=$('#rvSc'); if(!el) return; const M=RV.it.meta, sh=M.shots||[], I=!!M.ints, val=s=>I?s.ring:s.dec, fmt=x=>I?String(x):f1(x), ok=s=>!s.late&&!s.drop;
+    const G=[]; if(sh.some(s=>s.ser)){ [...new Set(sh.map(s=>s.ser).filter(Boolean))].sort((a,b)=>a-b).forEach(k=>G.push({t:'Serie '+k+(M.serLbl&&M.serLbl[k]?' · '+M.serLbl[k]:''), sh:sh.filter(s=>s.ser===k)}));
+      const r=sh.filter(s=>!s.ser); if(r.length) G.push({t:'Sin serie', sh:r}); }
+    else for(let i=0;i<sh.length;i+=10) G.push({t:'Disparos '+(i+1)+'–'+Math.min(sh.length,i+10), sh:sh.slice(i,i+10)});
+    const sum=a=>{ const t=a.filter(ok).reduce((x,s)=>x+val(s),0); return I?t:Math.round(t*10)/10; }, tot=sum(sh), nv=sh.filter(ok).length;
+    const dl=RV.lastTot!=null&&tot!==RV.lastTot?Math.round((tot-RV.lastTot)*10)/10:null; RV.lastTot=tot;
+    el.innerHTML='<div class="rvTot">Total <b>'+fmt(tot)+'</b>'+(dl!=null?'<em class="'+(dl<0?'n':'')+'">'+(dl>0?'+':'')+fmt(dl)+'</em>':'')+'<span>'+nv+' válidos de '+sh.length+'</span></div>'+
+      (sh.length?G.map(g=>'<div class="rvSer"><small>'+esc(g.t)+'</small><div>'+g.sh.map(s=>{ const i=sh.indexOf(s); return '<i data-i="'+i+'" title="Disparo '+(i+1)+'" class="'+(ok(s)?'':'x')+(i===RV.sel?' on':'')+'">'+(s.ring===0?'0':fmt(val(s)))+'</i>'; }).join('')+'<b>'+fmt(sum(g.sh))+'</b></div></div>').join(''):'<p class="hint">Sin disparos.</p>');
+    el.querySelectorAll('i[data-i]').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i)); }
+  function rvRefresh(){ if(!RV) return; RV.ticks=0; $('#rvChips').innerHTML='<button data-i="-1">▶ Tirada completa</button>'; $('#rvChips').querySelector('button').onclick=()=>rvSel(-1);
+    rvScores(); rvMarks(); rvUI(); }
   function rvSel(i){
     if(!RV) return; const v=$('#rvVid'), shots=RV.it.meta.shots||[]; RV.sel=i;
     if(i<0){ RV.zoom=false; v.playbackRate=1; v.currentTime=0; $('#rvLbl').textContent='Tirada completa'; }
     else { const s=shots[i]; v.currentTime=Math.max(0,s.vt-2); v.playbackRate=RV.rate;
-      $('#rvLbl').textContent='Disparo '+(i+1)+' · '+(s.ring===0?'0 (fuera)':f1(s.dec))+(s.manual?' · manual':''); }
-    v.play().catch(()=>{}); rvUI();
+      $('#rvLbl').textContent='Disparo '+(i+1)+' · '+(s.ring===0?'0 (fuera)':RV.it.meta.ints?String(s.ring):f1(s.dec))+(s.late||s.drop?' · no cuenta':'')+(s.manual?' · manual':''); }
+    RV.mode=null; v.play().catch(()=>{}); rvScores(); rvMarks(); rvUI();
   }
   function rvUI(){
     if(!RV) return; const v=$('#rvVid'), m=RV.it.meta, s=RV.sel>=0?(m.shots||[])[RV.sel]:null;
     document.querySelectorAll('#rvChips button').forEach(b=>b.classList.toggle('on',+b.dataset.i===RV.sel));
     document.querySelectorAll('#rvRates button').forEach(b=>b.classList.toggle('on',+b.dataset.r===RV.rate));
     $('#rvZoom').classList.toggle('on',RV.zoom);
+    const ad=$('#rvAdd'), de=$('#rvDel'), ov=$('#rvOv');
+    if(ad){ ad.disabled=de.disabled=!RV.lp; ad.classList.toggle('on',RV.mode==='add'); de.classList.toggle('on',RV.mode==='del'); ov.classList.toggle('ed',!!RV.mode);
+      $('#rvEdH').textContent=!RV.lp?'Para corregir impactos abre la última tirada de un puesto que siga abierto en el PC.':RV.mode==='add'?'Toca en el vídeo dónde está el impacto que falta.':RV.mode==='del'?'Toca la marca del impacto que sobra.':'➕ añade un impacto que falta y ➖ quita uno que sobra: la puntuación, la clasificación y los informes se ponen al día solos.'; }
     const mk=$('#rvMk'), W=$('#rvWrap'), vw=m.vw||v.videoWidth, vh=m.vh||v.videoHeight;
     if(s && s.vx!=null && vw){
       const bw=W.clientWidth, bh=W.clientHeight, ar=vw/vh; let dw=bw, dh=bw/ar; if(dh>bh){ dh=bh; dw=bh*ar; }
@@ -2854,12 +2908,14 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       mk.style.left=px+'px'; mk.style.top=py+'px'; v.style.transformOrigin=px+'px '+py+'px';
       v.style.transform=RV.zoom?'translate('+(bw/2-px)+'px,'+(bh/2-py)+'px) scale(3)':'none'; mk.style.display=RV.zoom?'none':'block';
     } else { mk.style.display='none'; v.style.transform='none'; }
+    const ov2=$('#rvOv'); if(ov2){ ov2.style.transformOrigin=v.style.transformOrigin; ov2.style.transform=v.style.transform; }
   }
   addEventListener('keydown',e=>{ if(!RV||!$('#repModal').classList.contains('open')) return; const v=$('#rvVid');
     if(e.key==='ArrowLeft'){ v.pause(); v.currentTime=Math.max(0,v.currentTime-1/30); e.preventDefault(); }
     else if(e.key==='ArrowRight'){ v.pause(); v.currentTime+=1/30; e.preventDefault(); }
     else if(e.key===' '){ v.paused?v.play():v.pause(); e.preventDefault(); } });
   $('#repBtn').onclick=repList;
+  addEventListener('resize',()=>{ if(RV&&$('#rvOv')) rvMarks(); });
   $('#repOn').onchange=async()=>{ REC.on=$('#repOn').checked; LS('pc_rep',REC.on?'1':'0'); if(REC.on && REC.fs) await dirReady(); dirUI(); };
   $('#dirBtn').onclick=async()=>{ if(await pickDir()) REC.perm=null; dirUI(); };
   // (v6.7) por defecto C:\Tirofijo\Grabaciones (tirofijo_cam); solo si se eligió otra carpeta con 📁 se usa esa
@@ -3006,7 +3062,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(a==='ipLoad'){ ipLoad(p); return; }
     else if(a==='type'){ m.setDetect(m.S.detectType==='laser'?'holes':'laser'); persist(p); syncFrom(p); }
     else if(a==='undo'){ const s=m.undo(); if(s) shotGone(p,s); }
-    else if(a==='new'){ if(!m.S.shots.length || confirm('¿Borrar los '+m.S.shots.length+' disparos de '+(p.shooter||'Puesto '+p.n)+'?')){ recStop(p); askClose(p); m.clear(); m.armed=false; p.preOk=false; persist(p); } }
+    else if(a==='new'){ if(!m.S.shots.length || confirm('¿Borrar los '+m.S.shots.length+' disparos de '+(p.shooter||'Puesto '+p.n)+'?')){ recStop(p); askClose(p); m.clear(); m.armed=false; p.preOk=false; p.lastRec=null; persist(p); } }
     else if(a==='big'){ setBig(p.el.classList.contains('big')?null:p); }
     else if(a==='ref'){ m.resetRef(); msg(p,'Referencia rehecha'); setTimeout(()=>msg(p,''),2500); }
     else if(a==='remove'){ if(confirm('¿Quitar '+p.label+' de la galería?')){ setBig(null); removePuesto(p); } return; }
