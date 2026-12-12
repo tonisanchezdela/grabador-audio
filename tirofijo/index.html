@@ -142,12 +142,13 @@
   body.gov #btnMenu, body.gov #btnComp, body.gov #hud > :not(#liveSum), body.gov #quickBar, body.gov #camCtrl, body.gov #tapHint, body.gov #zoomHint,
   body.gov #askShot, body.gov #holeStatus, body.gov #adjustBar, body.gov #recDot{display:none !important;}
   #govSt{display:none; position:absolute; right:10px; bottom:10px; z-index:7; font-size:12px; padding:4px 10px; border-radius:20px; background:rgba(16,19,13,.8); border:1px solid var(--line); color:#3fb950; pointer-events:none;}
-  body.gov #hud{display:block !important; background:none !important; padding:0 !important} body.gov #liveSum{font-size:15px}
+  body.gov #hud{display:block !important; background:none !important; padding:0 !important} body.gov #liveSum{font-size:20px}
   /* (v35.3) monitor del máster: los datos en una franja fina pegada abajo del todo, para que no tapen la diana */
   body.gov #liveSum{margin:0 !important; border:0; border-top:1px solid var(--edge); border-radius:0; padding:3px 12px; background:rgba(0,0,0,.82);}
   body.gov #liveSum > div{display:inline-flex; align-items:center; vertical-align:middle; margin:0 18px 0 0;}
-  body.gov #liveSum .ls-who{border:0; padding:0; font-size:15px} body.gov #liveSum .ls-who b{font-size:17px}
-  body.gov #liveSum .ls-tot{font-size:15px} body.gov #liveSum .ls-tot b{font-size:21px}
+  body.gov #liveSum .ls-who{border:0; padding:0; font-size:20px} body.gov #liveSum .ls-who b{font-size:23px}
+  body.gov #liveSum .ls-tot{font-size:20px} body.gov #liveSum .ls-tot b{font-size:29px}
+  body.gov #liveSum .ls-n, body.gov #liveSum .ls-s, body.gov #liveSum .ls-r{font-size:20px}
   body.gov #govSt{bottom:auto; top:10px;}
   #govTitle{display:none; margin-left:12px; font-family:'Black Ops One',sans-serif; font-size:22px; letter-spacing:3px; color:var(--hi);} body.gov #govTitle{display:inline-block;}   /* (v35.4) */
   body.gov #liveSum .ls-ser{margin:0; padding:0; border:0;} body.gov #liveSum .ls-top{flex-wrap:nowrap;}
@@ -1006,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v35.4', APPDATE='11-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v35.5', APPDATE='11-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
