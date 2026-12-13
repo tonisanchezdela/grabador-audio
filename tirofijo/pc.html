@@ -121,6 +121,7 @@
   .rvSer b{margin-left:auto; color:var(--gold); font-size:15px;}
   .rvOv{position:absolute; inset:0; pointer-events:none; transition:transform .25s;} .rvOv.ed{pointer-events:auto; cursor:crosshair;}
   .rvOv .m{position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; transform:scale(var(--k,1)); border:2px solid var(--gold); border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.7);} .rvOv .m.x{border-color:#e05050;} .rvOv .m.on{border-color:#fff; border-width:3px;}
+  .rvOv .sg{position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; border:2px dashed #22d3ee; border-radius:50%; transform:scale(var(--k,1));}
   .rvOv .m span{position:absolute; left:15px; top:-12px; font:700 11px system-ui; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000;}
   .rchips{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0;}
   .rchips button{min-width:58px; padding:6px 9px; font-size:13px;} .rchips button.on,.ctl button.on{background:var(--gold); border-color:var(--gold); color:#1a1200;}
@@ -221,10 +222,12 @@
   button{background:var(--panel); border-color:var(--edge); border-radius:2px; text-transform:uppercase; letter-spacing:.6px;}
   button:hover{border-color:#8a9460;}
   /* (v9.1) repeticiones: letras más grandes en botones y textos */
-  #repModal button, #repModal .ctl button, #repModal .rchips button, #repModal .rvSide .ed button{font-size:18px;} #repModal .ctl button{padding:11px 6px;}
+  #repModal .box{width:min(1800px,100%); max-height:100%;} #repModal{padding:10px;}   /* (v9.2) el vídeo lo más grande posible; los controles a la derecha */
+  #repModal .rvMain{grid-template-columns:minmax(0,1fr) 340px;} #repModal .rvSide{max-height:calc(100vh - 110px);} #repModal .ctl.c2{grid-template-columns:1fr 1fr; margin-top:0;}
+  #repModal button, #repModal .ctl button, #repModal .rchips button, #repModal .rvSide .ed button{font-size:18px;} #repModal .rchips{margin:0;} #repModal .rchips button{width:100%;}
   #repModal .rvSer i{font-size:17px; min-width:38px;} #repModal .rvSer small{font-size:14px;} #repModal .rvSer b{font-size:19px;}
   #repModal .hint{font-size:15px;} #repModal .rvBar{font-size:16px;} #repModal .vwrap .lbl{font-size:17px;} #repModal .rvTot{font-size:17px;} #repModal .rvTot b{font-size:34px;}
-  #repModal .repItem, #repModal .repItem b{font-size:17px;} #repModal .vwrap{max-height:max(200px,calc(100vh - 410px));} #rvPlay{font-size:22px !important;}
+  #repModal .repItem, #repModal .repItem b{font-size:17px;} #repModal .vwrap{max-height:max(260px,calc(100vh - 150px));} #rvPlay{font-size:22px !important;}
   button.primary{background:var(--gold); border-color:#f0c25a; color:#15170f; font-family:'Black Ops One',sans-serif; font-weight:400; letter-spacing:1.5px;}
   button.go{background:#233019; border-color:#4f7a2b; color:#a8dc74;}
   .btns button.on{background:#233019; border-color:#4f7a2b; color:#a8dc74;}
@@ -1547,9 +1550,9 @@ function create(video, overlay){
     const rev=S.phase==='review';
     S.shots.forEach((s,i)=>{ const p=normToScreen(s.rx,s.ry), last=i===S.shots.length-1;
       octx.beginPath(); octx.arc(p.x,p.y,dot,0,7);
-      octx.fillStyle=s.rec?'rgba(34,211,238,.95)':(last&&!rev)?'rgba(255,214,10,.95)':(s.drop?'rgba(140,140,140,.7)':'rgba(248,81,73,.9)'); octx.fill();
+      octx.fillStyle=(last&&!rev)?'rgba(255,214,10,.95)':(s.drop?'rgba(140,140,140,.7)':'rgba(248,81,73,.9)'); octx.fill();
       octx.strokeStyle='rgba(0,0,0,.85)'; octx.lineWidth=1.2; octx.stroke();
-      if(rev&&(s.dud||s.rec)){ octx.save(); octx.setLineDash([4/Z.s,3/Z.s]); octx.strokeStyle=s.dud?'#ff9f1a':'#22d3ee'; octx.lineWidth=2.5/Z.s;
+      if(rev&&s.dud){ octx.save(); octx.setLineDash([4/Z.s,3/Z.s]); octx.strokeStyle='#ff9f1a'; octx.lineWidth=2.5/Z.s;
         octx.beginPath(); octx.arc(p.x,p.y,dot+5/Z.s,0,7); octx.stroke(); octx.restore(); }
       if(rev){ // en la revisión cada impacto lleva su número para elegirlo fácilmente
         const fs=Math.max(9, 13/Z.s); octx.font='800 '+fs+'px sans-serif'; octx.textAlign='left'; octx.textBaseline='bottom';
@@ -1775,7 +1778,7 @@ function create(video, overlay){
     if(FX.sug&&FX.sug.length){ const c0=normToScreen(0,0), e1=normToScreen(1,0), Rs=Math.hypot(e1.x-c0.x,e1.y-c0.y), lim=Math.max(bulletR()*Rs*2.5, 26/(Z.s||1));
       let bi=-1,bd=1e9; FX.sug.forEach((o,i)=>{ const q=normToScreen(o.rx,o.ry), d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){bd=d;bi=i;} });
       const prevT0=S.shots.length?S.shots[S.shots.length-1].t:Date.now();
-      if(bi>=0&&bd<=lim){ const s={...FX.sug[bi], manual:true, t:S.phase==='review'?prevT0:Date.now()}; S.shots.push(s); FX.sug.splice(bi,1); markBest();   // (v8.8) el sugerido cuenta como uno añadido a mano
+      if(bi>=0&&bd<=lim){ const s={...FX.sug[bi], manual:true, rec:false, t:S.phase==='review'?prevT0:Date.now()}; S.shots.push(s); FX.sug.splice(bi,1); markBest();   // (v8.8) el sugerido cuenta como uno añadido a mano
         if(E.onShot) try{ E.onShot(s); }catch(e){} else if(E.changed) try{ E.changed(); }catch(e){} return s; } }
     const prevT=S.shots.length?S.shots[S.shots.length-1].t:Date.now();
     const s=registerShot(p.x,p.y,{manual:true}); if(S.phase==='review') s.t=prevT; return s; }
@@ -1818,7 +1821,9 @@ function create(video, overlay){
       const o=PM.serOpen; PM.serOpen=null; if(o&&PM.A){ PM.on=true; const tR=performance.now(); try{ await serShot((o.tG+tR)/2,false,tR,null); }catch(e){} PM.on=false; } PM.stopSer=false; },
     async sessionEnd(){ try{ await this.serClose(); }catch(e){} S.phase='review'; await pmStop(); if(FX.A) return fxRun().catch(()=>fxUI('🔬 Análisis final: error')); fxUI(''); },
     pm:PM,
-    fx:FX, fxRedo(){ S.phase='review'; return fxRun(); }, fxUndo(){ fxApply(null); fxUI(''); }, fxAddSug(){ if(FX.res) fxApply(FX.res,true); },
+    fx:FX, fxRedo(){ S.phase='review'; return fxRun(); }, fxUndo(){ fxApply(null); fxUI(''); }, fxAddSug(){ const L=FX.sug.splice(0); if(!L.length) return 0; const t0=S.shots.length?S.shots[S.shots.length-1].t:Date.now();   // (v9.2) todos los azules pasan a impactos normales
+      L.forEach(o=>{ const s={...o, manual:true, rec:false, t:t0}; S.shots.push(s); if(E.onShot) try{ E.onShot(s); }catch(e){} }); markBest(); fxUI(''); if(E.changed) try{ E.changed(); }catch(e){} return L.length; },
+    sugVid(){ return FX.sug.map(o=>{ const q=vidOf(o); return q?{ring:o.ring, dec:o.dec, dRel:o.dRel, vx:+q.x.toFixed(5), vy:+q.y.toFixed(5)}:null; }).filter(Boolean); },
     fxTakePhoto, markBest, undo(){ const s=S.shots.pop(); markBest(); return s; },
     resetRef(){ resetHoles(); LZ.base=null; }, holeInfo(){ return HD.info||''; }, addShotCss, addShotVid, vidOf, calSnap, delNearCss, xRadius, blackRadius, bulletR });
   return E;
@@ -2019,7 +2024,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v9.1', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v9.2', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2161,7 +2166,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       else { p.preOk=false; p.m.sessionEnd().then(()=>{ recStop(p); paint(p); persist(p); }); }
       paint(p); };
     p.m.onAsk=()=>askOpen(p);
-    p.m.onFx=t=>{ const e=p.el.querySelector('.fxMsg'); if(e) e.textContent=t; if(t) msg(p,t); };
+    p.m.onFx=t=>{ const e=p.el.querySelector('.fxMsg'); if(e) e.textContent=t; if(t) msg(p,t); clearTimeout(p.fxT); p.fxT=setTimeout(()=>{ if(p.lastRec) recMetaUpdate(p); },1500); };   // (v9.2) la repetición recoge el análisis final
     p.m.changed=()=>{ paint(p); persist(p); };
     p.m.capturePhoto=()=>capturePhoto(p);
     el.dataset.id=p.id;
@@ -2530,7 +2535,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     for(let v=1;v<=n;v++){ const r=rr[v]*R; if(r<=0) continue; g.beginPath(); g.arc(cx,cy,r,0,7); g.strokeStyle=r<=br*R+0.5?'#ddd':'#222'; g.lineWidth=Math.max(1,px/600); g.stroke(); }
     const dot=Math.max(px/120, m.bulletR()*R); g.font='bold '+Math.round(dot*1.1)+'px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
     S.shots.forEach((s,i)=>{ const x=cx+s.rx*R, y=cy+s.ry*R; g.beginPath(); g.arc(x,y,dot,0,7);
-      g.fillStyle=s.late?'rgba(140,140,140,.8)':s.rec?'rgba(34,180,220,.95)':s.dud?'rgba(255,159,26,.95)':s.drop?'rgba(140,140,140,.7)':'rgba(220,40,40,.92)'; g.fill();
+      g.fillStyle=s.late?'rgba(140,140,140,.8)':s.dud?'rgba(255,159,26,.95)':s.drop?'rgba(140,140,140,.7)':'rgba(220,40,40,.92)'; g.fill();
       g.strokeStyle='#fff'; g.lineWidth=Math.max(1,dot/6); g.stroke(); g.fillStyle='#fff'; g.fillText(String(i+1),x,y+0.5); });
     return c.toDataURL('image/jpeg',0.88);
   }
@@ -2859,7 +2864,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals(); if(p.rec===R) p.rec=null; }
     const meta={app:'Tirofijo PC', ver:PCVER, ints:!!p.m.S.ints, serLbl:p.modInfo?p.modInfo.lbl:null, puesto:R.pu, tirador:R.shooter||p.shooter||'', fecha:new Date(R.d0).toISOString(), mt:R.mt, vw:R.vw, vh:R.vh, dur:R.dur,
       diana:(TARGETS[p.m.S.target]||{name:'personalizada'}).name, aro1mm:p.m.targetD(), calibremm:+p.m.S.caliber||0,
-      total:R.tot?R.tot.sum:0, cal:p.m.calSnap(), shots:R.shots||[]};
+      total:R.tot?R.tot.sum:0, cal:p.m.calSnap(), sug:p.m.sugVid(), shots:R.shots||[]};
     const json=new Blob([JSON.stringify(meta,null,1)],{type:'application/json'});
     let item={meta, name:R.base, path:R.path, dir:R.w?R.dir:null};
     try{
@@ -2877,7 +2882,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   async function recMetaUpdate(p){ const L=p.lastRec; if(!L) return; const M=L.meta, dur=M.dur||0;
     M.shots=p.m.S.shots.map((s,i)=>{ let vt=s.vt!=null?s.vt:s.t?(s.t-L.d0)/1000-1.5:null; if(vt!=null) vt=Math.max(0,Math.min(dur,vt));
       return {n:i+1, ring:s.ring, dec:s.dec, dRel:s.dRel, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud, vt, vx:s.vx, vy:s.vy}; }).filter(s=>s.vt!=null);
-    M.total=p.m.totals().sum; M.cal=p.m.calSnap()||M.cal; M.ints=!!p.m.S.ints; M.serLbl=p.modInfo?p.modInfo.lbl:null;
+    M.total=p.m.totals().sum; M.cal=p.m.calSnap()||M.cal; M.sug=p.m.sugVid(); M.ints=!!p.m.S.ints; M.serLbl=p.modInfo?p.modInfo.lbl:null;
     try{ const jh=await L.dir.getFileHandle(L.base+'.json',{create:true}), jw=await jh.createWritable(); await jw.write(new Blob([JSON.stringify(M,null,1)],{type:'application/json'})); await jw.close(); }
     catch(e){ log(p.label+': no se pudo poner al día la repetición ('+e.message+')'); } }
   function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
@@ -2938,11 +2943,11 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       '<div class="rvMain" style="margin-top:8px"><div>'+
       '<div class="vwrap" id="rvWrap"><video id="rvVid" playsinline muted preload="auto"></video><div class="rvOv" id="rvOv"></div><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div></div>'+
       '<div class="rvBar"><span id="rvT">0:00</span><div class="rvTrack"><input type="range" id="rvSeek" min="0" max="1000" step="1" value="0"><div class="rvTicks" id="rvTicks"></div></div><span id="rvD">–:––</span></div>'+
-      '</div><div class="rvSide"><div class="ed"><button id="rvAdd">➕ Impacto</button><button id="rvDel">➖ Impacto</button><button id="rvMkB" style="grid-column:span 2"></button></div><div class="hint" id="rvEdH"></div><div id="rvSc"></div></div></div>'+
-      '<div class="rchips" id="rvChips"></div>'+
-      '<div class="ctl" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
-      '<div class="ctl"><button id="rvPrev">◀ fotograma</button><button id="rvPlay">⏯</button><button id="rvNext">fotograma ▶</button><button id="rvZoom">🔍 Zoom</button></div>'+
-      '<p class="hint" style="margin-top:6px">Toca un valor de la derecha o un ▲ de la barra para ver ese disparo (se repite desde 2 s antes). Rueda del ratón sobre el vídeo: zoom; arrastra para moverte y doble clic para quitarlo. Teclas: ← → fotograma, espacio pausa.</p>');
+      '</div><div class="rvSide"><div class="rchips" id="rvChips"></div>'+
+      '<div class="ctl c2" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
+      '<div class="ctl c2"><button id="rvPrev">◀ fotograma</button><button id="rvNext">fotograma ▶</button><button id="rvPlay">⏯</button><button id="rvZoom">🔍 Zoom</button></div>'+
+      '<div class="ed"><button id="rvAdd">➕ Impacto</button><button id="rvDel">➖ Impacto</button><button id="rvSugB" style="grid-column:span 2"></button><button id="rvMkB" style="grid-column:span 2"></button></div><div class="hint" id="rvEdH"></div><div id="rvSc"></div>'+
+      '<p class="hint">Toca un valor o un ▲ de la barra para ver ese disparo. Rueda del ratón sobre el vídeo: zoom; arrastra para moverte, doble clic para quitarlo. Teclas: ← → fotograma, espacio pausa.</p></div></div>');
     const v=$('#rvVid'); v.src=url;
     if(m.vw&&m.vh) $('#rvWrap').style.aspectRatio=m.vw+'/'+m.vh;
     // los vídeos grabados en el navegador no traen duración: se fuerza a calcularla para poder saltar a cada disparo
@@ -2957,7 +2962,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(d&&!RV.ticks){ RV.ticks=1; $('#rvTicks').innerHTML=sh.map((s,i)=>'<b data-i="'+i+'" class="'+(s.late||s.drop?'x':'')+'" style="left:'+(Math.min(1,s.vt/d)*100).toFixed(2)+'%" title="Disparo '+(i+1)+'"></b>').join('');
         $('#rvTicks').querySelectorAll('b').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i)); }
       $('#rvTicks').querySelectorAll('b').forEach(b=>b.classList.toggle('on',+b.dataset.i===RV.sel));
-      const end=d&&v.currentTime>=d-0.3; $('#rvOv').querySelectorAll('.m').forEach(e=>{ const s=sh[+e.dataset.i]; e.style.display=(RV.mode||(RV.showMk&&(end||!s||s.vt<=v.currentTime+0.05)))?'':'none'; }); };
+      const end=d&&v.currentTime>=d-0.3; $('#rvOv').querySelectorAll('.m').forEach(e=>{ const s=sh[+e.dataset.i]; e.style.display=(RV.mode||(RV.showMk&&(end||!s||s.vt<=v.currentTime+0.05)))?'':'none'; });
+      $('#rvOv').querySelectorAll('.sg').forEach(e=>{ e.style.display=(RV.mode||RV.showMk)?'':'none'; }); };
     RV.bar=bar;
     ['timeupdate','seeked','durationchange','pause','play'].forEach(ev=>v.addEventListener(ev,bar));
     (function raf(){ if(!RV||$('#rvVid')!==v) return; if(!v.paused) bar(); requestAnimationFrame(raf); })();
@@ -2982,6 +2988,12 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(RV.mode){ v.pause(); RV.sel=-1; RV.zoom=false; $('#rvLbl').textContent=RV.mode==='add'?'Toca dónde está el impacto':'Toca la marca que sobra'; const d=dur(); if(d) v.currentTime=Math.max(0,d-0.1); }
       else $('#rvLbl').textContent='Tirada completa';
       rvUI(); };
+    $('#rvSugB').onclick=async()=>{ if(!RV.ed) return; const L=rvSugList(); if(!L.length) return;
+      if(RV.ed==='live'){ const p=RV.lp; p.m.fxAddSug(); paint(p); persist(p); await recMetaUpdate(p); RV.it.meta=p.lastRec.meta; }
+      else { const M=RV.it.meta, sh=M.shots||(M.shots=[]), vt=(RV.dur&&RV.dur())||v.currentTime; let ser=null; sh.forEach(s=>{ if(s.ser) ser=s.ser; });
+        (M.sug||[]).forEach(o=>sh.push({ring:o.ring, dec:o.dec, dRel:o.dRel, manual:true, drop:false, late:false, over:false, ser, vt, vx:o.vx, vy:o.vy})); M.sug=[];
+        sh.sort((a,b)=>a.vt-b.vt); sh.forEach((s,i)=>s.n=i+1); await rvFileSave(RV.it); }
+      say('✓ '+L.length+' sugerido'+(L.length===1?'':'s')+' añadido'+(L.length===1?'':'s')); rvRefresh(); };
     $('#rvMkB').onclick=()=>{ RV.showMk=!RV.showMk; LS('pc_rvmk',RV.showMk?'1':'0'); rvUI(); if(RV.bar) RV.bar(); };
     $('#rvAdd').onclick=()=>edMode('add'); $('#rvDel').onclick=()=>edMode('del');
     $('#rvOv').addEventListener('click',async e=>{ if(!RV||!RV.mode||!RV.ed||RV.noClick) return; const ov=$('#rvOv'), r=ov.getBoundingClientRect(), g=rvGeo(r.width,r.height);
@@ -3002,7 +3014,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const rx=L(0), ry=L(1), dRel=Math.hypot(rx,ry), kk=Math.round(dRel/C.st), last=C.sc.length/2-1;
     return kk>last?{rx,ry,dRel,ring:0,dec:0}:{rx,ry,dRel,ring:C.sc[2*kk],dec:C.sc[2*kk+1]}; }
   function rvFileEdit(mode,nx,ny,g,vt){ const M=RV.it.meta, sh=M.shots||(M.shots=[]);
-    if(mode==='add'){ const q=rvScoreAt(M.cal,nx,ny); let ser=null; sh.forEach(s=>{ if(s.ser&&s.vt<=vt) ser=s.ser; }); if(ser==null){ const f=sh.find(s=>s.ser); ser=f?f.ser:null; }
+    if(mode==='add'){ let q=rvScoreAt(M.cal,nx,ny); const sg=M.sug||[]; let bi=-1,bd=1e9; sg.forEach((o,i)=>{ const dd=Math.hypot((o.vx-nx)*g.dw,(o.vy-ny)*g.dh); if(dd<bd){ bd=dd; bi=i; } });
+      if(bi>=0&&bd<=30){ const o=sg.splice(bi,1)[0]; q={ring:o.ring, dec:o.dec, dRel:o.dRel}; nx=o.vx; ny=o.vy; }   // (v9.2) tocar un azul lo acepta let ser=null; sh.forEach(s=>{ if(s.ser&&s.vt<=vt) ser=s.ser; }); if(ser==null){ const f=sh.find(s=>s.ser); ser=f?f.ser:null; }
       sh.push({ring:q.ring, dec:q.dec, dRel:q.dRel, manual:true, drop:false, late:false, over:false, ser, vt, vx:nx, vy:ny}); }
     else { let bi=-1,bd=1e9; sh.forEach((s,i)=>{ if(s.vx==null) return; const dd=Math.hypot((s.vx-nx)*g.dw,(s.vy-ny)*g.dh); if(dd<bd){ bd=dd; bi=i; } });
       if(bi<0||bd>30){ say('Toca encima de la marca del impacto',1); return false; } sh.splice(bi,1); }
@@ -3022,8 +3035,10 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // geometría del vídeo dentro de su caja (object-fit: contain)
   function rvGeo(bw,bh){ const v=$('#rvVid'), m=RV.it.meta, vw=m.vw||v.videoWidth||16, vh=m.vh||v.videoHeight||9, ar=vw/vh; let dw=bw, dh=bw/ar; if(dh>bh){ dh=bh; dw=bh*ar; } return {ox:(bw-dw)/2, oy:(bh-dh)/2, dw, dh}; }
   function rvPos(i){ const sh=RV.it.meta.shots||[], s=sh[i], lp=RV.lp; if(lp&&lp.m.S.shots[i]){ const q=lp.m.vidOf(lp.m.S.shots[i]); if(q) return q; } return s&&s.vx!=null?{x:s.vx,y:s.vy}:null; }
+  function rvSugList(){ if(!RV) return []; if(RV.ed==='live'&&RV.lp) return RV.lp.m.sugVid(); return RV.it.meta.sug||[]; }
   function rvMarks(){ const ov=$('#rvOv'); if(!ov) return; const W=$('#rvWrap'), g=rvGeo(W.clientWidth,W.clientHeight), sh=RV.it.meta.shots||[];
-    ov.innerHTML=sh.map((s,i)=>{ const q=rvPos(i); if(!q) return ''; return '<div class="m'+(s.late||s.drop?' x':'')+(i===RV.sel?' on':'')+'" data-i="'+i+'" style="left:'+(g.ox+q.x*g.dw).toFixed(1)+'px;top:'+(g.oy+q.y*g.dh).toFixed(1)+'px"><span>'+(i+1)+'</span></div>'; }).join('');
+    ov.innerHTML=sh.map((s,i)=>{ const q=rvPos(i); if(!q) return ''; return '<div class="m'+(s.late||s.drop?' x':'')+(i===RV.sel?' on':'')+'" data-i="'+i+'" style="left:'+(g.ox+q.x*g.dw).toFixed(1)+'px;top:'+(g.oy+q.y*g.dh).toFixed(1)+'px"><span>'+(i+1)+'</span></div>'; }).join('')+
+      rvSugList().map(o=>'<div class="sg" style="left:'+(g.ox+o.vx*g.dw).toFixed(1)+'px;top:'+(g.oy+o.vy*g.dh).toFixed(1)+'px" title="Sugerido: posible impacto sin contar"></div>').join('');   // (v9.2) sugeridos en azul
     if(RV.bar) RV.bar(); }
   function rvScores(){ const el=$('#rvSc'); if(!el) return; const M=RV.it.meta, sh=M.shots||[], I=!!M.ints, val=s=>I?s.ring:s.dec, fmt=x=>I?String(x):f1(x), ok=s=>!s.late&&!s.drop;
     const G=[]; if(sh.some(s=>s.ser)){ [...new Set(sh.map(s=>s.ser).filter(Boolean))].sort((a,b)=>a-b).forEach(k=>G.push({t:'Serie '+k+(M.serLbl&&M.serLbl[k]?' · '+M.serLbl[k]:''), sh:sh.filter(s=>s.ser===k)}));
@@ -3049,6 +3064,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     document.querySelectorAll('#rvRates button').forEach(b=>b.classList.toggle('on',+b.dataset.r===RV.rate));
     $('#rvZoom').classList.toggle('on',RV.zoom);
     const ad=$('#rvAdd'), de=$('#rvDel'), ov=$('#rvOv');
+    const sb=$('#rvSugB'); if(sb){ const n=rvSugList().length; sb.textContent=n?'✓ Añadir sugeridos ('+n+')':'Sin sugeridos'; sb.disabled=!n||!RV.ed; sb.classList.toggle('go',!!n&&!!RV.ed); }
     const mb=$('#rvMkB'); if(mb){ mb.textContent=RV.showMk?'👁 Ocultar marcas':'👁 Ver marcas'; mb.classList.toggle('on',!RV.showMk); }
     if(ad){ ad.disabled=de.disabled=!RV.ed; ad.classList.toggle('on',RV.mode==='add'); de.classList.toggle('on',RV.mode==='del'); ov.classList.toggle('ed',!!RV.mode);
       $('#rvEdH').textContent=!RV.ed?'Esta grabación es de una versión anterior: no guarda la calibración de la diana y no se puede corregir.':RV.mode==='add'?'Toca en el vídeo dónde está el impacto que falta.':RV.mode==='del'?'Toca la marca del impacto que sobra.':'➕ añade un impacto que falta y ➖ quita uno que sobra: la puntuación, la clasificación y los informes se ponen al día solos.'; }
@@ -3175,7 +3191,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     { const h=S.detectType==='holes'; el.querySelector('.lSens').style.display=h?'':'none'; el.querySelector('.cOut').closest('label').style.display=h?'':'none'; }   // (v2.4) como la app: solo en diana
     el.querySelector('.aro').innerHTML='anillo 1 '+f1(p.m.targetD())+' mm<br>cal. '+f1(+S.caliber||0)+' mm';
     if(el.classList.contains('big')){
-      el.querySelector('.shots').innerHTML=S.shots.map((s,i)=>'<div class="'+(s.late?'late':s.drop?'drop':'')+(s.rec?' rec':'')+(s.dud?' dud':'')+(i===S.shots.length-1?' lastS':'')+'" title="'+
+      el.querySelector('.shots').innerHTML=S.shots.map((s,i)=>'<div class="'+(s.late?'late':s.drop?'drop':'')+(s.dud?' dud':'')+(i===S.shots.length-1?' lastS':'')+'" title="'+
         (s.ser?'serie '+s.ser+' · ':'')+(s.ens?'ensayo · ':s.over?'de más · ':s.late?'luz roja · ':'')+(s.manual?'marcado a mano':'')+(s.rec?'recuperado por la foto':'')+(s.dud?'dudoso':'')+'">'+(s.ring===0&&s.dRel>1?'0':I?s.ring:f1(s.dec))+(s.manual?'*':'')+'</div>').join('');
       el.querySelector('.serTot').textContent=p.modInfo?serieGroups(p).map(G=>(G.t.split(' · ')[0])+': '+G.sh.filter(s=>!s.drop).reduce((a,s)=>a+(I?s.ring:s.dec),0)).join(' · '):''; }
   }
@@ -3206,7 +3222,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     else if(a==='ok'){ persist(p); setBig(null); return; }
     else if(a==='fxRedo'){ if(!m.fx.A){ msg(p,'No hay foto inicial: el análisis final se activa al empezar una tirada en diana'); setTimeout(()=>msg(p,''),4000); return; } m.fxRedo().then(()=>paint(p)); }
     else if(a==='fxUndo'){ m.fxUndo(); persist(p); }
-    else if(a==='fxSug'){ m.fxAddSug(); persist(p); }
+    else if(a==='fxSug'){ const n=m.fxAddSug(); paint(p); persist(p); say(n?'✓ '+n+' sugerido'+(n===1?'':'s')+' añadido'+(n===1?'':'s'):'No hay sugeridos',n?0:1); }
     else if(a==='redl'){ if(p.lastSave){ dl(p.lastSave.rep,p.lastSave.nRep); dl(p.lastSave.json,p.lastSave.nJson); } return; }
     else if(a==='repLast'){ if(p.lastRep) repView(p.lastRep); else { repList(); } return; }
     else if(a==='cal'){ msg(p,'Analizando la diana…');                // (v1.8) con el foco encendido mientras se analiza
