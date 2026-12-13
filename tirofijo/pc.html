@@ -111,6 +111,9 @@
   .rvBar{display:flex; align-items:center; gap:10px; margin-top:8px; font:600 13px system-ui; color:#ddd;}   /* (v7.5) barra para moverse por el vídeo */
   .rvTrack{position:relative; flex:1; height:34px;} .rvTrack input{position:absolute; left:0; right:0; top:0; width:100%; margin:0; height:22px; accent-color:var(--gold); cursor:pointer;}
   .rvTicks{position:absolute; left:0; right:0; top:22px; height:12px;} .rvTicks b{position:absolute; top:0; width:12px; margin-left:-6px; height:12px; background:var(--gold); clip-path:polygon(50% 0,100% 100%,0 100%); cursor:pointer;}
+  .rvLt{position:absolute; right:10px; top:10px; z-index:4; display:none; font:800 22px system-ui; letter-spacing:1px; padding:5px 14px; border-radius:6px; color:#fff; pointer-events:none;}   /* (v9.5) luz en la repetición */
+  .rvLt.g{display:block; background:#1f9d4a;} .rvLt.r{display:block; background:#d62828;} .rvFr{position:absolute; inset:0; z-index:3; pointer-events:none;} .vwrap.lg .rvFr{box-shadow:inset 0 0 0 6px #1f9d4a;} .vwrap.lr .rvFr{box-shadow:inset 0 0 0 6px #d62828;}
+  .rvLb{position:absolute; left:0; right:0; top:0; height:7px; border-radius:3px; pointer-events:none;} #repModal .rvTrack{height:42px;} #repModal .rvTrack input{top:8px;} #repModal .rvTicks{top:30px;}
   .rvTicks b.x{background:#e05050;} .rvTicks b.on{background:#fff;}
   .rvMain{display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start;} @media (max-width:820px){ .rvMain{grid-template-columns:1fr;} }   /* (v7.6) edición */
   .rvSide{display:flex; flex-direction:column; gap:8px; max-height:max(220px,calc(100vh - 300px)); overflow:auto;}
@@ -2031,7 +2034,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v9.4', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v9.5', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2860,18 +2863,22 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function recStop(p){ p.recWanted=false; const R=p.rec; if(!R) return; p.rec=null; if(R.paused){ R.pausedMs+=performance.now()-R.pauseAt; R.paused=false; }
     R.shots=p.m.S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, dRel:s.dRel, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud,
       vt:s.vt!=null?s.vt:Math.max(0,(s.t-R.d0)/1000-1.5), vx:s.vx, vy:s.vy})).filter(s=>s.vt!=null);
-    R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals();
+    R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals(); R.lights=recLights(R);
     R.stopped=true; try{ R.rec.state!=='inactive' ? R.rec.stop() : recFinish(p,R); }catch(e){ recFinish(p,R); }
     paint(p);
   }
+  // (v9.5) las luces durante la grabación (segundos del vídeo), para verlas en la repetición
+  function recLights(R){ const h=GP.lh||[]; if(!h.length) return []; const end=R.t0+R.dur*1000+R.pausedMs, out=[];
+    h.forEach(x=>{ if(x.t>end) return; const t=Math.max(0,(x.t-R.t0)/1000); if(out.length&&out[out.length-1].t===t) out.pop(); out.push({t:+t.toFixed(2), c:x.c}); });
+    while(out.length>1&&out[1].t===0) out.shift(); return out; }
   async function recFinish(p,R){
     if(R.fin) return; R.fin=true;
     if(!R.stopped){ // la cámara se cortó a mitad: se guarda lo grabado y se seguirá en otro archivo al reconectar
       R.shots=p.m.S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, vt:s.vt, vx:s.vx, vy:s.vy})).filter(s=>s.vt!=null);
-      R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals(); if(p.rec===R) p.rec=null; }
+      R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals(); R.lights=recLights(R); if(p.rec===R) p.rec=null; }
     const meta={app:'Tirofijo PC', ver:PCVER, ints:!!p.m.S.ints, serLbl:p.modInfo?p.modInfo.lbl:null, puesto:R.pu, tirador:R.shooter||p.shooter||'', fecha:new Date(R.d0).toISOString(), mt:R.mt, vw:R.vw, vh:R.vh, dur:R.dur,
       diana:(TARGETS[p.m.S.target]||{name:'personalizada'}).name, aro1mm:p.m.targetD(), calibremm:+p.m.S.caliber||0,
-      total:R.tot?R.tot.sum:0, cal:p.m.calSnap(), sug:p.m.sugVid(), shots:R.shots||[]};
+      total:R.tot?R.tot.sum:0, cal:p.m.calSnap(), sug:p.m.sugVid(), lights:R.lights||[], shots:R.shots||[]};
     const json=new Blob([JSON.stringify(meta,null,1)],{type:'application/json'});
     let item={meta, name:R.base, path:R.path, dir:R.w?R.dir:null};
     try{
@@ -2948,8 +2955,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const SH=()=>RV.it.meta.shots||[];
     repModal((fromList?'<button id="rvBack" style="margin-bottom:8px">← Repeticiones</button> ':'')+'<b>'+esc(m.puesto||'')+(m.tirador?' · '+esc(m.tirador):'')+'</b>'+
       '<div class="rvMain" style="margin-top:8px"><div>'+
-      '<div class="vwrap" id="rvWrap"><video id="rvVid" playsinline muted preload="auto"></video><div class="rvOv" id="rvOv"></div><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div></div>'+
-      '<div class="rvBar"><span id="rvT">0:00</span><div class="rvTrack"><input type="range" id="rvSeek" min="0" max="1000" step="1" value="0"><div class="rvTicks" id="rvTicks"></div></div><span id="rvD">–:––</span></div>'+
+      '<div class="vwrap" id="rvWrap"><video id="rvVid" playsinline muted preload="auto"></video><div class="rvOv" id="rvOv"></div><div class="mk" id="rvMk"></div><div class="lbl" id="rvLbl">Tirada completa</div><div class="rvFr"></div><div class="rvLt" id="rvLt"></div></div>'+
+      '<div class="rvBar"><span id="rvT">0:00</span><div class="rvTrack"><div class="rvLb" id="rvLb"></div><input type="range" id="rvSeek" min="0" max="1000" step="1" value="0"><div class="rvTicks" id="rvTicks"></div></div><span id="rvD">–:––</span></div>'+
       '</div><div class="rvSide"><div class="rchips" id="rvChips"></div>'+
       '<div class="ctl c2" id="rvRates"><button data-r="1">1×</button><button data-r="0.5">½×</button><button data-r="0.25">¼×</button><button data-r="0.1">Superlenta</button></div>'+
       '<div class="ctl c2"><button id="rvPrev">◀ fotograma</button><button id="rvNext">fotograma ▶</button><button id="rvPlay">⏯</button><button id="rvZoom">🔍 Zoom</button></div>'+
@@ -2969,6 +2976,10 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       if(d&&!RV.ticks){ RV.ticks=1; $('#rvTicks').innerHTML=sh.map((s,i)=>'<b data-i="'+i+'" class="'+(s.late||s.drop?'x':'')+'" style="left:'+(Math.min(1,s.vt/d)*100).toFixed(2)+'%" title="Disparo '+(i+1)+'"></b>').join('');
         $('#rvTicks').querySelectorAll('b').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i)); }
       $('#rvTicks').querySelectorAll('b').forEach(b=>b.classList.toggle('on',+b.dataset.i===RV.sel));
+      const LT=RV.it.meta.lights||[]; if(LT.length){ let c=null; for(const x of LT){ if(x.t<=v.currentTime+0.01) c=x.c; else break; }
+        const g=c==='green', r=c&&c!=='green'; $('#rvLt').className='rvLt'+(g?' g':r?' r':''); $('#rvLt').textContent=g?'FUEGO':r?'ALTO':''; $('#rvWrap').classList.toggle('lg',g); $('#rvWrap').classList.toggle('lr',!!r);
+        if(d&&!RV.lb){ RV.lb=1; const st=[]; LT.forEach((x,i)=>{ const a=Math.min(100,x.t/d*100), b=Math.min(100,(i+1<LT.length?LT[i+1].t:d)/d*100), col=x.c==='green'?'#1f9d4a':'#d62828'; st.push(col+' '+a.toFixed(2)+'%',col+' '+b.toFixed(2)+'%'); });
+          $('#rvLb').style.background='linear-gradient(to right,'+st.join(',')+')'; } }
       const end=d&&v.currentTime>=d-0.3; $('#rvOv').querySelectorAll('.m').forEach(e=>{ const s=sh[+e.dataset.i]; e.style.display=(RV.mode||(RV.showMk&&(end||!s||s.vt<=v.currentTime+0.05)))?'':'none'; });
       $('#rvOv').querySelectorAll('.sg').forEach(e=>{ e.style.display=(RV.mode||RV.showMk)?'':'none'; }); };
     RV.bar=bar;
@@ -3056,7 +3067,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     el.innerHTML='<div class="rvTot">Total <b>'+fmt(tot)+'</b>'+(dl!=null?'<em class="'+(dl<0?'n':'')+'">'+(dl>0?'+':'')+fmt(dl)+'</em>':'')+'<span>'+nv+' válidos de '+sh.length+'</span></div>'+
       (sh.length?G.map(g=>'<div class="rvSer"><small>'+esc(g.t)+'</small><div>'+g.sh.map(s=>{ const i=sh.indexOf(s); return '<i data-i="'+i+'" title="Disparo '+(i+1)+'" class="'+(ok(s)?'':'x')+(i===RV.sel?' on':'')+'">'+(s.ring===0?'0':fmt(val(s)))+'</i>'; }).join('')+'<b>'+fmt(sum(g.sh))+'</b></div></div>').join(''):'<p class="hint">Sin disparos.</p>');
     el.querySelectorAll('i[data-i]').forEach(b=>b.onclick=()=>rvSel(+b.dataset.i)); }
-  function rvRefresh(){ if(!RV) return; RV.ticks=0; $('#rvChips').innerHTML='<button data-i="-1">▶ Tirada completa</button>'; $('#rvChips').querySelector('button').onclick=()=>rvSel(-1);
+  function rvRefresh(){ if(!RV) return; RV.ticks=0; RV.lb=0; $('#rvChips').innerHTML='<button data-i="-1">▶ Tirada completa</button>'; $('#rvChips').querySelector('button').onclick=()=>rvSel(-1);
     rvScores(); rvMarks(); rvUI(); }
   function rvSel(i){
     if(!RV) return; const v=$('#rvVid'), shots=RV.it.meta.shots||[]; RV.sel=i;
