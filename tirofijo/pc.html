@@ -1311,12 +1311,12 @@ function create(video, overlay){
       Object.assign(s,{rx:hh.rx, ry:hh.ry, dRel:hh.dRel, ring:hh.dRel>1?0:ring, dec:hh.dRel>1?0:dec}); });
     const t=S.shots.length?S.shots[S.shots.length-1].t:Date.now(); let nr=0;
     miss.forEach(hh=>{ const {ring,dec}=scoreFromDist(hh.dRel), o={rx:hh.rx, ry:hh.ry, dRel:hh.dRel, ring:hh.dRel>1?0:ring, dec:hh.dRel>1?0:dec, t, rec:true};
-      if(auto && !(hh.cen>0 && hh.cen<2*HOLE_PK) && !hh.h1k){ S.shots.push(o); nr++; } else FX.sug.push(o); });   // (v33.0) los que salen solo por el tamaño del agujero (montados) se proponen, no se cuentan solos   // los débiles quedan como sugerencia
+      if(auto && !E.timed && !PM.ser && !(hh.cen>0 && hh.cen<2*HOLE_PK) && !hh.h1k){ S.shots.push(o); nr++; } else FX.sug.push(o); });   // (v9.3) con luces (competición) no se sabe si fue en verde: nunca cuentan solos, quedan como sugeridos   // (v33.0) los que salen solo por el tamaño del agujero (montados) se proponen, no se cuentan solos   // los débiles quedan como sugerencia
     // (v5.0) la foto final no se puede comparar bien y salen más «posibles» que disparos: son cambios de la imagen, no impactos
     let noFx=false; if(!auto && live.length>=3 && FX.sug.length>Math.max(3,0.5*live.length)){ FX.sug=[]; noFx=true; }
     markBest(); if(E.changed) try{ E.changed(); }catch(e){}
     const nDbl=new Set(use.filter(hh=>hh.h1k).map(hh=>hh.b)).size;
-    if(auto) fxUI('🔬 Análisis final ('+res.size+'): puntuación según la foto'+(nDbl?' · '+nDbl+' agujero'+(nDbl>1?'s':'')+' más grande'+(nDbl>1?'s':'')+' de lo normal: puede llevar más impactos (círculo azul)':'')+' · '+(nr?nr+' recuperado'+(nr>1?'s':'')+' (azul)':'ninguno sin detectar')+(nd?' · '+nd+' dudoso'+(nd>1?'s':'')+' (naranja: compruébalo en ⛶ y quítalo con clic derecho si no es un disparo)':'')+(FX.sug.length?' · '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' (círculo azul: «Añadir sugeridos» si lo es)':'')+'.');
+    if(auto) fxUI('🔬 Análisis final ('+res.size+'): puntuación según la foto'+(nDbl?' · '+nDbl+' agujero'+(nDbl>1?'s':'')+' más grande'+(nDbl>1?'s':'')+' de lo normal: puede llevar más impactos (círculo azul)':'')+' · '+(nr?nr+' recuperado'+(nr>1?'s':''):(E.timed||PM.ser)&&FX.sug.length?'hay agujeros que no se vieron durante la tirada':'ninguno sin detectar')+(nd?' · '+nd+' dudoso'+(nd>1?'s':'')+' (naranja: compruébalo en ⛶ y quítalo con clic derecho si no es un disparo)':'')+(FX.sug.length?' · '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' sin contar (círculo azul'+(E.timed||PM.ser?': puede ser de luz roja; mira la repetición y, si fue en verde, añádelo':': «Añadir sugeridos» si lo es')+')':'')+'.');
     else if(noFx) fxUI('🔬 Análisis final: la diana o la luz han cambiado mucho entre la primera foto y la última, así que no se puede comparar. Se quedan los '+live.length+' impactos detectados durante la tirada.');
     else fxUI('🔬 Análisis final ('+res.size+'): '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' impacto'+(FX.sug.length>1?'s':'')+' sin detectar (círculos azules). '+
       (res.ncc<0.9||res.sig>4?'La luz ha cambiado mucho entre las dos fotos: revísalos. ':'')+'Mayús+clic sobre uno para añadirlo, o «✓ Añadir sugeridos».');
@@ -2024,7 +2024,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v9.2', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v9.3', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2270,7 +2270,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     const S=p.m.S;
     if(on && S.phase!=='running'){                            // empieza una tirada individual (sin luces)
       if(S.shots.length && !confirm('Empezar una tirada nueva en '+(p.shooter||'Puesto '+p.n)+' borra sus '+S.shots.length+' disparos (guárdalos antes con 💾). ¿Seguir?')) return true;
-      p.m.clear(); p.cnt=null; p.lastRec=null; S.ints=false; S.showRings=false; p.modInfo=null; p.m.sessionStart();
+      p.m.clear(); p.cnt=null; p.lastRec=null; p.m.timed=false; S.ints=false; S.showRings=false; p.modInfo=null; p.m.sessionStart();
     }
     p.m.armed=on; if(on) recGo(p); else { recPause(p); askClose(p); } paint(p); return true;
   }
@@ -2372,7 +2372,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function clearTickG(){ if(GP.tick){ clearInterval(GP.tick); GP.tick=null; } }
   // un puesto entra en la competición multitirador (al empezar, o después si se confirma más tarde)
   function joinProg(p){
-    const m=p.m, S=m.S; p.inProg=true; p.el.classList.add('inprog'); p.cnt=[]; p.lastRec=null;
+    const m=p.m, S=m.S; p.inProg=true; p.el.classList.add('inprog'); p.cnt=[]; p.lastRec=null; m.timed=true;
     if(GP.isMod && MODS[GP.key].av){ const cal=S.caliber; m.setModal('avancarga'); S.caliber=cal; }   // reglas de avancarga, con el calibre del tirador
     // (v2.4) la modalidad pone la diana (y la de la fase en curso); si cambia de tamaño (carabina ↔ pistola), su anillo 1 oficial
     const tg0=GP.isMod&&GP.ms ? (S.tgLock&&TARGETS[S.tgLock] ? S.tgLock : (GP.ms[Math.max(0,GP.mi)]||GP.ms[0]).tg) : null;

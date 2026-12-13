@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v35.5', APPDATE='11-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v35.6', APPDATE='11-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2580,7 +2580,7 @@
       Object.assign(s,{rx:hh.rx, ry:hh.ry, dRel:hh.dRel, ring:hh.dRel>1?0:ring, dec:hh.dRel>1?0:dec}); });
     const t=S.shots.length?S.shots[S.shots.length-1].t:Date.now(); let nr=0;
     miss.forEach(hh=>{ const {ring,dec}=scoreFromDist(hh.dRel), o={rx:hh.rx, ry:hh.ry, dRel:hh.dRel, ring:hh.dRel>1?0:ring, dec:hh.dRel>1?0:dec, t, rec:true};
-      if(auto && !(hh.cen>0 && hh.cen<2*HOLE_PK) && !hh.h1k){ S.shots.push(o); nr++; } else FX.sug.push(o); });   // (v33.0) los que salen solo por el tamaño del agujero (montados) se proponen, no se cuentan solos   // (v29.9) los débiles quedan como sugerencia
+      if(auto && !PM.ser && !(hh.cen>0 && hh.cen<2*HOLE_PK) && !hh.h1k){ S.shots.push(o); nr++; } else FX.sug.push(o); });   // (v35.6) con luces (series) no se sabe si fue en verde: quedan como sugeridos   // (v33.0) los que salen solo por el tamaño del agujero (montados) se proponen, no se cuentan solos   // (v29.9) los débiles quedan como sugerencia
     // (v33.2) la foto final no se puede comparar bien (diana movida, luz o zoom distintos) y salen más «posibles» que disparos:
     // son cambios de la imagen, no impactos. Se quedan los detectados durante la tirada
     let noFx=false; if(!auto && live.length>=3 && FX.sug.length>Math.max(3,0.5*live.length)){ FX.sug=[]; noFx=true; }
