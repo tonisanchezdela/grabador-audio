@@ -220,6 +220,11 @@
   input, select, textarea{background:#0c0f09 !important; border-color:var(--edge) !important; border-radius:2px !important;}
   button{background:var(--panel); border-color:var(--edge); border-radius:2px; text-transform:uppercase; letter-spacing:.6px;}
   button:hover{border-color:#8a9460;}
+  /* (v9.1) repeticiones: letras más grandes en botones y textos */
+  #repModal button, #repModal .ctl button, #repModal .rchips button, #repModal .rvSide .ed button{font-size:18px;} #repModal .ctl button{padding:11px 6px;}
+  #repModal .rvSer i{font-size:17px; min-width:38px;} #repModal .rvSer small{font-size:14px;} #repModal .rvSer b{font-size:19px;}
+  #repModal .hint{font-size:15px;} #repModal .rvBar{font-size:16px;} #repModal .vwrap .lbl{font-size:17px;} #repModal .rvTot{font-size:17px;} #repModal .rvTot b{font-size:34px;}
+  #repModal .repItem, #repModal .repItem b{font-size:17px;} #repModal .vwrap{max-height:max(200px,calc(100vh - 410px));} #rvPlay{font-size:22px !important;}
   button.primary{background:var(--gold); border-color:#f0c25a; color:#15170f; font-family:'Black Ops One',sans-serif; font-weight:400; letter-spacing:1.5px;}
   button.go{background:#233019; border-color:#4f7a2b; color:#a8dc74;}
   .btns button.on{background:#233019; border-color:#4f7a2b; color:#a8dc74;}
@@ -2014,7 +2019,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v9.0', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v9.1', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
