@@ -1762,6 +1762,9 @@ function create(video, overlay){
   function addShotCss(cx,cy){ if(!S.W) return null; return addShotAt(untrack(...Object.values(cssToCanvas(cx,cy)))); }
   // (v7.6) para la repetición: añadir en un punto del fotograma (0–1) y saber dónde cae cada impacto en el fotograma de ahora
   function addShotVid(nx,ny){ if(!S.W) return null; return addShotAt(untrack(nx*S.W, ny*S.H)); }
+  // (v8.9) para corregir cualquier repetición más tarde: cómo se puntúa cada punto del fotograma final (rejilla) y cada distancia
+  function calSnap(){ if(!S.W) return null; const n=24, g=[]; for(let j=0;j<=n;j++) for(let i=0;i<=n;i++){ const u=untrack(i/n*S.W, j/n*S.H), q=normFromScreen(u.x,u.y); g.push(+q.rx.toFixed(5), +q.ry.toFixed(5)); }
+    const sc=[]; for(let k=0;k<=260;k++){ const r=scoreFromDist(k*0.005); sc.push(r.ring, +(+r.dec).toFixed(2)); } return {n, g, st:0.005, sc, xr:xRadius()}; }
   function vidOf(s){ if(!S.W) return null; const q=normToScreen(s.rx,s.ry), T=trackT(), u=T?affApply(T,q.x,q.y):q; return {x:u.x/S.W, y:u.y/S.H}; }
   function addShotAt(p){
     if(FX.sug&&FX.sug.length){ const c0=normToScreen(0,0), e1=normToScreen(1,0), Rs=Math.hypot(e1.x-c0.x,e1.y-c0.y), lim=Math.max(bulletR()*Rs*2.5, 26/(Z.s||1));
@@ -1812,7 +1815,7 @@ function create(video, overlay){
     pm:PM,
     fx:FX, fxRedo(){ S.phase='review'; return fxRun(); }, fxUndo(){ fxApply(null); fxUI(''); }, fxAddSug(){ if(FX.res) fxApply(FX.res,true); },
     fxTakePhoto, markBest, undo(){ const s=S.shots.pop(); markBest(); return s; },
-    resetRef(){ resetHoles(); LZ.base=null; }, holeInfo(){ return HD.info||''; }, addShotCss, addShotVid, vidOf, delNearCss, xRadius, blackRadius, bulletR });
+    resetRef(){ resetHoles(); LZ.base=null; }, holeInfo(){ return HD.info||''; }, addShotCss, addShotVid, vidOf, calSnap, delNearCss, xRadius, blackRadius, bulletR });
   return E;
 }
 
@@ -2011,7 +2014,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v8.8', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v8.9', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2838,7 +2841,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   }
   function recPause(p){ const R=p.rec; if(!R||R.paused) return; try{ R.rec.pause(); }catch(e){} R.paused=true; R.pauseAt=performance.now(); }
   function recStop(p){ p.recWanted=false; const R=p.rec; if(!R) return; p.rec=null; if(R.paused){ R.pausedMs+=performance.now()-R.pauseAt; R.paused=false; }
-    R.shots=p.m.S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud,
+    R.shots=p.m.S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, dRel:s.dRel, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud,
       vt:s.vt!=null?s.vt:Math.max(0,(s.t-R.d0)/1000-1.5), vx:s.vx, vy:s.vy})).filter(s=>s.vt!=null);
     R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals();
     R.stopped=true; try{ R.rec.state!=='inactive' ? R.rec.stop() : recFinish(p,R); }catch(e){ recFinish(p,R); }
@@ -2851,9 +2854,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       R.dur=(performance.now()-R.t0-R.pausedMs)/1000; R.tot=p.m.totals(); if(p.rec===R) p.rec=null; }
     const meta={app:'Tirofijo PC', ver:PCVER, ints:!!p.m.S.ints, serLbl:p.modInfo?p.modInfo.lbl:null, puesto:R.pu, tirador:R.shooter||p.shooter||'', fecha:new Date(R.d0).toISOString(), mt:R.mt, vw:R.vw, vh:R.vh, dur:R.dur,
       diana:(TARGETS[p.m.S.target]||{name:'personalizada'}).name, aro1mm:p.m.targetD(), calibremm:+p.m.S.caliber||0,
-      total:R.tot?R.tot.sum:0, shots:R.shots||[]};
+      total:R.tot?R.tot.sum:0, cal:p.m.calSnap(), shots:R.shots||[]};
     const json=new Blob([JSON.stringify(meta,null,1)],{type:'application/json'});
-    let item={meta, name:R.base, path:R.path};
+    let item={meta, name:R.base, path:R.path, dir:R.w?R.dir:null};
     try{
       await R.wq;
       if(R.w){ await R.w.close(); const jh=await R.dir.getFileHandle(R.base+'.json',{create:true}), jw=await jh.createWritable(); await jw.write(json); await jw.close();
@@ -2868,8 +2871,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   /* (v7.4) impactos corregidos después de acabar: la repetición (.json de la grabación) se pone al día */
   async function recMetaUpdate(p){ const L=p.lastRec; if(!L) return; const M=L.meta, dur=M.dur||0;
     M.shots=p.m.S.shots.map((s,i)=>{ let vt=s.vt!=null?s.vt:s.t?(s.t-L.d0)/1000-1.5:null; if(vt!=null) vt=Math.max(0,Math.min(dur,vt));
-      return {n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud, vt, vx:s.vx, vy:s.vy}; }).filter(s=>s.vt!=null);
-    M.total=p.m.totals().sum; M.ints=!!p.m.S.ints; M.serLbl=p.modInfo?p.modInfo.lbl:null;
+      return {n:i+1, ring:s.ring, dec:s.dec, dRel:s.dRel, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud, vt, vx:s.vx, vy:s.vy}; }).filter(s=>s.vt!=null);
+    M.total=p.m.totals().sum; M.cal=p.m.calSnap()||M.cal; M.ints=!!p.m.S.ints; M.serLbl=p.modInfo?p.modInfo.lbl:null;
     try{ const jh=await L.dir.getFileHandle(L.base+'.json',{create:true}), jw=await jh.createWritable(); await jw.write(new Blob([JSON.stringify(M,null,1)],{type:'application/json'})); await jw.close(); }
     catch(e){ log(p.label+': no se pudo poner al día la repetición ('+e.message+')'); } }
   function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
@@ -2911,7 +2914,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
           for await (const [n3,h3] of h2.entries()){ if(h3.kind!=='file'||!/\.json$/i.test(n3)) continue;
             try{ const meta=JSON.parse(await (await h3.getFile()).text()), b=n3.replace(/\.json$/i,'');
               let vh=null; for(const ext of ['webm','mp4']){ try{ vh=await h2.getFileHandle(b+'.'+ext); break; }catch(e){} }
-              if(vh) found.push({meta, name:b, path:REC.dir.name+'/'+n1+'/'+n2+'/'+vh.name, getVideo:()=>vh.getFile()}); }catch(e){} } } } }
+              if(vh) found.push({meta, name:b, dir:h2, path:REC.dir.name+'/'+n1+'/'+n2+'/'+vh.name, getVideo:()=>vh.getFile()}); }catch(e){} } } } }
     catch(e){ log('No se pudo leer la carpeta: '+e.message); }
     found.sort((a,b)=>new Date(b.meta.fecha)-new Date(a.meta.fecha));
     const seen=new Set(LIST.map(i=>i.name)); LIST=LIST.concat(found.filter(f=>!seen.has(f.name)).slice(0,100));
@@ -2924,7 +2927,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     // (v7.6) la última tirada de un puesto que sigue abierto se corrige aquí mismo (➕ / ➖) y todo se pone al día
     const lp=P.find(q=>q.lastRec&&q.lastRec.base===it.name)||null;
     if(lp){ try{ await recMetaUpdate(lp); it.meta=lp.lastRec.meta; }catch(e){} }
-    const url=URL.createObjectURL(blob), m=it.meta; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true,lp,mode:null,lastTot:null,showMk:LS('pc_rvmk')!=='0',fz:{s:1,x:0,y:0}};   // (v7.7) ver u ocultar las marcas
+    const url=URL.createObjectURL(blob), m=it.meta; RV={it,url,sel:-1,rate:0.25,zoom:false,loop:true,lp,mode:null,lastTot:null,showMk:LS('pc_rvmk')!=='0',fz:{s:1,x:0,y:0}}; RV.ed=lp?'live':(m.cal&&it.dir?'file':null);   // (v8.9) ed: live = la del puesto abierto; file = cualquier otra grabada con su calibración   // (v7.7) ver u ocultar las marcas
     const SH=()=>RV.it.meta.shots||[];
     repModal((fromList?'<button id="rvBack" style="margin-bottom:8px">← Repeticiones</button> ':'')+'<b>'+esc(m.puesto||'')+(m.tirador?' · '+esc(m.tirador):'')+'</b>'+
       '<div class="rvMain" style="margin-top:8px"><div>'+
@@ -2970,14 +2973,15 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       const W=$('#rvWrap'); if(!W) return; const F=RV.fz; F.x=Math.min(0,Math.max(W.clientWidth-W.clientWidth*F.s,drag.fx+dx)); F.y=Math.min(0,Math.max(W.clientHeight-W.clientHeight*F.s,drag.fy+dy)); rvUI(); });
     addEventListener('pointerup',()=>{ if(drag&&drag.moved){ RV.noClick=true; setTimeout(()=>{ if(RV) RV.noClick=false; },50); } drag=null; });
     W0.addEventListener('dblclick',e=>{ if(RV.mode) return; e.preventDefault(); const r=W0.getBoundingClientRect(); fzSet(RV.fz.s>1.001?1:2.5, e.clientX-r.left, e.clientY-r.top); });
-    const edMode=k=>{ if(!RV.lp) return; RV.mode=RV.mode===k?null:k;
+    const edMode=k=>{ if(!RV.ed) return; RV.mode=RV.mode===k?null:k;
       if(RV.mode){ v.pause(); RV.sel=-1; RV.zoom=false; $('#rvLbl').textContent=RV.mode==='add'?'Toca dónde está el impacto':'Toca la marca que sobra'; const d=dur(); if(d) v.currentTime=Math.max(0,d-0.1); }
       else $('#rvLbl').textContent='Tirada completa';
       rvUI(); };
     $('#rvMkB').onclick=()=>{ RV.showMk=!RV.showMk; LS('pc_rvmk',RV.showMk?'1':'0'); rvUI(); if(RV.bar) RV.bar(); };
     $('#rvAdd').onclick=()=>edMode('add'); $('#rvDel').onclick=()=>edMode('del');
-    $('#rvOv').addEventListener('click',async e=>{ if(!RV||!RV.mode||!RV.lp||RV.noClick) return; const ov=$('#rvOv'), r=ov.getBoundingClientRect(), g=rvGeo(r.width,r.height);
+    $('#rvOv').addEventListener('click',async e=>{ if(!RV||!RV.mode||!RV.ed||RV.noClick) return; const ov=$('#rvOv'), r=ov.getBoundingClientRect(), g=rvGeo(r.width,r.height);
       const nx=(e.clientX-r.left-g.ox)/g.dw, ny=(e.clientY-r.top-g.oy)/g.dh; if(nx<0||nx>1||ny<0||ny>1) return;
+      if(RV.ed==='file'){ const ok=rvFileEdit(RV.mode,nx,ny,g,v.currentTime); if(!ok) return; RV.mode=null; $('#rvLbl').textContent='Tirada completa'; await rvFileSave(RV.it); rvRefresh(); return; }
       const p=RV.lp, mm=p.m;
       if(RV.mode==='add'){ const s0=mm.addShotVid(nx,ny); if(!s0) return; s0.vx=nx; s0.vy=ny; s0.vt=v.currentTime; mm.markBest(); paint(p); persist(p); }
       else { let bi=-1,bd=1e9; mm.S.shots.forEach((s,i)=>{ const q=mm.vidOf(s); if(!q) return; const dd=Math.hypot((q.x-nx)*g.dw,(q.y-ny)*g.dh); if(dd<bd){ bd=dd; bi=i; } });
@@ -2986,6 +2990,30 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     if($('#rvBack')) $('#rvBack').onclick=()=>{ v.pause(); const keep=LIST; repList().then(()=>{ LIST=keep; repRender(); }); };
     rvRefresh();
   }
+  /* (v8.9) corregir una tirada grabada que ya no está en el puesto: se puntúa con la calibración guardada en su .json,
+     se reescribe el .json y, si fue de una tanda de la competición, se pone al día la clasificación */
+  function rvScoreAt(C,nx,ny){ const n=C.n, fx=Math.max(0,Math.min(n-1e-6,nx*n)), fy=Math.max(0,Math.min(n-1e-6,ny*n)), i=Math.floor(fx), j=Math.floor(fy), ax=fx-i, ay=fy-j;
+    const at=(ii,jj,k)=>C.g[2*(jj*(n+1)+ii)+k], L=k=>(at(i,j,k)*(1-ax)+at(i+1,j,k)*ax)*(1-ay)+(at(i,j+1,k)*(1-ax)+at(i+1,j+1,k)*ax)*ay;
+    const rx=L(0), ry=L(1), dRel=Math.hypot(rx,ry), kk=Math.round(dRel/C.st), last=C.sc.length/2-1;
+    return kk>last?{rx,ry,dRel,ring:0,dec:0}:{rx,ry,dRel,ring:C.sc[2*kk],dec:C.sc[2*kk+1]}; }
+  function rvFileEdit(mode,nx,ny,g,vt){ const M=RV.it.meta, sh=M.shots||(M.shots=[]);
+    if(mode==='add'){ const q=rvScoreAt(M.cal,nx,ny); let ser=null; sh.forEach(s=>{ if(s.ser&&s.vt<=vt) ser=s.ser; }); if(ser==null){ const f=sh.find(s=>s.ser); ser=f?f.ser:null; }
+      sh.push({ring:q.ring, dec:q.dec, dRel:q.dRel, manual:true, drop:false, late:false, over:false, ser, vt, vx:nx, vy:ny}); }
+    else { let bi=-1,bd=1e9; sh.forEach((s,i)=>{ if(s.vx==null) return; const dd=Math.hypot((s.vx-nx)*g.dw,(s.vy-ny)*g.dh); if(dd<bd){ bd=dd; bi=i; } });
+      if(bi<0||bd>30){ say('Toca encima de la marca del impacto',1); return false; } sh.splice(bi,1); }
+    sh.sort((a,b)=>a.vt-b.vt); sh.forEach((s,i)=>s.n=i+1); RV.sel=-1; return true; }
+  async function rvFileSave(it){ const M=it.meta, cs=(M.shots||[]).filter(s=>!s.late&&!s.drop&&!s.dud);
+    M.total=Math.round(cs.reduce((a,s)=>a+(+s.dec||0),0)*10)/10;
+    try{ const jh=await it.dir.getFileHandle(it.name+'.json',{create:true}), jw=await jh.createWritable(); await jw.write(new Blob([JSON.stringify(M,null,1)],{type:'application/json'})); await jw.close(); }
+    catch(e){ say('⚠ No se pudo guardar la corrección: '+e.message,1); return; }
+    // ¿es de una tanda de la competición? → su fila se pone al día y con ella la clasificación general y el registro del tirador
+    const E=evtCur(), t0=Date.parse(M.fecha)||0; let hit=null;
+    E.rounds.forEach(r=>{ if(r.id<t0-5000) return; const x=r.rows.find(x=>x.pu===M.puesto); if(x&&(!hit||r.id<hit.r.id)) hit={r,x}; });
+    if(hit){ const x=hit.x, xr=M.cal&&M.cal.xr; x.total=M.ints?cs.reduce((a,s)=>a+s.ring,0):M.total; x.val=cs.length; x.tiros=(M.shots||[]).length; x.n10=cs.filter(s=>s.ring===10).length;
+      if(xr) x.x=cs.filter(s=>s.dRel!=null&&s.dRel<=xr).length; LS('pc_evt',JSON.stringify(E)); evtSave().catch(()=>{}); PUB.last='';
+      log('✎ '+(M.tirador||M.puesto)+': repetición corregida → '+(M.ints?x.total:f1(x.total))+' (clasificación al día)'); }
+    else log('✎ '+(M.tirador||M.puesto)+': repetición corregida → '+f1(M.total));
+    say('✎ Corrección guardada'); }
   // geometría del vídeo dentro de su caja (object-fit: contain)
   function rvGeo(bw,bh){ const v=$('#rvVid'), m=RV.it.meta, vw=m.vw||v.videoWidth||16, vh=m.vh||v.videoHeight||9, ar=vw/vh; let dw=bw, dh=bw/ar; if(dh>bh){ dh=bh; dw=bh*ar; } return {ox:(bw-dw)/2, oy:(bh-dh)/2, dw, dh}; }
   function rvPos(i){ const sh=RV.it.meta.shots||[], s=sh[i], lp=RV.lp; if(lp&&lp.m.S.shots[i]){ const q=lp.m.vidOf(lp.m.S.shots[i]); if(q) return q; } return s&&s.vx!=null?{x:s.vx,y:s.vy}:null; }
@@ -3017,8 +3045,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
     $('#rvZoom').classList.toggle('on',RV.zoom);
     const ad=$('#rvAdd'), de=$('#rvDel'), ov=$('#rvOv');
     const mb=$('#rvMkB'); if(mb){ mb.textContent=RV.showMk?'👁 Ocultar marcas':'👁 Ver marcas'; mb.classList.toggle('on',!RV.showMk); }
-    if(ad){ ad.disabled=de.disabled=!RV.lp; ad.classList.toggle('on',RV.mode==='add'); de.classList.toggle('on',RV.mode==='del'); ov.classList.toggle('ed',!!RV.mode);
-      $('#rvEdH').textContent=!RV.lp?'Para corregir impactos abre la última tirada de un puesto que siga abierto en el PC.':RV.mode==='add'?'Toca en el vídeo dónde está el impacto que falta.':RV.mode==='del'?'Toca la marca del impacto que sobra.':'➕ añade un impacto que falta y ➖ quita uno que sobra: la puntuación, la clasificación y los informes se ponen al día solos.'; }
+    if(ad){ ad.disabled=de.disabled=!RV.ed; ad.classList.toggle('on',RV.mode==='add'); de.classList.toggle('on',RV.mode==='del'); ov.classList.toggle('ed',!!RV.mode);
+      $('#rvEdH').textContent=!RV.ed?'Esta grabación es de una versión anterior: no guarda la calibración de la diana y no se puede corregir.':RV.mode==='add'?'Toca en el vídeo dónde está el impacto que falta.':RV.mode==='del'?'Toca la marca del impacto que sobra.':'➕ añade un impacto que falta y ➖ quita uno que sobra: la puntuación, la clasificación y los informes se ponen al día solos.'; }
     const mk=$('#rvMk'), W=$('#rvWrap'), vw=m.vw||v.videoWidth, vh=m.vh||v.videoHeight;
     if(s && s.vx!=null && vw){
       const bw=W.clientWidth, bh=W.clientHeight, ar=vw/vh; let dw=bw, dh=bw/ar; if(dh>bh){ dh=bh; dw=bh*ar; }
