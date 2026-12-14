@@ -444,7 +444,7 @@
         <div class="fxRow"><button data-a="fxRedo">🔬 Repetir análisis</button><button data-a="fxUndo">↩ Deshacer análisis</button><button data-a="fxSug">✓ Añadir sugeridos</button></div></div>
       <button data-a="redl" class="redl" style="display:none">⬇ Volver a descargar lo guardado</button>
       <div class="recBox"><b style="font-size:13px">🎬 Grabación y vídeos</b>
-        <label class="chk"><input type="checkbox" class="cRec"> 🎬 Grabar las tiradas (vídeo .webm + datos .json, en todos los puestos)</label>
+        <label class="chk"><input type="checkbox" class="cRec"> 🎬 Grabar las tiradas (vídeo .mp4 + datos .json, en todos los puestos)</label>
         <div class="qrow"><button data-a="recDir">📁 Carpeta de grabaciones</button><span class="hint recDirN"></span></div>
         <button data-a="repLast">🎬 Ver la última tirada de este puesto</button>
         <label class="vfL" style="display:block; text-align:center; cursor:pointer; border:1px solid var(--edge); background:var(--panel); padding:8px; border-radius:2px; margin-top:6px">🎞 Puntuar un vídeo grabado en este puesto<input type="file" accept="video/*" class="vfIn" style="display:none"></label>
@@ -2039,7 +2039,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v9.6', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v9.7', PCDATE='14-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2126,7 +2126,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   }
   // vigilancia: si la imagen se congela o el enlace cae, se vuelve a conectar sola
   setInterval(()=>{ const now=performance.now();
-    P.forEach(p=>{ if(p.connecting || p.vf) return;
+    P.forEach(p=>{ if(p.connecting || p.vf || p.off) return;
       if(!p.stream){ if(!p.retryAt||now>=p.retryAt) connect(p); return; }
       const t=p.video.currentTime;
       if(t!==p.lastT){ p.lastT=t; p.stallSince=0; if(p.msgTxt&&p.msgTxt.startsWith('Imagen congelada')) msg(p,''); return; }
@@ -2843,18 +2843,38 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   function recGo(p){ if(!REC.on) return; p.recWanted=true;
     if(p.rec){ if(p.rec.paused){ try{ p.rec.rec.resume(); }catch(e){} p.rec.pausedMs+=performance.now()-p.rec.pauseAt; p.rec.paused=false; } return; }
     recStart(p); }
+  /* (v9.7) GRABACIÓN SIN RECODIFICAR: el vídeo de la cámara se copia tal cual desde go2rtc (H.264 en .mp4). Antes el navegador lo volvía a
+     comprimir en VP9 a 2560×1440 por cada puesto, lo que más cargaba el PC. Imita lo poco que se usa de MediaRecorder (start, pause, stop, eventos). */
+  function copyRec(url){ const ac=new AbortController();
+    const o={state:'inactive', mimeType:'video/mp4', copy:true, ondataavailable:null, onstop:null, onfirst:null, pause(){}, resume(){},
+      stop(){ if(o.state==='inactive') return; o.state='stopping'; try{ ac.abort(); }catch(e){} },
+      start(){ o.state='recording'; (async()=>{ let buf=[], n=0, last=performance.now();
+        const flush=()=>{ if(n&&o.ondataavailable) try{ o.ondataavailable({data:new Blob(buf,{type:'video/mp4'})}); }catch(e){} buf=[]; n=0; last=performance.now(); };
+        try{ const r=await fetch(url,{signal:ac.signal, cache:'no-store'}); if(!r.ok||!r.body) throw new Error('go2rtc '+r.status); const rd=r.body.getReader();
+          for(;;){ const {done,value}=await rd.read(); if(done) break; if(!value||!value.length) continue;
+            if(!o.got){ o.got=true; if(o.onfirst) try{ o.onfirst(); }catch(e){} }
+            buf.push(value); n+=value.length; if(n>=1<<20||performance.now()-last>=1000) flush(); } }
+        catch(e){ if(o.state==='recording') o.err=e; }
+        flush(); o.state='inactive'; if(o.onstop) try{ o.onstop(); }catch(e){} })(); } };
+    return o; }
   async function recStart(p){
-    if(p.rec || !p.stream || !window.MediaRecorder) return;
-    const types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'];
-    const mt=types.find(t=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } })||'';
-    const d0=new Date(), ext=/mp4/.test(mt)?'mp4':'webm', pu=safeName(p.src.kind==='g2r'?p.src.name:'Puesto '+p.n)||('Puesto '+p.n);
+    if(p.rec || !p.stream) return;
+    const d0=new Date(), pu=safeName(p.src.kind==='g2r'?p.src.name:'Puesto '+p.n)||('Puesto '+p.n);
     const base=locStamp(d0)+'_'+pu.replace(/ /g,'_')+(p.shooter?'_'+safeName(p.shooter).replace(/ /g,'_'):'');
-    let rec; try{ rec=new MediaRecorder(p.stream, mt?{mimeType:mt, videoBitsPerSecond:3000000}:{videoBitsPerSecond:3000000}); }catch(e){ log(p.label+': no se puede grabar ('+e.message+')'); return; }
-    const R={rec, d0:d0.getTime(), t0:performance.now(), pausedMs:0, paused:false, mt:rec.mimeType||mt||'video/webm', ext, base, pu, chunks:[], wq:Promise.resolve(), w:null, fh:null, path:'',
+    let rec=null, mt='', ext='webm';
+    if(p.src.kind==='g2r' && !p.vf && !p.noCopy && LS('pc_recCopy')!=='0'){ rec=copyRec(G2B()+'/api/stream.mp4?src='+encodeURIComponent(p.src.name)+'&duration=21600'); mt='video/mp4'; ext='mp4'; }
+    else { if(!window.MediaRecorder) return;
+      // sin go2rtc (webcam, vídeo cargado): H.264 primero (el PC lo comprime con la tarjeta gráfica), VP9 el último (el que más gasta)
+      const types=['video/webm;codecs=h264','video/mp4;codecs=avc1','video/webm;codecs=vp8','video/webm','video/webm;codecs=vp9','video/mp4'];
+      mt=types.find(t=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } })||''; ext=/mp4/.test(mt)?'mp4':'webm';
+      try{ rec=new MediaRecorder(p.stream, mt?{mimeType:mt, videoBitsPerSecond:3000000}:{videoBitsPerSecond:3000000}); }catch(e){ log(p.label+': no se puede grabar ('+e.message+')'); return; } }
+    const R={rec, copy:!!rec.copy, d0:d0.getTime(), t0:performance.now(), pausedMs:0, paused:false, mt:rec.mimeType||mt||'video/webm', ext, base, pu, chunks:[], wq:Promise.resolve(), w:null, fh:null, path:'',
       vw:p.video.videoWidth, vh:p.video.videoHeight, shooter:p.shooter||''};
     p.rec=R;
+    // el vídeo copiado empieza cuando llega su primer fotograma (no al pedirlo): los tiempos de los disparos se cuentan desde ahí
+    if(R.copy) rec.onfirst=()=>{ const dt=performance.now()-0.25e3-R.t0; if(dt>0){ R.t0+=dt; R.d0+=dt; } };
     rec.ondataavailable=e=>{ if(!e.data||!e.data.size) return; if(R.w) R.wq=R.wq.then(()=>R.w.write(e.data)).catch(err=>log(p.label+': error al escribir el vídeo '+err.message)); else R.chunks.push(e.data); };
-    rec.onstop=()=>recFinish(p,R);
+    rec.onstop=()=>{ if(R.copy&&!rec.got&&!R.stopped){ p.noCopy=true; log(p.label+': no se pudo copiar el vídeo de go2rtc'+(rec.err?' ('+rec.err.message+')':'')+': se graba desde el navegador'); } recFinish(p,R); };
     rec.start(1000);
     if(await dirReady()){ try{
         const d1=await REC.dir.getDirectoryHandle(pu,{create:true}), d2=await d1.getDirectoryHandle(locStamp(d0).slice(0,8),{create:true});
@@ -2864,7 +2884,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
       }catch(e){ log(p.label+': no se pudo crear el archivo en la carpeta ('+e.message+'); se descargará al terminar'); } }
     log(p.label+': grabando la tirada'); paint(p);
   }
-  function recPause(p){ const R=p.rec; if(!R||R.paused) return; try{ R.rec.pause(); }catch(e){} R.paused=true; R.pauseAt=performance.now(); }
+  function recPause(p){ const R=p.rec; if(!R||R.paused||R.copy) return; try{ R.rec.pause(); }catch(e){} R.paused=true; R.pauseAt=performance.now(); }
   function recStop(p){ p.recWanted=false; const R=p.rec; if(!R) return; p.rec=null; if(R.paused){ R.pausedMs+=performance.now()-R.pauseAt; R.paused=false; }
     R.shots=p.m.S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, dRel:s.dRel, manual:!!s.manual, drop:!!s.drop, late:!!s.late, over:!!s.over, ser:s.ser||null, rec:!!s.rec, dud:!!s.dud,
       vt:s.vt!=null?s.vt:Math.max(0,(s.t-R.d0)/1000-1.5), vx:s.vx, vy:s.vy})).filter(s=>s.vt!=null);
@@ -3375,7 +3395,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // (v7.9) los puestos que no compiten (desmarcados en la configuración) no se ven en la pantalla principal ni en la clasificación
   function offComp(p){ try{ return GOVSET.size>0 && p.src.kind==='g2r' && !GOVSET.has(p.src.name); }catch(e){ return false; } }
   function layout(){
-    P.forEach(p=>{ p.el.style.display=offComp(p)?'none':''; });
+    P.forEach(p=>{ const off=offComp(p); p.el.style.display=off?'none':''; if(off&&!p.off&&!p.rec&&!p.inProg&&!p.vf){ p.off=true; closeMedia(p); p.retryAt=0; } else if(!off&&p.off) p.off=false; });
     const n=P.filter(p=>!offComp(p)).length, c=+$('#colsSel').value || (n<=1?1:n<=4?2:n<=9?3:4);
     document.documentElement.style.setProperty('--cols',c); document.documentElement.style.setProperty('--rows',Math.max(1,Math.ceil(n/c)));
     $('#empty').style.display=n?'none':'block';
@@ -3619,11 +3639,13 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   };
 
   /* ---------- bucle: cada puesto analiza su imagen (~30 por segundo) ---------- */
-  let lastF=0, lastS=0;
+  let lastF=0, lastS=0, LOOPMS=48;
+  // (v9.7) 20 análisis por segundo bastan (los agujeros se miran 10 veces por segundo); con el láser hacen falta 30
+  setInterval(()=>{ LOOPMS=P.some(p=>p.m&&p.m.S&&p.m.S.detectType==='laser')?30:48; },2000);
   function loop(t){
     requestAnimationFrame(loop);
-    if(t-lastF<30) return; lastF=t;
-    for(const p of P){ if(p.vf) vfSync(p); if(p.stream && p.video.readyState>=2){ try{ p.m.step(); }catch(e){ if(!p.errLogged){ p.errLogged=1; log(p.label+': '+e.message); } } } }
+    if(t-lastF<LOOPMS) return; lastF=t;
+    for(const p of P){ if(p.vf) vfSync(p); if(p.off) continue; if(p.stream && p.video.readyState>=2){ try{ p.m.step(); }catch(e){ if(!p.errLogged){ p.errLogged=1; log(p.label+': '+e.message); } } } }
     if(t-lastS>300){ lastS=t; P.forEach(paintStatus); }
   }
   requestAnimationFrame(loop);
