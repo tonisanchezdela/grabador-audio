@@ -476,7 +476,9 @@ const TARGETS={
 const MODALS={issf:{name:'ISSF',scoreRule:'edge',bestOf:0,shotLimit:0}, avancarga:{name:'Avancarga (.45 · 13 disparos, cuentan 10)',scoreRule:'center',bestOf:10,shotLimit:13,caliber:11.43}};
 const SAVE_KEYS=['target','rings','realmm','caliber','detectType','dianaMode','persp','center','edge','radiusPct','modal','scoreRule','bestOf','shotLimit',
   'thr','minpx','cooldown','holeSens','confirm','laserMax','roundMax','insideOnly','lightComp','backlit','countOut','askShot','dblK','fxOn','showRings','showDots','ringColor','ringW','minRing','gun'];
-const PMG={busy:false};   // (v2.6) modo foto: un análisis cada vez entre todos los puestos
+const PMG={busy:false, t:0};   // (v2.6) modo foto: un análisis cada vez entre todos los puestos
+// (v9.6) turno con salvavidas: si alguien no lo suelta en 10 s, se le quita (nunca más una espera sin fin)
+async function pmgLock(){ while(PMG.busy && performance.now()-PMG.t<10000) await new Promise(r=>setTimeout(r,15)); PMG.busy=true; PMG.t=performance.now(); }
 const BASE_W=960;    // ancho del lienzo de trabajo (la altura sigue la proporción del vídeo)
 
 function create(video, overlay){
@@ -890,11 +892,14 @@ function create(video, overlay){
       return blob||null; }catch(e){ return null; }
   }
   // PC: la foto la pide pc.html (instantánea de la cámara IP o ImageCapture de la webcam); si no hay, media de fotogramas
+  // (v9.6/v35.8) ninguna foto puede quedarse colgada: si la cámara o go2rtc no contestan, se sigue (antes el conteo se paraba para siempre)
+  const fxTO=(pr,ms)=>new Promise(ok=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; elog('⚠ la cámara no respondió en '+(ms/1000)+' s: se sigue'); ok(null); } },ms);
+    Promise.resolve(pr).then(v=>{ if(done){ try{ if(v&&v.img&&v.img.close) v.img.close(); }catch(e){} return; } done=true; clearTimeout(t); ok(v); },()=>{ if(!done){ done=true; clearTimeout(t); ok(null); } }); });
   async function fxCapture(vidOnly){
-    if(vidOnly) return fxVideoAvg();
-    let blob=null; try{ if(E.capturePhoto) blob=await E.capturePhoto(); }catch(e){ blob=null; }
+    if(vidOnly) return fxTO(fxVideoAvg(),12000);
+    let blob=null; try{ if(E.capturePhoto) blob=await fxTO(E.capturePhoto(),12000); }catch(e){ blob=null; }
     if(blob){ try{ const b=await createImageBitmap(blob,{imageOrientation:'from-image'}); return {img:b, w:b.width, h:b.height, src:'foto'}; }catch(e){} }
-    return fxVideoAvg();
+    return fxTO(fxVideoAvg(),12000);
   }
   // gris de la foto en una rejilla w×h; T: rejilla (continua) → foto, afín [a,b,c,d,e,f]
   function fxRender(P,T,w,h){
@@ -1212,8 +1217,8 @@ function create(video, overlay){
         else await fxSleep(300); continue; }
       PM.pf=0;
       if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); if(!P) continue; }
-      while(PMG.busy) await fxSleep(15); PMG.busy=true;
-      let res=null; try{ res=fxCmp(PM.A,P,true,-1); }catch(e){ res=null; }   // (v32.6) foto a foto: un agujero nuevo es un disparo (no se parte por tamaño) finally{ PMG.busy=false; }
+      await pmgLock();
+      let res=null; try{ res=fxCmp(PM.A,P,true,-1); }catch(e){ res=null; } finally{ PMG.busy=false; }   // (v32.6) foto a foto: un agujero nuevo es un disparo (no se parte por tamaño) · (v9.6) el «finally» estaba dentro del comentario: tras la 1ª foto se bloqueaban todas las comparaciones
       PM.ms=Math.round(performance.now()-tp); PM.n++;
       if(!res){ elog('foto '+PM.n+': no se parece a la anterior (¿diana tapada o movida?)'); if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); elog('referencia nueva'); } } PM.tPrev=tp; continue; }
       if(res.holes.length || performance.now()-PM.lastLog>15000){ PM.lastLog=performance.now(); elog('foto '+PM.n+' ('+res.src+', '+(PM.ms/1000).toFixed(1).replace('.',',')+' s): '+res.holes.length+' agujero'+(res.holes.length===1?'':'s')+' nuevo'+(res.holes.length===1?'':'s')+(res.holes.length?' [cen '+res.holes.map(h=>h.cen).join(',')+']':'')+' · parecido '+res.ncc.toFixed(2)); }
@@ -1261,7 +1266,7 @@ function create(video, overlay){
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); P=await fxCapture(PM.vid); if(P&&P.src!=='foto'){ pmClose(P); P=null; } }
       else if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); }
       if(P) PM.capMs=Math.round(0.6*PM.capMs+0.4*(performance.now()-t0)); return P; };
-    const cmp=async(A,P,need)=>{ while(PMG.busy) await fxSleep(15); PMG.busy=true; try{ return fxCmp(A,P,true,need||0); }catch(e){ return null; } finally{ PMG.busy=false; } };
+    const cmp=async(A,P,need)=>{ await pmgLock(); try{ return fxCmp(A,P,true,need||0); }catch(e){ return null; } finally{ PMG.busy=false; } };
     PM.st=previa?'📸 Foto antes del verde…':'📸 Foto de la serie…'; const tp=performance.now();
     const P=await cap(); if(!P||!PM.on){ pmClose(P); if(!P) elog('⚠ '+(previa?'foto antes del verde':'foto de la serie')+': la cámara no la dio (lo revisa el análisis final)'); return; }
     const res=await cmp(PM.A,P,(!previa&&E.serNeed)?E.serNeed(tI):0); PM.ms=Math.round(performance.now()-tp); PM.n++;
@@ -2034,7 +2039,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v9.5', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v9.6', PCDATE='11-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2134,8 +2139,8 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // que go2rtc trae de su enlace de foto con la entrada «<puesto> foto» de go2rtc.yaml; si no hay, un fotograma del vídeo (necesita ffmpeg)
   async function g2rJpeg(src,ms){
     const base=$('#g2r').value.replace(/\/$/,''), ac=new AbortController(), tm=setTimeout(()=>ac.abort(),ms);
-    try{ const r=await fetch(base+'/api/frame.jpeg?src='+encodeURIComponent(src),{signal:ac.signal, cache:'no-store'}); clearTimeout(tm);
-      if(r.ok){ const b=await r.blob(); if(b.size>2000) return b; } }catch(e){ clearTimeout(tm); }
+    try{ const r=await fetch(base+'/api/frame.jpeg?src='+encodeURIComponent(src),{signal:ac.signal, cache:'no-store'});
+      if(r.ok){ const b=await r.blob(); clearTimeout(tm); if(b.size>2000) return b; } clearTimeout(tm); }catch(e){ clearTimeout(tm); }   // (v9.6) el plazo vale también para leer la foto entera
     return null;
   }
   async function capturePhoto(p){
