@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v35.7', APPDATE='11-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v35.8', APPDATE='15-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2886,8 +2886,10 @@
     const rev=S.phase==='review';
     S.shots.forEach((s,i)=>{ const p=normToScreen(s.rx,s.ry), last=i===S.shots.length-1;
       octx.beginPath(); octx.arc(p.x,p.y,dot,0,7);
-      octx.fillStyle=s.rec?'rgba(34,211,238,.95)':(last&&!rev)?'rgba(255,214,10,.95)':(s.drop?'rgba(140,140,140,.7)':'rgba(248,81,73,.9)'); octx.fill();
-      octx.strokeStyle='rgba(0,0,0,.85)'; octx.lineWidth=1.2; octx.stroke();
+      // (v35.8) relleno según la luz: verde fosforito = en verde (cuenta) · rojo = en rojo (no cuenta) · gris = descartado. El último, con aro blanco
+      octx.fillStyle=s.late?'rgba(255,30,30,.95)':s.drop?'rgba(140,140,140,.75)':'rgba(57,255,20,.95)'; octx.fill();
+      octx.strokeStyle='rgba(0,0,0,.9)'; octx.lineWidth=1.4/(Z.s||1); octx.stroke();
+      if(last&&!rev){ octx.beginPath(); octx.arc(p.x,p.y,dot+3/(Z.s||1),0,7); octx.strokeStyle='#fff'; octx.lineWidth=2.5/(Z.s||1); octx.stroke(); }
       if(rev&&(s.dud||s.rec)){ octx.save(); octx.setLineDash([4/Z.s,3/Z.s]); octx.strokeStyle=s.dud?'#ff9f1a':'#22d3ee'; octx.lineWidth=2.5/Z.s;
         octx.beginPath(); octx.arc(p.x,p.y,dot+5/Z.s,0,7); octx.stroke(); octx.restore(); }
       if(rev){ // en la revisión cada impacto lleva su número para elegirlo fácilmente
