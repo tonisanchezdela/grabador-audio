@@ -2882,7 +2882,7 @@
     // todos los impactos de la sesión, a su tamaño real (calibre) en la diana
     const c0=normToScreen(0,0), ex=normToScreen(1,0), ey=normToScreen(0,1);
     const Rs=(Math.hypot(ex.x-c0.x,ex.y-c0.y)+Math.hypot(ey.x-c0.x,ey.y-c0.y))/2;
-    const dot=Math.max(2.5, bulletR()*Rs);
+    const dot=Math.max(4, bulletR()*Rs);   // (v35.8) mínimo más grande: se ven bien
     const rev=S.phase==='review';
     S.shots.forEach((s,i)=>{ const p=normToScreen(s.rx,s.ry), last=i===S.shots.length-1;
       octx.beginPath(); octx.arc(p.x,p.y,dot,0,7);
