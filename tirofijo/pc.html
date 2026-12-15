@@ -482,7 +482,9 @@ const TARGETS={
 const MODALS={issf:{name:'ISSF',scoreRule:'edge',bestOf:0,shotLimit:0}, avancarga:{name:'Avancarga (.45 · 13 disparos, cuentan 10)',scoreRule:'center',bestOf:10,shotLimit:13,caliber:11.43}};
 const SAVE_KEYS=['target','rings','realmm','caliber','detectType','dianaMode','persp','center','edge','radiusPct','modal','scoreRule','bestOf','shotLimit',
   'thr','minpx','cooldown','holeSens','confirm','laserMax','roundMax','insideOnly','lightComp','backlit','countOut','askShot','dblK','fxOn','showRings','showDots','ringColor','ringW','minRing','gun'];
-const PMG={busy:false, t:0};   // (v2.6) modo foto: un análisis cada vez entre todos los puestos
+const PMG={busy:false, t:0, avg:0, act:new Set()};
+  // (v10.1) tirada libre: foto cada 2 s si el PC da abasto; con muchos puestos se espacia sola (las comparaciones van de una en una), 5 s como mucho
+  const pmGap=()=>Math.round(Math.min(5000, Math.max(2000, PMG.act.size*(PMG.avg||900)*1.3))/100)*100;   // (v2.6) modo foto: un análisis cada vez entre todos los puestos
 // (v9.6) turno con salvavidas: si alguien no lo suelta en 10 s, se le quita (nunca más una espera sin fin)
 async function pmgLock(){ while(PMG.busy && performance.now()-PMG.t<10000) await new Promise(r=>setTimeout(r,15)); PMG.busy=true; PMG.t=performance.now(); }
 const BASE_W=960;    // ancho del lienzo de trabajo (la altura sigue la proporción del vídeo)
@@ -1196,12 +1198,12 @@ function create(video, overlay){
   const PM={on:false, A:null, run:null, n:0, tPrev:0, fails:0, ms:0, st:'', pend:[], paused:false, vid:false, pf:0, tOk:0};
   const pmClose=o=>{ if(o&&o.img&&o.img.close) try{ o.img.close(); }catch(e){} };
   const elog=t=>{ try{ if(E.onLog) E.onLog(t); }catch(e){} };
-  function pmStart(){ FX.h1s=[]; FX.h1=0; PM.on=false; if(S.detectType!=='holes'||S.fxOn===false||!FX.A) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; }); }
+  function pmStart(){ FX.h1s=[]; FX.h1=0; PM.on=false; if(S.detectType!=='holes'||S.fxOn===false||!FX.A) return; PM.on=true; PM.run=pmLoop().catch(()=>{}).then(()=>{ PM.on=false; PMG.act.delete(PM); }); }
   // (v30.1) la tarjeta se mueve en su soporte: la posición actual sale de las fotos y los anillos y los impactos la siguen en pantalla
   function pmCurA(A){ const f=A.fix||{dx:0,dy:0}, F=A.F;
     return affMul(A.curA, affMul([1/F,0,0,0,1/F,0], affMul([1,0,-f.dx,0,1,-f.dy], affMul(A.Wc||AFF_I,[F,0,0,0,F,0])))); }
   function pmTrack(){ if(PM.A && HD.R===PM.A.R) HD.curA=pmCurA(PM.A); }
-  function pmStop(){ PM.on=false; const r=PM.run; PM.run=null; return r||Promise.resolve(); }
+  function pmStop(){ PM.on=false; PMG.act.delete(PM); const r=PM.run; PM.run=null; return r||Promise.resolve(); }
   async function pmLoop(){
     PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.paused=false; PM.st='📸 Modo foto'; PM.vid=false; PM.pf=0; PM.tOk=performance.now(); PM.lastLog=0;
     elog('modo foto en marcha · referencia '+FX.A.src+' '+FX.A.w+'×'+FX.A.h+(FX.A.fix?' · centro corregido '+FX.A.fix.mm+' mm':''));
@@ -1213,7 +1215,7 @@ function create(video, overlay){
       if(performance.now()-PM.tOk>8000+(E.photoGap?E.photoGap():0)){ PM.on=false; resetHoles(); elog('⚠ modo foto: 8 s sin poder comparar fotos → se detecta con el vídeo'); break; }
       if(PM.paused){ PM.paused=false; const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } PM.tPrev=PM.tLast=performance.now(); PM.pend=[]; continue; }   // tras la pausa: referencia nueva
       // (v3.9) cronómetro (verde siempre) o sesión suelta: una foto cada 5 s, comparada con la anterior
-      const gap=E.photoGap?E.photoGap():0; if(gap && performance.now()-(PM.tLast||0)<gap){ PM.st='📸 Foto cada '+gap/1000+' s'; await fxSleep(100); continue; }
+      PMG.act.add(PM); const gap=(E.photoGap&&E.photoGap())?pmGap():0; if(gap && performance.now()-(PM.tLast||0)<gap){ PM.st='📸 Foto cada '+String(gap/1000).replace('.',',')+' s'; await fxSleep(100); continue; }
       PM.tLast=performance.now();
       const tp=performance.now(); PM.st='📸 Foto '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s por foto':'');
       let P=await fxCapture(PM.vid); if(!PM.on||S.phase!=='running'||!E.armed){ pmClose(P); continue; }
@@ -1224,7 +1226,7 @@ function create(video, overlay){
       PM.pf=0;
       if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); if(!P) continue; }
       await pmgLock();
-      let res=null; try{ res=fxCmp(PM.A,P,true,-1); }catch(e){ res=null; } finally{ PMG.busy=false; }   // (v32.6) foto a foto: un agujero nuevo es un disparo (no se parte por tamaño) · (v9.6) el «finally» estaba dentro del comentario: tras la 1ª foto se bloqueaban todas las comparaciones
+      let res=null; const tc=performance.now(); try{ res=fxCmp(PM.A,P,true,-1); }catch(e){ res=null; } finally{ PMG.busy=false; const dc=performance.now()-tc; PMG.avg=PMG.avg?PMG.avg*0.8+dc*0.2:dc; }   // (v32.6) foto a foto: un agujero nuevo es un disparo (no se parte por tamaño) · (v9.6) el «finally» estaba dentro del comentario: tras la 1ª foto se bloqueaban todas las comparaciones
       PM.ms=Math.round(performance.now()-tp); PM.n++;
       if(!res){ elog('foto '+PM.n+': no se parece a la anterior (¿diana tapada o movida?)'); if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); elog('referencia nueva'); } } PM.tPrev=tp; continue; }
       if(res.holes.length || performance.now()-PM.lastLog>15000){ PM.lastLog=performance.now(); elog('foto '+PM.n+' ('+res.src+', '+(PM.ms/1000).toFixed(1).replace('.',',')+' s): '+res.holes.length+' agujero'+(res.holes.length===1?'':'s')+' nuevo'+(res.holes.length===1?'':'s')+(res.holes.length?' [cen '+res.holes.map(h=>h.cen).join(',')+']':'')+' · parecido '+res.ncc.toFixed(2)); }
@@ -2047,7 +2049,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v10.0', PCDATE='15-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v10.1', PCDATE='15-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
