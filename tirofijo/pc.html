@@ -262,7 +262,7 @@
   <span class="sp"></span>
   <button class="primary" id="progBtn" title="Programa de luces común a todos los puestos: modalidades y temporizador">🚦 Configuración competición</button>
   <button class="go" id="allArm" title="Empieza la tanda en los puestos de la competición con lo preparado en 🚦 Configuración competición. Si hay una tanda anterior, avisa, guarda los datos de cada tirador y limpia las dianas">▶ Iniciar tanda</button>
-  <button id="allStop" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>
+  <button id="allStop" style="display:none" title="Acaba la tirada en todos los puestos: luz roja, se deja de contar">⏹ Acabar todos</button>   <!-- (v9.8) sobra: hace lo mismo que ⏹ Terminar (barra de la tanda) -->
   <button id="allNew" style="display:none">⟲ Nueva tirada en todos</button>   <!-- (v6.8) sobra: ▶ Iniciar tanda ya empieza limpio -->
  <button id="govBtn" style="display:none" title="Elegir qué puestos quedan en «Cámara de galería»: su tablet solo muestra y todo se maneja desde aquí">🏟 Modo galería</button>
   <button id="rankBtn" title="Abrir la pantalla de clasificación para proyectar en la sala (se actualiza sola)">📺 Pantalla</button>
@@ -2039,7 +2039,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v9.7', PCDATE='14-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v9.8', PCDATE='15-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3359,7 +3359,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   // pone anillo 1 y calibre en todos los puestos con imagen y los deja confirmados
   function commonApply(v){ P.forEach(p=>{ if(p.inProg) return; p.m.setAroCal(v.aro,p.calOwn>0?p.calOwn:v.cal); preFill(p); p.preOk=true; p.el.classList.remove('needPre'); persist(p); paint(p); }); }
   // (v6.4) ▶ Iniciar tanda = empezar con lo preparado en 🚦 Configuración competición (si el panel está abierto, con lo que pone)
-  $('#allArm').onclick=async()=>{ $('#cfg').classList.add('hide'); if(GP.on){ say('Ya hay una tanda en marcha (⏹ Acabar todos para terminarla)',1); return; } $('#allP').classList.add('hide');
+  $('#allArm').onclick=async()=>{ $('#cfg').classList.add('hide'); if(GP.on){ say('Ya hay una tanda en marcha (⏹ Terminar para acabarla)',1); return; } $('#allP').classList.add('hide');
     if(evtCur().fin){ if(confirm('La competición «'+evtCur().name+'» está finalizada.\n\n¿Empezar una competición nueva?')) evtNew(); return; }
     if(prevTanda()){ if(!confirm('▶ Iniciar tanda nueva\n\nSe guardan los datos de cada tirador de la tanda anterior (informes, clasificación y registro de cada tirador) y se limpian todos los impactos de las dianas.\n\n¿Seguir?')) return;
       await cleanAll(true); }
@@ -3373,9 +3373,9 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
   $('#allCancel').onclick=()=>$('#allP').classList.add('hide');
   $('#allGo').onclick=()=>{
     const v=commonRead($('#allP')); if(v.err){ $('#allMsg').textContent='⚠ '+v.err; return; }
-    if(GP.on){ $('#allMsg').textContent='⚠ Ya hay una tirada en marcha: acábala antes (⏹ Acabar todos)'; return; }
+    if(GP.on){ $('#allMsg').textContent='⚠ Ya hay una tirada en marcha: acábala antes (⏹ Terminar)'; return; }
     const min=Math.max(0,+$('#allMin').value||0); LS('pc_allMin',String(min));
-    // apaga las sesiones sueltas que hubiera y empieza una competición multitirador: luz verde ya, roja al acabar el tiempo o con ⏹ Acabar todos
+    // apaga las sesiones sueltas que hubiera y empieza una competición multitirador: luz verde ya, roja al acabar el tiempo o con ⏹ Terminar
     P.forEach(p=>{ if(!p.inProg&&(p.m.armed||p.m.S.phase==='running')){ p.m.armed=false; askClose(p); } });
     commonApply(v);
     startProgram({mod:'', mode:min>0?'down':'up', downMin:min, lights:true, lead:0, maxShots:0});
