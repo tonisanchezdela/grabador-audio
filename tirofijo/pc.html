@@ -483,8 +483,8 @@ const MODALS={issf:{name:'ISSF',scoreRule:'edge',bestOf:0,shotLimit:0}, avancarg
 const SAVE_KEYS=['target','rings','realmm','caliber','detectType','dianaMode','persp','center','edge','radiusPct','modal','scoreRule','bestOf','shotLimit',
   'thr','minpx','cooldown','holeSens','confirm','laserMax','roundMax','insideOnly','lightComp','backlit','countOut','askShot','dblK','fxOn','showRings','showDots','ringColor','ringW','minRing','gun'];
 const PMG={busy:false, t:0, avg:0, act:new Set()};
-  // (v10.1) tirada libre: foto cada 2 s si el PC da abasto; con muchos puestos se espacia sola (las comparaciones van de una en una), 5 s como mucho
-  const pmGap=()=>Math.round(Math.min(5000, Math.max(2000, PMG.act.size*(PMG.avg||900)*1.3))/100)*100;   // (v2.6) modo foto: un análisis cada vez entre todos los puestos
+  // (v10.2) tirada libre: foto cada 5 s como mínimo; con muchos puestos se espacia sola si el PC no da abasto (las comparaciones van de una en una), 10 s como mucho
+  const pmGap=()=>Math.round(Math.min(10000, Math.max(5000, PMG.act.size*(PMG.avg||900)*1.3))/100)*100;   // (v2.6) modo foto: un análisis cada vez entre todos los puestos
 // (v9.6) turno con salvavidas: si alguien no lo suelta en 10 s, se le quita (nunca más una espera sin fin)
 async function pmgLock(){ while(PMG.busy && performance.now()-PMG.t<10000) await new Promise(r=>setTimeout(r,15)); PMG.busy=true; PMG.t=performance.now(); }
 const BASE_W=960;    // ancho del lienzo de trabajo (la altura sigue la proporción del vídeo)
@@ -2049,7 +2049,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v10.1', PCDATE='15-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v10.2', PCDATE='15-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
