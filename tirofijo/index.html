@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v35.8', APPDATE='15-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v35.9', APPDATE='24-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2591,6 +2591,8 @@
     // (v33.2) la foto final no se puede comparar bien (diana movida, luz o zoom distintos) y salen más «posibles» que disparos:
     // son cambios de la imagen, no impactos. Se quedan los detectados durante la tirada
     let noFx=false; if(!auto && live.length>=3 && FX.sug.length>Math.max(3,0.5*live.length)){ FX.sug=[]; noFx=true; }
+    // (v35.9) los sugeridos se ponen SIEMPRE como impactos buenos; si alguno no es un disparo, se quita después con ➖
+    let nsg=0; if(FX.sug.length){ nsg=FX.sug.length; FX.sug.splice(0).forEach(o=>S.shots.push(Object.assign(o,{sug:true}))); }
     renderStats(); try{ abInfo(); }catch(e){}
     const nDbl=new Set(use.filter(hh=>hh.h1k).map(hh=>hh.b)).size;
     if(auto) fxUI('🔬 Análisis final ('+res.size+'): puntuación según la foto'+(nDbl?' · '+nDbl+' agujero'+(nDbl>1?'s':'')+' más grande'+(nDbl>1?'s':'')+' de lo normal: puede llevar más impactos (círculo azul)':'')+' · '+(nr?nr+' recuperado'+(nr>1?'s':'')+' (azul)':'ninguno sin detectar')+(nl?' · '+nl+' con luz roja (aspa gris, no cuenta'+(nl>1?'n':'')+')':'')+(nd?' · '+nd+' dudoso'+(nd>1?'s':'')+' (naranja: compruébalo y bórralo con ➖ si no es un disparo)':'')+(FX.sug.length?' · '+FX.sug.length+' posible'+(FX.sug.length>1?'s':'')+' (círculo azul: «Añadir sugeridos» si lo es)':'')+'.');
@@ -2600,7 +2602,8 @@
       (res.ncc<0.9||res.sig>4?'La luz ha cambiado mucho entre las dos fotos: revísalos. ':'')+'Toca ➕ Impacto sobre uno para añadirlo o «Añadir sugeridos».');
     if(S.phase==='review'&&!S.revGate){ const m=FX.msg; try{ openAdjust('review'); }catch(e){} fxUI(m); }
     try{ liveSumUI(); }catch(e){}
-    return {nr,nd,sug:FX.sug.length};
+    if(nsg) fxUI((auto?FX.msg+' · ':'🔬 Análisis final ('+res.size+'): ')+nsg+' posible'+(nsg>1?'s':'')+' impacto'+(nsg>1?'s':'')+' sin detectar añadido'+(nsg>1?'s':'')+' como bueno'+(nsg>1?'s':'')+'. Si alguno no es un disparo, quítalo con ➖.');
+    return {nr:nr+nsg,nd,sug:0};
   }
   function fxUI(t){ FX.msg=t; const el=$('#fxInfo'); if(el){ el.textContent=t; el.style.display=t?'block':'none'; } }
   /* (v29.3) PRUEBA DE FOTOS: mide en este aparato cuánto tarda una foto a máxima calidad, si congela la imagen
