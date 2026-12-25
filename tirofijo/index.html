@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v36.1', APPDATE='24-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v36.2', APPDATE='25-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2440,7 +2440,8 @@
       for(let i=pts.length-1;i>=0;i--) if(oldHole(pts[i])||glint(pts[i])) pts.splice(i,1);
       const fx0=A.fix||{dx:0,dy:0}, holes=pts.map(o=>{ let u=affApply(Wm,o.x+0.5,o.y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); const q=toNorm(u.x-fx0.dx,u.y-fx0.dy); return {...o.c, q, k:1, pair:!!o.pair, h1k:!!o.h1k}; })
         .filter(c=>{ if(hd>=8 && relA(c)<0.1*ceA) return false;             // (v36.1) una mota no es un agujero
-          if(c.q.dRel<=1.0) return true; if(c.pair||c.ar>1.4||c.fill<0.6) return false;   // fuera de la diana, solo un agujero redondo y entero if(S.countOut===false||c.q.dRel>1.25) return false;
+          if(c.q.dRel<=1.0) return true; if(c.pair||c.ar>1.4||c.fill<0.6) return false;   // fuera de la diana, solo un agujero redondo y entero
+          if(S.countOut===false||c.q.dRel>1.25) return false;
           if(!(c.cenv>=2*HOLE_PK)||!(c.sharp<0.15)) return false;
           const rh=Math.max(2,hd/2); for(let k2=0;k2<16;k2++){ const a=k2/16*6.2832; for(const f of [2.2,3.2]){ const x=Math.round(c.cx+f*rh*Math.cos(a)), y=Math.round(c.cy+f*rh*Math.sin(a));
             if(x<0||y<0||x>=w||y>=h||ref[y*w+x]<0.7*paper) return false; } } return true; });
@@ -2493,7 +2494,10 @@
       PM.ms=Math.round(performance.now()-tp); PM.n++;
       if(!res){ if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); } } PM.tPrev=tp; continue; }   // diana girada o tapada: referencia nueva
       // (v36.1) foto hecha justo cuando la diana se mueve por el impacto: no se fía, se repite al momento
-      const gp=pmGap(); if(res.holes.length && PM.ncm>0 && res.ncc<PM.ncm-0.012 && !PM.mv){ PM.mv=true; PM.tOk=performance.now(); PM.tLast=performance.now()-Math.max(0,gp-1200); await fxSleep(gp?0:600); continue; }
+      const gp=pmGap(); if(res.holes.length && PM.ncm>0 && res.ncc<PM.ncm-0.012 && !PM.mv){ PM.mv=true; PM.tOk=performance.now(); PM.tLast=performance.now()-Math.max(0,gp-1200);
+        // (v36.2/PC v10.7) lo que ya se ve en lo negro queda pendiente de confirmar: la foto repetida lo confirma, sin esperar otra más
+        res.holes.forEach(hh=>{ if(hh.dz && hh.cen<2*HOLE_PK && !curS().some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2.5*bulletR(),0.06)*0.6) && !PM.pend.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2.5*bulletR(),0.06)*0.6)) PM.pend.push({rx:hh.rx, ry:hh.ry, t:(PM.tPrev+tp)/2, tp, u:hh.u, cen:hh.cen, ca:hh.ca, miss:0, hh}); });
+        await fxSleep(gp?0:600); continue; }
       PM.mv=false; PM.ncm=PM.ncm>0?0.7*PM.ncm+0.3*res.ncc:res.ncc;
       PM.fails=0; PM.tOk=performance.now();
       const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;        // el disparo fue entre las dos fotos
@@ -2521,6 +2525,8 @@
         if(big && tp-q.tp>=1000 && v>=0.5*q.cen && v>=Math.max(8,4*res.sig)){ reg(q.hh,q.t); continue; }
         if(++q.miss<=2 && big) keep.push(q); }
       PM.pend=keep; const hold=keep.some(o=>o.miss>0||tp-o.tp<3000);
+      // (v36.2/PC v10.7) hay un posible disparo sin confirmar: la foto siguiente se hace ya (1,2 s) y no al cabo de los 5 s
+      if(keep.length && gp) PM.tLast=Math.min(PM.tLast,performance.now()-Math.max(0,gp-1200));
       if(!hold){ PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; PM.pend=[]; pmTrack(); }
     }
   }
