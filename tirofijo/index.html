@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v36.2', APPDATE='25-12-26';   // versión visible para comprobar que se tiene la última
+  const APPVER='v36.3', APPDATE='25-12-26';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1363,7 +1363,7 @@
     else if(v.startsWith('M:')) modPick(v.slice(2));
     qTmUI(); try{ saveConfig(); }catch(err){} };
   function preSession(){
-    if(S.phase!=='ready') return;
+    if(S.phase!=='ready'||INICAL) return;
     QPRE=true; openQuick(); try{ qTmUI(); }catch(e){} $('#quickBar').classList.add('pre');
     $('#qClose').textContent='▶ Empezar sesión';
     qMsg('Antes de empezar: confirma el diámetro del anillo 1 (mídelo con regla) y el calibre. La distancia no importa.');
@@ -1377,7 +1377,19 @@
   }
   function closeQuick(){ if(!preApply()) return; const go=QPRE; QPRE=false;
     $('#quickBar').classList.remove('pre'); $('#qClose').textContent='✓ Hecho';
-    $('#quickBar').classList.remove('open'); $('#hud').style.display=''; if(typeof puestoSave==='function') puestoSave(); if(go) iniciarSesion(); }
+    $('#quickBar').classList.remove('open'); $('#hud').style.display=''; if(typeof puestoSave==='function') puestoSave(); if(go) iniCal(); }
+  // (v36.3) Toni: cada sesión empieza con la diana autocalibrada. Solo coloca los anillos: se conservan el tipo de diana, el anillo 1 y el calibre.
+  // Si no la encuentra, avisa y empieza con la calibración que hubiera
+  let INICAL=false;
+  async function iniCal(){ if(INICAL||S.phase!=='ready') return; INICAL=true; const pl=$('#pill'), ps=t=>{ pl.style.display='block'; pl.textContent=t; }; let m='';
+    try{ ps('🎯 Autocalibrando la diana…');
+      const r=await Promise.race([acBest().catch(e=>({ok:false,msg:e.message})), fxSleep(12000).then(()=>({ok:false,msg:'ha tardado demasiado'}))]);
+      if(S.phase!=='ready') return;
+      if(r&&r.ok){ if(TARGETS[S.target]) r.model=S.target; acApply(r,'cont',()=>{}); await fxSleep(700); m='🎯 Diana autocalibrada'; }
+      else m='⚠ No se pudo autocalibrar ('+((r&&r.msg)||'no se encuentra la diana')+'): revisa los anillos'; }
+    catch(e){ m='⚠ No se pudo autocalibrar: revisa los anillos'; }
+    finally{ INICAL=false; }
+    if(S.phase!=='ready') return; iniciarSesion(); ps(m); setTimeout(()=>{ if(pl.textContent===m) pl.style.display='none'; },m[0]==='⚠'?6000:2500); }
   function quickSens(dir){
     if(S.detectType==='holes'){ S.holeSens=Math.max(1,Math.min(8,S.holeSens+dir)); $('#holeSens').value=S.holeSens; $('#vSens').textContent=S.holeSens; }
     else { S.thr=Math.max(90,Math.min(250,S.thr-10*dir)); $('#thr').value=S.thr; $('#vThr').textContent=S.thr; }
@@ -2222,6 +2234,7 @@
     for(let i=0;i<80&&PM.on&&(PM.serOpen||PM.sb);i++) await fxSleep(100);      // la foto de la serie anterior, primero
     if(!vivo()) return {ok:false,msg:'cancelado'};
     PM.cal=true;
+    if(PM.on&&PM.ser){ try{ await redCheck(); }catch(e){} if(!vivo()){ PM.cal=false; return {ok:false,msg:'cancelado'}; } }   // (v36.3/PC v10.8) lo disparado en la PAUSA, antes de tomar la referencia nueva
     try{ const r=await acBest(); if(!vivo()) return {ok:false,msg:'cancelado'}; if(!r||!r.ok) return {ok:false,msg:(r&&r.msg)||'No se encuentra la diana.'};
       if(TARGETS[S.target]) r.model=S.target;                                   // en plena tirada solo cambia la posición, no el tipo de diana
       acApply(r,'cont',()=>{});
@@ -2542,8 +2555,26 @@
     if(T.mode==='alt'&&T.altOn==='A'&&!(T.cycles>0&&T.cyc>T.cycles)) return T.clock*1000-el;
     return null; }
   const finDelay=()=>PM.on&&PM.ser ? 2000+(PM.capMs||1500)+1500 : 1200;      // al acabar el programa: da tiempo a la foto de la última serie
+  /* (v36.3/PC v10.8) disparo con la luz roja o en la PAUSA: antes no se miraba la diana hasta la serie siguiente y, al pulsar CONTINUAR, el agujero
+     se quedaba en la foto de referencia sin marcar. Ahora se mira cada 5 s y justo antes de CONTINUAR; lo que aparece se marca ✕ (fuera de tiempo).
+     Exige verlo igual en dos fotos: alguien delante de la diana no cuenta. Si han cambiado la cartulina, no se marca nada. */
+  const redClear=hh=>!hh.pair && hh.ar<=1.6 && hh.fill>=0.55 && hh.sh<=0.15 && (hh.ca||0)>=0.25*Math.PI*bulletR()*bulletR() && (hh.cen>=2*HOLE_PK || (hh.dz && hh.cen>=20));
+  async function redCheck(){
+    if(!PM.on||!PM.A||newCard()) return 0;
+    const cmp=async P=>{ if(!P) return null; if((PM.A.src==='foto')!==(P.src==='foto')){ pmClose(P); if(PM.A.src==='foto') return null; P=await fxVideoAvg(); if(!P) return null; } await fxSleep(0); try{ return fxCmp(PM.A,P,true,-1); }catch(e){ return null; } };
+    const tp=performance.now(), isR=()=>S.phase==='running'&&lightState()==='red', r1=await cmp(await fxCapture(PM.vid)); if(!r1||r1.ncc<0.9||!PM.on||!isR()) return 0;
+    const dS=(o,q)=>Math.hypot(o.rx-q.rx,o.ry-q.ry), tol=Math.max(2.5*bulletR(),0.06)*0.6, tolW=Math.max(2.5*bulletR(),0.06,FX.h1>0?2.2*Math.sqrt(FX.h1/Math.PI):0);
+    // un agujero viejo que desaparece (cartulina nueva o parche) también es un cambio, pero no es un disparo: antes era una mancha oscura y ahora se ha aclarado
+    const gone=hh=>{ const A=PM.A, r=Math.max(2,bulletR()*A.RR), I=affInv(r1.Wm), med=(g,x,y,a,b)=>{ const v=[]; for(let k=0;k<24;k++) for(const f of [a,b]){ const t=k/24*6.2832, X=Math.round(x+f*r*Math.cos(t)), Y=Math.round(y+f*r*Math.sin(t)); if(X>=0&&Y>=0&&X<A.w&&Y<A.h) v.push(g[Y*A.w+X]); } v.sort((p,q)=>p-q); return v.length?v[v.length>>1]:0; };
+      const c=affApply(I,hh.u.x,hh.u.y), a0=med(A.g,hh.u.x,hh.u.y,0,0.4); return med(A.g,hh.u.x,hh.u.y,2,2.6)-a0>=8 && med(r1.B,c.x,c.y,0,0.4)-a0>=8; };
+    const nw=r1.holes.filter(hh=>redClear(hh)&&!gone(hh)&&!curS().some(o=>dS(o,hh)<(hh.cen<2*HOLE_PK?tolW:Math.max(bulletR(),0.025)))); if(!nw.length||nw.length>6) return 0;
+    await fxSleep(1000); const r2=await cmp(await fxCapture(PM.vid)); if(!r2||r2.ncc<0.9||!PM.on||!isR()||newCard()) return 0;
+    const ok=nw.map(hh=>r2.holes.find(o=>redClear(o)&&dS(o,hh)<tol)).filter(Boolean); if(!ok.length) return 0;
+    for(const hh of ok){ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,tp); const o=S.shots[S.shots.length-1]; if(o) o.ph=1; diagLog('rojo'); }
+    PM.A=Object.assign({},PM.A,{g:r2.B, Wc:affMul(PM.A.Wc||AFF_I,r2.Wm)}); PM.tPrev=tp; pmTrack(); return ok.length;
+  }
   async function serLoop(){
-    let gOn=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false; PM.capMs=PM.capMs||1500;
+    let gOn=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false, tChk=performance.now(); PM.capMs=PM.capMs||1500;
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
     while(PM.on && act() && !PM.stopSer){
       const L=lightState(), now=performance.now();
@@ -2553,10 +2584,11 @@
       if(!done){
         // (v31.7) 0,8 s después del rojo: cómo está la diana en el vídeo. Lo que aparezca después se disparó en rojo
         if(!vrT && now-tR>=800 && now-tR<1700){ vrT=true; try{ vr=await fxStart(true,true); }catch(e){ vr=null; } continue; }
-        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; PM.serOpen=null; PM.sb=true; try{ await serShot((tG+tR)/2, false, tR, vr); } finally{ PM.sb=false; } vr=null; }
+        if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; PM.serOpen=null; PM.sb=true; try{ await serShot((tG+tR)/2, false, tR, vr); } finally{ PM.sb=false; } vr=null; tChk=performance.now(); }
         else { pmSt('🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'); await fxSleep(100); }
         continue; }
       if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(left>PM.capMs+300) await serShot(now, true); continue; }   // ~1 s antes del verde
+      if(S.phase==='running' && !PM.cal && !pre && now-tChk>=5000 && (left==null || left>2*PM.capMs+PM.capMs+3500)){ PM.sb=true; try{ await redCheck(); }catch(e){} finally{ PM.sb=false; } tChk=performance.now(); continue; }
       pmSt('🚦 Luz roja · esperando la serie'+(PM.n?' · '+S.shots.filter(s=>!s.late).length+' contados':'')); await fxSleep(150);
     }
   }
@@ -2586,7 +2618,7 @@
     const nw=hs.filter(hh=>{ const wk=hh.cen>0&&hh.cen<2*HOLE_PK;
       if(!curS().some(o=>dS(o,hh)<(wk?tolW:Math.max(1.0*bulletR(),0.025)))) return true;
       if(wk && ovOK(hh)){ hh.ov=true; return true; } return false; });
-    let ok=nw.filter(hh=>!(hh.cen>0&&hh.cen<2*HOLE_PK)), weak=previa?[]:nw.filter(hh=>hh.cen>0&&hh.cen<2*HOLE_PK), B=res.B, Wm=res.Wm;   // en la foto de antes del verde (rojo) los flojos no se apuntan
+    let ok=nw.filter(hh=>!(hh.cen>0&&hh.cen<2*HOLE_PK)), weak=nw.filter(hh=>hh.cen>0&&hh.cen<2*HOLE_PK&&(!previa||redClear(hh))), B=res.B, Wm=res.Wm;   // en la foto de antes del verde (rojo) los flojos no se apuntan
     // débiles (agujero oscuro sobre el negro): otra foto si da tiempo antes del verde. Un agujero de verdad no cambia de una
     // foto a la otra; lo que sí cambia (la hora que pinta la cámara, un reflejo) no es un disparo
     const left=redLeft();
@@ -2640,11 +2672,11 @@
     hs.forEach(hh=>{ if(r.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2*tol,0.05))) L.add(hh); });
     return L; }
   // (v32.2) aprende el tamaño de un agujero con los primeros impactos sueltos (redondos, lejos de otros) de la tirada
-  function h1Learn(hh){ if(!hh||hh.pair||!(hh.ca>0)||!(hh.ar<=1.3)||!(hh.fill>=0.7)||(hh.cen>0&&hh.cen<2*HOLE_PK)) return;
+  function h1Learn(hh){ if(!hh||hh.pair||!(hh.ca>0)||!(hh.ar<=1.3)||!(hh.fill>=0.7)||(hh.cen>0&&hh.cen<2*HOLE_PK&&!(hh.dz&&hh.cen>=20))) return;   // (v36.3/PC v10.8) también valen los del negro: si no, se aprendía de uno cortado por el borde y uno entero parecía varios
     const ce=Math.PI*Math.pow((S.caliber>0?S.caliber:9)/targetD(),2); if(hh.ca<0.25*ce||hh.ca>6*ce) return;   // tamaño razonable para el calibre
-    FX.h1s=FX.h1s||[]; if(FX.h1s.length>=3) return;
+    FX.h1s=FX.h1s||[]; if(FX.h1s.length>=5) return;
     if(curS().some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(4*bulletR(),0.08))) return;
-    FX.h1s.push(hh.ca); const a=FX.h1s.slice().sort((x,y)=>x-y); FX.h1=a.length>=3?a[1]:a[a.length-1]; }   // con 1 o 2 muestras, la mayor (menos dobles falsos)
+    FX.h1s.push(hh.ca); const a=FX.h1s.slice().sort((x,y)=>x-y); FX.h1=a.length>=4?a[a.length-2]:a[a.length-1]; }   // (v36.3/PC v10.8) hasta 5 muestras: la segunda mayor (con 3 o menos, la mayor). Los del papel blanco o el borde salen más pequeños y hacían pasar uno entero por dos
   // compara con los impactos en directo: añade los que faltan (recuperados) y marca dudosos los que no están
   function fxApply(res,forceAdd){
     // deshace un análisis anterior: posiciones del vídeo, sin recuperados ni dudosos
@@ -2972,10 +3004,14 @@
     const dot=Math.max(4, bulletR()*Rs);   // (v35.8) mínimo más grande: se ven bien
     const rev=S.phase==='review';
     S.shots.forEach((s,i)=>{ const p=normToScreen(s.rx,s.ry), last=i===S.shots.length-1;
+      // (v36.3/PC v10.8) fuera de tiempo: aspa roja del mismo tamaño que los puntos verdes
+      if(s.late){ const q=dot*0.58, X=()=>{ octx.beginPath(); octx.moveTo(p.x-q,p.y-q); octx.lineTo(p.x+q,p.y+q); octx.moveTo(p.x+q,p.y-q); octx.lineTo(p.x-q,p.y+q); octx.stroke(); };
+        octx.save(); octx.lineCap='round'; octx.strokeStyle='rgba(255,255,255,.95)'; octx.lineWidth=dot*0.62; X(); octx.strokeStyle='#ff1e1e'; octx.lineWidth=dot*0.4; X(); octx.restore(); }
+      else {
       octx.beginPath(); octx.arc(p.x,p.y,dot,0,7);
       // (v35.8) relleno según la luz: verde fosforito = en verde (cuenta) · rojo = en rojo (no cuenta) · gris = descartado. El último, con aro blanco
-      octx.fillStyle=s.late?'rgba(255,30,30,.95)':s.drop?'rgba(140,140,140,.75)':'rgba(57,255,20,.95)'; octx.fill();
-      octx.strokeStyle='rgba(0,0,0,.9)'; octx.lineWidth=1.4/(Z.s||1); octx.stroke();
+      octx.fillStyle=s.drop?'rgba(140,140,140,.75)':'rgba(57,255,20,.95)'; octx.fill();
+      octx.strokeStyle='rgba(0,0,0,.9)'; octx.lineWidth=1.4/(Z.s||1); octx.stroke(); }
       if(last&&!rev){ octx.beginPath(); octx.arc(p.x,p.y,dot+3/(Z.s||1),0,7); octx.strokeStyle='#fff'; octx.lineWidth=2.5/(Z.s||1); octx.stroke(); }
       if(rev&&(s.dud||s.rec)){ octx.save(); octx.setLineDash([4/Z.s,3/Z.s]); octx.strokeStyle=s.dud?'#ff9f1a':'#22d3ee'; octx.lineWidth=2.5/Z.s;
         octx.beginPath(); octx.arc(p.x,p.y,dot+5/Z.s,0,7); octx.stroke(); octx.restore(); }
@@ -3085,7 +3121,8 @@
     if(navigator.vibrate) navigator.vibrate(ring>0?60:[30,40,30]);
     compAfterShot();
   }
-  function flashScore(sc){ const f=$('#flash'); f.textContent=sc; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
+  function flashScore(sc){ if(sc==='✕') return;   // (v36.3) sin aspa grande: basta la marca en la diana
+    const f=$('#flash'); f.textContent=sc; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
 
   /* ---------- stats ---------- */
   // (v33.3) cuadro negro bajo la diana durante la tirada (en el sitio de los iconos, que siguen en MENÚ):
@@ -3143,8 +3180,8 @@
     if(sh) h+='<div class="ls-ser">'+sh+'</div>';
     box.innerHTML=h; }
   function renderStats(){
-    try{ liveSumUI(); }catch(e){}
-    markBest(); const n=S.shots.length, cs=counted(), dec=cs.reduce((a,s)=>a+s.dec,0), I=INTS();
+    markBest(); try{ liveSumUI(); }catch(e){}   // (v36.3) primero se descarta lo que no cuenta: el total sumaba un instante el disparo fuera de tiempo
+    const n=S.shots.length, cs=counted(), dec=cs.reduce((a,s)=>a+s.dec,0), I=INTS();
     // cabecera: total con décimas (en modalidades, en enteros) y nº de tiros (si se descartan, cuántos cuentan)
     $('#hdrTotal').textContent = n ? (I?String(cs.reduce((a,s)=>a+s.ring,0)):dec.toFixed(1).replace('.',','))+' · '+(cs.length<n?cs.length+'/':'')+n+(n===1?' tiro':' tiros') : '0';
   }
