@@ -1227,11 +1227,15 @@ function create(video, overlay){
       // (v31.7) agujero que YA estaba: en la foto de referencia ese sitio era liso y muy distinto del papel de alrededor (un agujero
       // antiguo, oscuro o con luz detrás). Si la diana se mueve o cambia la luz, su interior cambia, pero no es un disparo nuevo
       const bw0=sm.length?Math.max(20,sm[Math.floor(sm.length*0.9)]-sm[Math.floor(sm.length*0.1)]):100;
-      const oldHole=o=>{ const r1=Math.max(1.5,0.3*hd), ra=1.6*hd, rb=2.6*hd, D=[], N=[];
+      const oldHole=o=>{ const r1=Math.max(1.5,0.3*hd), ra=1.6*hd, rb=2.6*hd, D=[], N=[], SC=new Float32Array(16), SN=new Uint16Array(16); let db=0;
         for(let dy=-Math.ceil(rb);dy<=Math.ceil(rb);dy++)for(let dx=-Math.ceil(rb);dx<=Math.ceil(rb);dx++){ const d2=dx*dx+dy*dy, x=Math.round(o.x+dx), y=Math.round(o.y+dy);
-          if(x<0||y<0||x>=w||y>=h||!insD[y*w+x]) continue; if(d2<=r1*r1) D.push(ref[y*w+x]); else if(d2>=ra*ra&&d2<=rb*rb) N.push(ref[y*w+x]); }
+          if(x<0||y<0||x>=w||y>=h||!insD[y*w+x]) continue; const i=y*w+x;
+          if(d2<=r1*r1){ D.push(ref[i]); db+=GO.g[i]*ref[i]+GO.o[i]-B[i]; } else if(d2>=ra*ra&&d2<=rb*rb){ N.push(ref[i]); const a=Math.floor((Math.atan2(dy,dx)+Math.PI)/6.2832*16)&15; SC[a]+=ref[i]; SN[a]++; } }
         if(D.length<5||N.length<20) return false;
         const m=D.reduce((a,v)=>a+v,0)/D.length, sd=Math.sqrt(D.reduce((a,v)=>a+(v-m)*(v-m),0)/D.length); N.sort((p,q)=>p-q); const nm=N[N.length>>1];
+        // (v36.4/PC v10.9) el negro impreso junto a su borde también es un punto oscuro y liso con papel blanco al lado: los disparos que caían ahí se
+        // tiraban por «viejos». Un agujero viejo tiene otro tono por TODOS los lados; si no es así y el punto se ha oscurecido de golpe, es un disparo
+        if(m<nm && db/D.length>=Math.max(16,7*sig)){ let c=0,t=0; for(let k2=0;k2<16;k2++) if(SN[k2]>=3){ t++; if(SC[k2]/SN[k2]-m>0.3*bw0) c++; } if(t>=8 && c<0.8*t) return false; }
         return (sd<0.12*bw0 && Math.abs(m-nm)>0.35*bw0) || (sd<0.3*bw0 && Math.abs(m-nm)>0.6*bw0); };
       // (v31.7) brillo del plástico o de la luz sobre el papel blanco: más blanco que el papel (quemado), no es un agujero
       const glint=o=>{ if(BL) return false; const r1=Math.max(1.5,0.3*hd); let sb=0,sr=0,k=0;
@@ -2161,7 +2165,7 @@ window.TirofijoMotor={create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v10.8', PCDATE='25-12-26';    // versión visible: cambiar en cada versión
+  const PCVER='v10.9', PCDATE='27-12-26';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
