@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v36.5', APPDATE='01-01-27';   // versión visible para comprobar que se tiene la última
+  const APPVER='v36.6', APPDATE='02-01-27';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2242,6 +2242,8 @@
       const nueva=newCard(); let A=null;
       for(let k=0;k<2&&!A&&PM.on&&vivo();k++){ try{ A=await fxStart(true,PM.A&&PM.A.src!=='foto'); }catch(e){} if(A&&PM.A&&PM.A.src==='foto'&&A.src!=='foto'&&!k) A=null; }
       if(!vivo()) return {ok:false,msg:'cancelado'};
+      // (v36.6/PC v11.1) un disparo que cae MIENTRAS se autocalibra quedaba dentro de la referencia nueva sin que nadie lo viera: se mira otra vez contra la de antes
+      if(A&&PM.on&&PM.ser&&!nueva){ try{ await redCheck(); }catch(e){} if(!vivo()) return {ok:false,msg:'cancelado'}; }
       if(A&&PM.on){ PM.A=A; PM.pend=[]; PM.tPrev=PM.tLast=PM.tOk=performance.now(); pmTrack(); if(nueva){ S.shots.forEach(s=>{ s.pre=true; }); FX.A=A; } }
       return {ok:true, nueva:!!(A&&nueva), ref:!!A||!PM.on}; }
     finally{ if(CTC.id===id) PM.cal=false; } }
@@ -2427,10 +2429,10 @@
         while(tot<need){ const o=KS.filter(o=>o.k<((o.c.ar<=1.3&&o.c.fill>=0.7)?3:6) && o.dR<=1.0 && o.R>=1.25+0.9*(o.k-1)).sort((a,b)=>b.R/b.k-a.R/a.k)[0]; if(!o) break; o.k++; o.hk=true; tot++; } }
       // (v36.5/PC v11.0) REVISIÓN FINAL, varios agujeros juntos en una mancha: antes se repartía en k centros a ojo y alguno caía donde no hay agujero.
       // Ahora se parte de los impactos ya contados ahí y solo se añade otro donde quede sitio de agujero que ninguno de ellos explica
-      const fitBlob=c=>{ const r=Math.sqrt((sgF>0?Math.min(sgF,1.3*ceA):0.85*ceA)/Math.PI), rC=1.12*r, x0=Math.max(0,Math.floor(c.cx-c.bw-2)), x1=Math.min(w,Math.ceil(c.cx+c.bw+2)), y0=Math.max(0,Math.floor(c.cy-c.bh-2)), y1=Math.min(h,Math.ceil(c.cy+c.bh+2)), bw=x1-x0, bh=y1-y0;
+      const fitBlob=(c,solo)=>{ const r=Math.sqrt((sgF>0?Math.min(sgF,1.3*ceA):0.85*ceA)/Math.PI), rC=1.12*r, x0=Math.max(0,Math.floor(c.cx-c.bw-2)), x1=Math.min(w,Math.ceil(c.cx+c.bw+2)), y0=Math.max(0,Math.floor(c.cy-c.bh-2)), y1=Math.min(h,Math.ceil(c.cy+c.bh+2)), bw=x1-x0, bh=y1-y0;
         const hm=new Uint8Array(bw*bh), vB=[]; for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++) if(lab0[y*w+x]===c.id) vB.push(B[y*w+x]); if(!vB.length) return null; vB.sort((a,b)=>a-b); const HL=vB[Math.floor(vB.length*0.1)];
         for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ const i=y*w+x; if(lab0[i]!==c.id) continue; const pr=GO.g[i]*ref[i]+GO.o[i]; if(pr-HL>=12 && B[i]<=0.5*(pr+HL)) hm[(y-y0)*bw+x-x0]=1; else if(B[i]-(GO.g[i]*MM.mx[i]+GO.o[i])>=30) hm[(y-y0)*bw+x-x0]=2; }   // 1 agujero · 2 papel desgarrado que brilla (rellena, pero no prueba otro disparo)
-        const L=S.shots.filter(s=>!s.pre&&!s.rec&&!(s.manual&&s.dRel>1)).map(s=>s.lv?s.lv:s), best=L.map(()=>[1e9,0,0]);
+        const L=(solo?[]:S.shots).filter(s=>!s.pre&&!s.rec&&!(s.manual&&s.dRel>1)).map(s=>s.lv?s.lv:s), best=L.map(()=>[1e9,0,0]);
         for(let y=y0;y<y1;y+=2)for(let x=x0;x<x1;x+=2){ if(lab0[y*w+x]!==c.id) continue; const q=toQ(x,y); L.forEach((s,i)=>{ const d=Math.hypot(s.rx-q.rx,s.ry-q.ry); if(d<best[i][0]) best[i]=[d,x,y]; }); }
         const C=best.filter(b=>b[0]<0.6*bulletR()).map(b=>({x:b[1],y:b[2]})), R2=Math.ceil(rC), cover=(X,Y)=>{ for(let dy=-R2;dy<=R2;dy++)for(let dx=-R2;dx<=R2;dx++){ if(dx*dx+dy*dy>rC*rC) continue; const x=Math.round(X+dx)-x0, y=Math.round(Y+dy)-y0; if(x>=0&&y>=0&&x<bw&&y<bh&&hm[y*bw+x]) hm[y*bw+x]=2; } };
         // en un desgarro el centro medido en directo queda algo desplazado: para tapar, cada impacto se ajusta (hasta 0,35 radios) a la zona oscura; su posición no cambia
@@ -2444,7 +2446,7 @@
         fit.forEach(q=>cover(q.x,q.y)); const nL=C.length, Ri=Math.ceil(r), st=Math.max(1,Math.round(r/8));
         if(dk>0) for(let it=0;it<6;it++){ let bu=0,bd=0,bx=0,by=0,nn=0;
           for(let y=0;y<bh;y+=st)for(let x=0;x<bw;x+=st){ if(!hm[y*bw+x]) continue; let u=0,d=0,t=0; for(let dy=-Ri;dy<=Ri;dy+=2)for(let dx=-Ri;dx<=Ri;dx+=2){ if(dx*dx+dy*dy>r*r) continue; t++; const X=x+dx, Y=y+dy; if(X<0||Y<0||X>=bw||Y>=bh) continue; const v=hm[Y*bw+X]; if(v){ d++; if(v===1) u++; } }
-            if(d>=0.85*t && (u>bu||(u===bu&&d>bd))){ bu=u; bd=d; bx=x; by=y; nn=t; } }
+            if((d>=0.85*t || (d>=0.72*t && u>=0.68*t)) && (u>bu||(u===bu&&d>bd))){ bu=u; bd=d; bx=x; by=y; nn=t; } }
           if(!nn || bu<0.45*nn) break; cover(bx+x0,by+y0);
           const mal=C.slice(0,nL).filter(q=>!q.mv&&q.sup<0.65&&Math.hypot(q.x-bx-x0,q.y-by-y0)<3.5*r).sort((a,b)=>a.sup-b.sup)[0];
           if(mal){ mal.x=bx+x0; mal.y=by+y0; mal.mv=true; } else C.push({x:bx+x0,y:by+y0,extra:nL>0||it>0}); }   // el contado sobre el desgarro se recoloca en su agujero; si no, es otro disparo
@@ -2459,6 +2461,8 @@
             let X=bx+x0, Y=by+y0; for(let it=0;it<3;it++){ let a=0,b=0,n=0; for(const [x,y] of P) if((x-X)**2+(y-Y)**2<=1.44*r*r){ a+=x; b+=y; n++; } if(n){ X=a/n; Y=b/n; } } return {x:X,y:Y}; } }
         return chordC(c); };
       for(const {c,k,hk} of KS){
+        // (v36.6/PC v11.1) foto de la serie: una mancha con varios agujeros nuevos se reparte por su forma (dos juntos salían como tres, uno de ellos en el aire)
+        if(quiet && need>=0 && !BL && k>1){ const C=fitBlob(c,true); if(C&&C.length>=2){ C.forEach(q=>pts.push({c, x:q.x, y:q.y, k:C.length, pair:true, h1k:true, fit:true})); continue; } }
         if(!quiet && !BL && (inBlob(c)>=2 || (sgF>0 && relA(c)>=1.3*sgF) || k>1)){ const C=fitBlob(c); if(C){ if(C.length===1&&!(c.ar>1.3)){ const q=centro(c); pts.push({c,x:q.x,y:q.y,k:1}); } else C.forEach(q=>pts.push({c, x:q.x, y:q.y, k:C.length, pair:true, h1k:!!q.extra, fit:true, mv:!!q.mv})); continue; } }
         if(k===1){ const q=centro(c); pts.push({c, x:q.x, y:q.y, k:1}); continue; }
         const x0=Math.max(0,Math.floor(c.cx-c.bw)), x1=Math.min(w,Math.ceil(c.cx+c.bw)), y0=Math.max(0,Math.floor(c.cy-c.bh)), y1=Math.min(h,Math.ceil(c.cy+c.bh)), P=[];
@@ -2656,7 +2660,8 @@
     // disparo montado sobre él. Lo que sale casi encima y del tamaño de un agujero entero sigue siendo el mismo que ha cambiado de aspecto.
     const d1n=FX.h1>0?2*Math.sqrt(FX.h1/Math.PI):0, dS=(o,hh)=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry);
     const ovOK=hh=>{ if(previa||!(d1n>0)||!(hh.ca>0)||!curS().length) return false; const ra=hh.ca/FX.h1, dmin=Math.min(...curS().map(o=>dS(o,hh)));
-      return dmin>=0.45*d1n && dmin>=Math.max(1.0*bulletR(),0.025) && ra>=0.3 && ra<=0.95; };
+      return (dmin>=0.45*d1n && dmin>=Math.max(1.0*bulletR(),0.025) && ra>=0.3 && ra<=0.95)
+        || (dmin>=1.2*Math.max(bulletR(),0.025) && ra>0.95 && ra<=1.35); };   // (v36.6/PC v11.1) o un agujero entero claramente al lado (se perdía)
     const nw=hs.filter(hh=>{ const wk=hh.cen>0&&hh.cen<2*HOLE_PK;
       if(!curS().some(o=>dS(o,hh)<(wk?tolW:Math.max(1.0*bulletR(),0.025)))) return true;
       if(wk && ovOK(hh)){ hh.ov=true; return true; } return false; });
