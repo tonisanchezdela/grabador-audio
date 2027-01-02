@@ -1,5 +1,5 @@
 // Tirofijo: funciona sin conexión (la app y sus librerías quedan guardadas en el móvil)
-const CACHE='tirofijo-v37.0';
+const CACHE='tirofijo-v37.1';
 // Realizado por Antonio Sánchez de la Torre · made by Toyosoft
 const FILES=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png',
   './vendor/jspdf.umd.min.js','./vendor/html2canvas.min.js','./vendor/peerjs.min.js',
