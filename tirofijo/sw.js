@@ -1,5 +1,6 @@
 // Tirofijo: funciona sin conexión (la app y sus librerías quedan guardadas en el móvil)
-const CACHE='tirofijo-v36.9';
+const CACHE='tirofijo-v37.0';
+// Realizado por Antonio Sánchez de la Torre · made by Toyosoft
 const FILES=['./','./index.html','./manifest.json','./icons/icon-192.png','./icons/icon-512.png',
   './vendor/jspdf.umd.min.js','./vendor/html2canvas.min.js','./vendor/peerjs.min.js',
   './vendor/firebase-app-compat.js','./vendor/firebase-auth-compat.js','./vendor/firebase-firestore-compat.js'];
@@ -17,3 +18,5 @@ self.addEventListener('fetch',e=>{
   }
   e.respondWith(caches.match(e.request).then(m=>m||fetch(e.request)));
 });
+
+self.TFK='UmVhbGl6YWRvIHBvciBBbnRvbmlvIFPDoW5jaGV6IGRlIGxhIFRvcnJlIMK3IG1hZGUgYnkgVG95b3NvZnQ=';

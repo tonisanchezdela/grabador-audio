@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Tirofijo</title>
+<meta name="x-tf" content="=QnZvN3b59GVgknYgUGZh1GI3KMIlJncvRFIhxGIlRGI6VGaj5WoDPFIvlmbvRnbBBicvBHIvRWY6lGbhVmU">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#161b22">
 <link rel="icon" href="icons/icon-192.png">
@@ -180,8 +181,11 @@
   #bigLight.fade{animation:lightMove .7s ease-in 1.1s forwards;}
   @keyframes lightMove{to{top:64px; transform:translate(-50%,0); font-size:20px; padding:7px 16px; border-width:3px; opacity:.95;}}
   /* ocultar controles para ver la diana */
-  #stage.controls-hidden #hud:not(.ls-on), #stage.controls-hidden #pill{display:none !important;}
-  #stage.controls-hidden #hud.ls-on > :not(#liveSum):not(#contBar){display:none !important;}
+  #stage.controls-hidden #hud:not(.ls-on):not(.vf), #stage.controls-hidden #pill{display:none !important;}
+  #stage.controls-hidden #hud.vf:not(.ls-on) > :not(#vfBar):not(#rowReady){display:none !important;}
+  #stage.controls-hidden #hud.ls-on > :not(#liveSum):not(#contBar):not(#vfBar){display:none !important;}
+  #vfBar{background:#000; border:1px solid var(--line,#444); border-radius:10px; padding:7px 10px; margin-bottom:8px; font-size:14px} #vfBar .vfL{display:flex; align-items:center; gap:8px} #vfBar #vfSeek{flex:1; min-width:0; height:30px; margin:0; accent-color:var(--gold)} #vfSpd span{flex:1; opacity:.8}
+  #vfSpd button{min-width:50px; min-height:36px; border-radius:8px; border:1px solid #555; background:#1b1d16; color:#eee; font:inherit; font-weight:700} #vfSpd button.on{background:var(--gold); color:#111; border-color:var(--gold)} #vfNote{padding-top:5px; color:#ffd27a; font-size:13px}
   /* (v34.1) PAUSA entre series: pantalla roja y letrero */
   #btnVoz{font-size:18px; line-height:1; width:38px; height:34px; padding:0; border-radius:4px; border:1px solid var(--line); background:transparent; cursor:pointer; flex:0 0 auto;} #btnVoz.on{border-color:#3fb950; background:rgba(46,160,67,.3);} body.gov #btnVoz{display:none !important;}
   #holdTag{display:none; position:absolute; left:50%; top:74px; transform:translateX(-50%); z-index:7; pointer-events:none; white-space:nowrap; font:900 16px/1 system-ui; letter-spacing:1px; color:#fff; padding:6px 14px; border-radius:60px; border:2px solid #fff; background:rgba(190,20,20,.9);}
@@ -462,6 +466,7 @@
   .tfLogo.big{width:min(330px,78vw); height:auto; margin:12px auto 4px;}
   .tfLogo.hd{height:40px; width:auto; padding:0; box-shadow:none;}
   header h1:has(.tfLogo){letter-spacing:0; line-height:0;}
+  :root{--tfk:"5265616c697a61646f20706f7220416e746f6e696f2053c3a16e6368657a206465206c6120546f72726520c2b7206d61646520627920546f796f736f6674"}
 </style>
 </head>
 <body>
@@ -623,6 +628,11 @@
         <button class="btn" id="btnQuick" aria-label="Ajustes rápidos">⚡</button>
       </div>
       <div class="row" id="contBar" style="display:none; margin-bottom:8px"><button class="btn primary" id="btnCont" style="flex:1; font-size:18px; padding:10px 6px">▶ CONTINUAR</button></div>
+      <div id="vfBar" style="display:none">
+        <div class="vfL"><span id="vfNow">0:00</span><input type="range" id="vfSeek" min="0" max="2000" step="1" value="0" aria-label="Posición del vídeo"><span id="vfDur">–:––</span></div>
+        <div class="vfL" id="vfSpd"><span>Velocidad​‌‌​‌‌​‌​‌‌​​​​‌​‌‌​​‌​​​‌‌​​‌​‌​​‌​​​​​​‌‌​​​‌​​‌‌‌‌​​‌​​‌​​​​​​‌​‌​‌​​​‌‌​‌‌‌‌​‌‌‌‌​​‌​‌‌​‌‌‌‌​‌‌‌​​‌‌​‌‌​‌‌‌‌​‌‌​​‌‌​​‌‌‌​‌​​</span><button data-k="1">x1</button><button data-k="2">x2</button><button data-k="4">x4</button><button data-k="6">x6</button></div>
+        <div id="vfNote" style="display:none"></div>
+      </div>
       <div id="liveSum" style="display:none"></div>
       <div class="row" id="endBar" style="display:none; margin-bottom:10px">
         <button class="btn primary" id="btnRevGo" style="flex:1">🔍 Revisar disparos</button>
@@ -1012,7 +1022,16 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v36.9', APPDATE='02-01-27';   // versión visible para comprobar que se tiene la última
+  /* (v37.0) Toni: puntuar un vídeo a x2, x4 o x6. Toda la app lee la hora de aquí: con la cámara es la hora normal; con un vídeo acelerado corre con él, y se para
+     mientras se analiza una foto importante. Así el crono, las luces y las fotos caen en el mismo sitio del vídeo que a x1 */
+  const RT0=window.performance, VCK={k:1, h:0, r:RT0.now(), v:RT0.now(),
+    now(){ return this.v+(RT0.now()-this.r)*(this.h?0:this.k); },
+    mark(){ const r=RT0.now(); this.v+=(r-this.r)*(this.h?0:this.k); this.r=r; },
+    set(k){ if(k!==this.k){ this.mark(); this.k=k; } },
+    hold(){ this.mark(); this.h++; }, free(){ this.mark(); this.h=Math.max(0,this.h-1); },
+    jump(ms){ this.mark(); this.v+=ms; } };
+  const performance={now:()=>VCK.now(), real:()=>RT0.now()};
+  const APPVER='v37.0', APPDATE='02-01-27';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -1150,7 +1169,50 @@
   }
   /* (v29.7) PUNTUAR UN VÍDEO GRABADO: el vídeo hace de cámara. Se para en el primer fotograma para colocar la diana;
      con «Nueva sesión» se reproduce desde el principio (a velocidad real) y al acabar se cierra la tirada. */
-  const VF={on:false, url:null, name:''};
+  const VF={on:false, url:null, name:'', k:1, file:null, a:null, cps:[], seek:false, start:0};
+  const vfRun=()=>VF.on&&(S.phase==='running'||S.phase==='paused'||S.phase==='leadin');
+  const vfFast=()=>VF.on&&VF.k>1&&S.phase==='running'&&!video.paused&&!video.ended;
+  function vfClk(){ const k=vfFast()?VF.k:1; if(k!==VCK.k||!VF.a){ VCK.set(k); VF.a={ct:video.currentTime, v:performance.now()}; } }
+  ['play','pause','ended'].forEach(e=>video.addEventListener(e,()=>{ if(VF.on) vfClk(); }));
+  // el reloj sigue al vídeo: si el aparato no da para la velocidad pedida, el crono va al paso de la imagen
+  setInterval(()=>{ if(!VF.on) return; vfUI(); if(!vfFast()||VCK.h||VF.seek||!VF.a) return; const e=(video.currentTime-VF.a.ct)*1000-(performance.now()-VF.a.v);
+    if(e>1500) VCK.jump(e); else VCK.set(VF.k*Math.max(0.4,Math.min(1.6,1+e/1500))); },250);
+  // trabajo pesado con el vídeo acelerado: imagen y reloj quietos mientras dura
+  function vfHold(){ if(!vfFast()) return ()=>{}; VCK.hold(); video.pause(); let d=false; return ()=>{ if(d) return; d=true; VCK.free(); if(S.phase==='running'&&!video.ended&&VF.on){ video.play().catch(()=>{}); } vfClk(); }; }
+  function vfDelay(fn,ms){ const t0=performance.now(), id=setInterval(()=>{ if(performance.now()-t0>=ms){ clearInterval(id); fn(); } },30); }
+  function vfSpeed(k){ VF.k=S.detectType==='holes'?k:1; video.playbackRate=VF.k; try{ VCK.mark(); }catch(e){} if(vfFast()){ VCK.set(VF.k); VF.a={ct:video.currentTime, v:performance.now()}; } else VCK.set(1); vfUI(); }
+  const vfT=t=>{ t=Math.max(0,Math.floor(t||0)); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); };
+  function vfUI(){ const b=$('#vfBar'); if(!b) return; const on=VF.on&&(S.phase==='ready'||vfRun()); b.style.display=on?'block':'none'; $('#hud').classList.toggle('vf',on); if(!on) return;
+    const d=isFinite(video.duration)?video.duration:0, r=$('#vfSeek'); if(!VF.drag&&!VF.seek&&d) r.value=Math.round(video.currentTime/d*2000);
+    if(!VF.drag) $('#vfNow').textContent=vfT(video.currentTime); $('#vfDur').textContent=d?vfT(d):'–:––';
+    const fast=S.detectType==='holes'; $('#vfSpd').style.display=fast?'flex':'none'; if(!fast&&VF.k!==1) vfSpeed(1);
+    $('#vfSpd').querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.k===VF.k)); }
+  function vfMsg(t){ const e=$('#vfNote'); e.textContent=t; e.style.display='block'; clearTimeout(VF.nt); VF.nt=setTimeout(()=>{ e.style.display='none'; },4500); }
+  // punto seguro para volver: diana analizada hasta aquí y sin nada pendiente de confirmar
+  function vfCp(v,ct){ if(!VF.on) return; VF.cps.push({v, ct, clock:T.clock, tAt:T.tAt, nx:T.nx, mi:T.mi, alt:T.altOn, cyc:T.cyc, acc:T.beepAcc, cnt:(T.cnt||[]).slice()}); if(VF.cps.length>3000) VF.cps.splice(1,1); }
+  const vfStep=c=>!lightState()||((c.mi===T.mi)&&c.alt===T.altOn&&c.cyc===T.cyc);
+  const vfGo=t=>new Promise(ok=>{ let f=false; const end=()=>{ if(!f){ f=true; video.removeEventListener('seeked',end); ok(); } }; video.addEventListener('seeked',end); setTimeout(end,8000); try{ video.currentTime=t; }catch(e){ end(); } });
+  /* mover la barra con la tirada en marcha. Adelante: el crono avance lo mismo y los impactos que haya por medio se cuentan en la foto siguiente (con luces, sin pasarse
+     del cambio de luz). Atrás: se vuelve a la última foto analizada antes de ese punto, se quitan los impactos posteriores y se puntúa otra vez desde ahí */
+  async function vfSeekRun(target){ if(VF.seek) return; if(CONTB||S.phase==='leadin'){ vfMsg('Espera un momento y vuelve a moverla'); return; }
+    VF.seek=true; const calWas=PM.cal; PM.cal=true; let un=null, playing=false;
+    try{ const d=isFinite(video.duration)?video.duration:1e9; target=Math.max(0,Math.min(d-0.3,target));
+      for(let i=0;i<400&&PM.on&&(PM.sb||(PM.serOpen&&lightState()==='red'));i++) await realSleep(25);      // la foto de la serie o el repaso, primero
+      await realSleep(70); if(!vfRun()) return;
+      playing=!video.paused; VCK.hold(); un=()=>VCK.free(); video.pause(); const ct=video.currentTime;
+      if(target>=ct){ let t=target; const now=performance.now();
+        if(lightState()&&!holdOn()&&S.phase==='running'&&T.tAt&&T.clock>0){ const mx=ct+Math.max(0,(T.tAt+T.clock*1000-now)/1000-6); if(t>mx){ t=mx; vfMsg(lightState()==='green'?'🟢 Hasta el final del verde: el cambio de luz no se salta':'🔴 Hasta el final del rojo: el cambio de luz no se salta'); } }
+        if(t-ct<0.3) return; await vfGo(t); VCK.jump((video.currentTime-ct)*1000);
+        if(S.phase==='running'){ const sn=T.sound; T.sound=false; try{ for(let i=0;i<400&&T.tick&&S.phase==='running'&&performance.now()>=T.nx;i++) sessionTick(); } finally{ T.sound=sn; } }
+        if(t-ct>30&&t===target) vfMsg('⏩ Los impactos del tramo saltado se cuentan todos en una foto. Si hay varios juntos, mejor pasarlo a x6');
+        PM.tOk=performance.now(); PM.tLast=performance.now()-pmGap(); }
+      else { const L=VF.cps.filter(vfStep), c=L.filter(x=>x.ct<=target).pop()||L[0]; if(!c||c.ct>=ct-0.3){ vfMsg(lightState()?'⏪ Solo se puede volver dentro de la misma luz':'⏪ Aquí todavía no se puede volver atrás'); return; }
+        await vfGo(c.ct); VCK.jump(c.v-performance.now()); await realSleep(350);
+        const n0=S.shots.length; S.shots=S.shots.filter(x=>!(x.tp>c.v)); const q=n0-S.shots.length; if(CP.active) CP.active.removed+=q;
+        T.clock=c.clock; T.tAt=c.tAt; T.nx=c.nx; T.beepAcc=c.acc; T.cnt=c.cnt.slice(); VF.cps=VF.cps.filter(x=>x.v<=c.v);
+        if(PM.on){ let A=null; try{ A=await fxStart(true,true); }catch(e){} if(A){ PM.A=A; pmTrack(); } PM.pend=[]; PM.fails=0; PM.mv=false; PM.ncm=0; PM.tPrev=PM.tOk=performance.now(); PM.tLast=performance.now(); }
+        S.lastShot=0; renderStats(); updHud(); updCompBanner(); vfMsg('⏪ Se puntúa otra vez desde '+vfT(c.ct)+(q?' · '+q+' impacto'+(q>1?'s':'')+' por repetir':'')); }
+    } finally{ if(un) un(); PM.cal=calWas; VF.seek=false; if(playing&&S.phase==='running') video.play().catch(()=>{}); vfClk(); VF.a={ct:video.currentTime, v:performance.now()}; vfUI(); } }
   async function loadVideoFile(f){
     if(!f) return;
     // (v32.8) desde carpetas se puede elegir cualquier archivo: solo vídeos
@@ -1158,7 +1220,7 @@
     if(S.phase==='running'||S.phase==='paused'||S.phase==='leadin'){ if(!confirm('Hay una tirada en marcha. ¿Dejarla y cargar el vídeo?')) return; clearTick(); }
     try{ const so=video.srcObject; if(so&&so.getTracks) so.getTracks().forEach(t=>t.stop()); }catch(e){}
     video.srcObject=null; if(VF.url) URL.revokeObjectURL(VF.url);
-    VF.url=URL.createObjectURL(f); VF.on=true; VF.name=f.name;
+    VF.url=URL.createObjectURL(f); VF.on=true; VF.name=f.name; VF.file=f; VF.cps=[]; VF.a=null; VF.start=0;
     try{ VF.date=f.lastModified?new Date(f.lastModified).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''; }catch(e){ VF.date=''; }
     video.loop=false; video.muted=true; video.autoplay=false; video.src=VF.url;
     // (v34.0) vídeos grandes o grabados por la propia app (mp4 en trozos, sin duración en la cabecera): más tiempo para abrir,
@@ -1180,10 +1242,15 @@
     try{ resetHoles(); }catch(e){}
     const dur=isFinite(video.duration)?' ('+Math.floor(video.duration/60)+':'+String(Math.round(video.duration%60)).padStart(2,'0')+')':'';
     $('#pill').style.display='block';
-    $('#pill').innerHTML='🎞 Vídeo «'+f.name+'»'+dur+'. Coloca la diana (🎯 Autocalibrar) y pulsa <b>Nueva sesión</b>: se reproduce desde el principio y se puntúa como en directo.';
+    $('#pill').innerHTML='🎞 Vídeo «'+f.name+'»'+dur+'. Coloca la diana (🎯 Autocalibrar) y pulsa <b>Nueva sesión</b>. Con la barra eliges desde dónde empezar y, al lado, la velocidad.';
+    vfSpeed(VF.k); vfUI();
     if($('#vfState')){ $('#vfState').style.display='block'; $('#vfState').textContent='Cargado: '+f.name+dur+(VF.date?' · '+VF.date:''); }
   }
   document.querySelectorAll('.vfIn').forEach(inp=>inp.addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; loadVideoFile(f); }));
+  { const r=$('#vfSeek'), at=()=>(isFinite(video.duration)?video.duration:0)*r.value/2000;
+    r.addEventListener('input',()=>{ VF.drag=true; $('#vfNow').textContent=vfT(at()); if(S.phase==='ready'){ clearTimeout(VF.pt); VF.pt=setTimeout(()=>{ try{ video.currentTime=at(); }catch(e){} },80); } });
+    r.addEventListener('change',()=>{ clearTimeout(VF.pt); VF.drag=false; const t=at(); if(S.phase==='ready'){ try{ video.currentTime=t; }catch(e){} } else if(vfRun()) vfSeekRun(t); });
+    $('#vfSpd').querySelectorAll('button').forEach(b=>b.onclick=()=>vfSpeed(+b.dataset.k)); }
   async function start(){ // cámara local
     try{ const stream=await getCam(); video.srcObject=stream; await video.play(); beginSession(); }
     catch(e){ $('#pill').style.display='block'; $('#pill').innerHTML='No se pudo abrir la cámara.<br><small>'+e.message+'</small>'; }
@@ -2054,7 +2121,7 @@
      dudosos los detectados que no aparecen en la foto final. */
   const FX={A:null, busy:false, res:null, msg:'', sug:[]};
   const FX_RR=700;                 // radio del anillo 1 en la rejilla de alta resolución (px), como máximo
-  const fxSleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const realSleep=ms=>new Promise(r=>setTimeout(r,ms)), fxSleep=ms=>new Promise(r=>setTimeout(r,VCK.k>1&&!VCK.h?ms/VCK.k:ms));
   // media de varios fotogramas del vídeo (si la cámara no permite fotos): menos ruido que un solo fotograma
   async function fxVideoAvg(nf){
     const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return null;
@@ -2118,7 +2185,7 @@
   }
   function fxVidOnly(){ return !VF.on && !galIp() && (S.repRec||S.diagRec) && !!window.MediaRecorder; }
   async function fxCapture(vidOnly){
-    if(VF.on && !video.paused) return fxVideoFrame();          // vídeo grabado en marcha: el fotograma de ese momento
+    if(VF.on && (!video.paused||VCK.h)) return fxVideoFrame();          // vídeo grabado en marcha: el fotograma de ese momento
     if(galIp()){ const b=await galPhoto(); if(b){ try{ const bm=await createImageBitmap(b,{imageOrientation:'from-image'}); return {img:bm, w:bm.width, h:bm.height, src:'foto'}; }catch(e){} } }
     if(vidOnly||fxVidOnly()) return fxVideoAvg();
     let blob=null;
@@ -2139,6 +2206,7 @@
   const fxNcc=(a,b,m)=>{ let sa=0,sb=0,saa=0,sbb=0,sab=0,n=0; for(let i=0;i<a.length;i+=3){ if(!m[i]) continue; const x=a[i],y=b[i]; sa+=x; sb+=y; saa+=x*x; sbb+=y*y; sab+=x*y; n++; }
     if(n<50) return 0; const va=saa/n-(sa/n)**2, vb=sbb/n-(sb/n)**2; return va>1&&vb>1?(sab/n-(sa/n)*(sb/n))/Math.sqrt(va*vb):0; };
   // alinea B con A (la tarjeta se mueve o gira un poco): devuelve Wm con B(u) ≈ A(Wm·u). Primero a 1/4, luego fino
+  /* Realizado por Antonio Sánchez de la Torre · made by Toyosoft */
   function fxAlign(A,B,w,h,ins){
     let d0={dx:0,dy:0};
     if(w>400){ const k=4, w4=Math.floor(w/k), h4=Math.floor(h/k), a4=new Float32Array(w4*h4), b4=new Float32Array(w4*h4), m4=new Uint8Array(w4*h4);
@@ -2154,6 +2222,7 @@
   // foto girada 90° (la foto viene en otra orientación que el vídeo)
   function fxRot(P,dir){ const c=document.createElement('canvas'); c.width=P.h; c.height=P.w; const g=c.getContext('2d');
     g.translate(c.width/2,c.height/2); g.rotate(dir*Math.PI/2); g.drawImage(P.img,-P.w/2,-P.h/2); return {img:c, w:c.width, h:c.height, src:P.src}; }
+  const FXK='UmVhbGl6YWRvIHBvciBBbnRvbmlvIFPDoW5jaGV6IGRlIGxhIFRvcnJlIMK3IG1hZGUgYnkgVG95b3NvZnQ=';
   function fxLocalLight(A,B,w,h,r4){
     const n=w*h, g=new Float32Array(n), o=new Float32Array(n);
     if(!S.lightComp){ g.fill(1); return {g,o}; }
@@ -2240,7 +2309,7 @@
     if(!vivo()) return {ok:false,msg:'cancelado'};
     PM.cal=true;
     if(PM.on&&PM.ser){ try{ await redCheck(); }catch(e){} if(!vivo()){ PM.cal=false; return {ok:false,msg:'cancelado'}; } }   // (v36.3/PC v10.8) lo disparado en la PAUSA, antes de tomar la referencia nueva
-    try{ const r=await acBest(); if(!vivo()) return {ok:false,msg:'cancelado'}; if(!r||!r.ok) return {ok:false,msg:(r&&r.msg)||'No se encuentra la diana.'};
+    let un=vfHold(); try{ const r=await acBest(); if(!vivo()) return {ok:false,msg:'cancelado'}; if(!r||!r.ok) return {ok:false,msg:(r&&r.msg)||'No se encuentra la diana.'};
       if(TARGETS[S.target]) r.model=S.target;                                   // en plena tirada solo cambia la posición, no el tipo de diana
       acApply(r,'cont',()=>{});
       await fxSleep(900); if(!vivo()) return {ok:false,msg:'cancelado'}; roiNow();
@@ -2248,10 +2317,10 @@
       for(let k=0;k<2&&!A&&PM.on&&vivo();k++){ try{ A=await fxStart(true,PM.A&&PM.A.src!=='foto'); }catch(e){} if(A&&PM.A&&PM.A.src==='foto'&&A.src!=='foto'&&!k) A=null; }
       if(!vivo()) return {ok:false,msg:'cancelado'};
       // (v36.6/PC v11.1) un disparo que cae MIENTRAS se autocalibra quedaba dentro de la referencia nueva sin que nadie lo viera: se mira otra vez contra la de antes
-      if(A&&PM.on&&PM.ser&&!nueva){ try{ await redCheck(); }catch(e){} if(!vivo()) return {ok:false,msg:'cancelado'}; }
+      un(); if(A&&PM.on&&PM.ser&&!nueva){ try{ await redCheck(); }catch(e){} if(!vivo()) return {ok:false,msg:'cancelado'}; }
       if(A&&PM.on){ PM.A=A; PM.pend=[]; PM.tPrev=PM.tLast=PM.tOk=performance.now(); pmTrack(); if(nueva){ S.shots.forEach(s=>{ s.pre=true; }); FX.A=A; } }
       return {ok:true, nueva:!!(A&&nueva), ref:!!A||!PM.on}; }
-    finally{ if(CTC.id===id) PM.cal=false; } }
+    finally{ un(); if(CTC.id===id) PM.cal=false; } }
   function contCalStop(){ CTC.id++; PM.cal=false; }
   async function fxStart(keep,vidOnly){
     if(!keep){ FX.A=null; FX.res=null; FX.sug=[]; fxUI(''); }
@@ -2320,6 +2389,8 @@
     } finally { FX.busy=false; }
   }
   // (v30.0) compara una foto P con la referencia A (rejilla alta) y da los agujeros nuevos; res.B es la rejilla de P (sirve de siguiente referencia)
+  // con el vídeo acelerado, comparar sin que la imagen siga corriendo (en el cronómetro solo si el aparato no llega)
+  function cmpH(...a){ const un=vfHold(); try{ return fxCmp(...a); } finally{ un(); } }
   function fxCmp(A,P,quiet,need){   // need: disparos que debería tener esta comparación (serie con luces), 0 si no se sabe
     {
       if(A.rot) P=fxRot(P,A.rot);
@@ -2549,7 +2620,7 @@
       const tp=performance.now(); pmSt('📸 '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s/foto':''));
       // (v30.8) red de seguridad: si en 8 s no sale ninguna comparación, se vuelve a detectar con el vídeo en directo
       if(performance.now()-PM.tOk>8000+pmGap()){ if(fin) return; PM.on=false; resetHoles(); const pl=$('#pill'); pl.style.display='block'; pl.textContent='📸 Las fotos no responden: sigo detectando con el vídeo.'; setTimeout(()=>{ pl.style.display='none'; },5000); break; }
-      let P=await fxCapture(PM.vid); if(!PM.on||PM.cal||S.phase!=='running'||(fin&&fin())){ pmClose(P); continue; }
+      let P=await fxCapture(PM.vid); const ctP=video.currentTime; if(!PM.on||PM.cal||S.phase!=='running'||(fin&&fin())){ pmClose(P); continue; }
       if(!P){ await fxSleep(300); continue; }
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P);                                     // la cámara no dio foto
         if(fin&&PM.pf>=1){ PM.pf=0; return; }
@@ -2558,7 +2629,7 @@
       PM.pf=0;
       if(PM.A.src!=='foto'&&P.src==='foto'){ pmClose(P); P=await fxVideoAvg(); if(!P) continue; }
       await fxSleep(0);
-      let res=null; try{ res=fxCmp(PM.A,P,true,-1); }catch(e){ res=null; }   // (v32.6) foto a foto: un agujero nuevo es un disparo (no se parte por tamaño)
+      let res=null; { const nd=(PM.cr||900)*VCK.k, gl=fin?greenLeft():null, un=nd>4000||(gl!=null&&gl<nd+3000)?vfHold():()=>{}, r0=RT0.now(); try{ res=fxCmp(PM.A,P,true,-1); }catch(e){ res=null; } finally{ un(); PM.cr=RT0.now()-r0; } }   // (v32.6) foto a foto: un agujero nuevo es un disparo (no se parte por tamaño)
       PM.ms=Math.round(performance.now()-tp); PM.n++;
       if(!res){ if(++PM.fails>=3){ const A=await fxStart(true); if(A){ PM.A=A; PM.fails=0; pmTrack(); } } PM.tPrev=tp; continue; }   // diana girada o tapada: referencia nueva
       // (v36.1) foto hecha justo cuando la diana se mueve por el impacto: no se fía, se repite al momento (hasta 3 veces si sigue moviéndose)
@@ -2596,7 +2667,7 @@
       PM.pend=keep; const hold=keep.some(o=>o.miss>0||tp-o.tp<3000);
       // (v36.2/PC v10.7) hay un posible disparo sin confirmar: la foto siguiente se hace ya (1,2 s) y no al cabo de los 5 s
       if(keep.length && gp) PM.tLast=Math.min(PM.tLast,performance.now()-Math.max(0,gp-1200));
-      if(!hold){ PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; PM.pend=[]; pmTrack(); }
+      if(!hold){ PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; PM.pend=[]; pmTrack(); if(VF.on) vfCp(tp,ctP); }
     }
   }
   /* (v31.7) CONTEO POR SERIES (con luces): mientras la luz está verde no se hacen fotos (la imagen va fluida y la diana se mueve
@@ -2623,7 +2694,7 @@
     return (dm>=Math.max(b,0.9*Math.sqrt(h1a/Math.PI)) && ra>=0.3 && ra<=0.95) || (dm>=1.2*b && ra>0.95 && ra<=1.35); };
   async function redCheck(){
     if(!PM.on||!PM.A||newCard()) return 0;
-    const cmp=async P=>{ if(!P) return null; if((PM.A.src==='foto')!==(P.src==='foto')){ pmClose(P); if(PM.A.src==='foto') return null; P=await fxVideoAvg(); if(!P) return null; } await fxSleep(0); try{ return fxCmp(PM.A,P,true,-1); }catch(e){ return null; } };
+    const cmp=async P=>{ if(!P) return null; if((PM.A.src==='foto')!==(P.src==='foto')){ pmClose(P); if(PM.A.src==='foto') return null; P=await fxVideoAvg(); if(!P) return null; } await fxSleep(0); try{ return cmpH(PM.A,P,true,-1); }catch(e){ return null; } };
     const tp=performance.now(), isR=()=>S.phase==='running'&&lightState()==='red', r1=await cmp(await fxCapture(PM.vid)); if(!r1||r1.ncc<0.9||!PM.on||!isR()) return 0;
     const dS=(o,q)=>Math.hypot(o.rx-q.rx,o.ry-q.ry), tol=Math.max(2.5*bulletR(),0.06)*0.6, tolW=Math.max(2.5*bulletR(),0.06,FX.h1>0?2.2*Math.sqrt(FX.h1/Math.PI):0);
     // un agujero viejo que desaparece (cartulina nueva o parche) también es un cambio, pero no es un disparo: antes era una mancha oscura y ahora se ha aclarado
@@ -2658,7 +2729,8 @@
     let gOn=false, grun=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false, tChk=performance.now(); PM.capMs=PM.capMs||1500;
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
     while(PM.on && act() && !PM.stopSer){
-      const L=lightState(), now=performance.now();
+      if(VF.seek && !(PM.serOpen&&lightState()==='red')){ await realSleep(20); continue; }
+      const L=lightState(), now=performance.now(); if(now<tChk) tChk=now;
       if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.tG0=now; PM.Ag=null; PM.serOpen={tG}; }
         // (v36.7/PC v11.2) Toni: verde largo (30 s o más): también foto cada 5 s, y cada impacto sale en cuanto se detecta. Se para un poco antes del rojo; la
         // foto de la serie se sigue haciendo contra la de antes del verde y solo añade lo que falte
@@ -2670,12 +2742,12 @@
       const left=redLeft();
       if(!done){
         // (v31.7) 0,8 s después del rojo: cómo está la diana en el vídeo. Lo que aparezca después se disparó en rojo
-        if(!vrT && now-tR>=800 && now-tR<1700){ vrT=true; try{ vr=await fxStart(true,true); }catch(e){ vr=null; } continue; }
+        if(!vrT && now-tR>=800 && now-tR<1700){ vrT=true; const un=vfHold(); try{ vr=await fxStart(true,true); }catch(e){ vr=null; } finally{ un(); } continue; }
         if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; PM.serOpen=null; PM.sb=true; try{ await serShot((tG+tR)/2, false, tR, vr); } finally{ PM.sb=false; } vr=null; tChk=performance.now(); }
         else { pmSt('🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'); await fxSleep(100); }
         continue; }
-      if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; greenWatch(); if(left>PM.capMs+300) await serShot(now, true); continue; }   // ~1 s antes del verde
-      if(S.phase==='running' && !PM.cal && !pre && now-tChk>=5000 && (left==null || left>2*PM.capMs+PM.capMs+3500)){ PM.sb=true; try{ await redCheck(); }catch(e){} finally{ PM.sb=false; } tChk=performance.now(); continue; }
+      if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; greenWatch(); if(left>PM.capMs+300){ PM.sb=true; try{ await serShot(now, true); } finally{ PM.sb=false; } } continue; }   // ~1 s antes del verde
+      if(S.phase==='running' && !PM.cal && !pre && now-tChk>=5000 && (left==null || left>2*PM.capMs+PM.capMs+3500)){ PM.sb=true; const cv=now, cc=video.currentTime; try{ await redCheck(); if(VF.on&&lightState()==='red') vfCp(cv,cc); }catch(e){} finally{ PM.sb=false; } tChk=performance.now(); continue; }
       pmSt('🚦 Luz roja · esperando la serie'+(PM.n?' · '+S.shots.filter(s=>!s.late).length+' contados':'')); await fxSleep(150);
     }
   }
@@ -2689,7 +2761,7 @@
       if(P) PM.capMs=Math.round(0.6*PM.capMs+0.4*(performance.now()-t0)); return P; };
     pmSt(previa?'📸 Foto de referencia antes del verde…':'📸 Foto de la serie…'); const tp=performance.now();
     const P=await cap(); if(!P||!PM.on) { pmClose(P); return; }               // sin foto: lo recoge el análisis final
-    await fxSleep(0); let res=null; try{ res=fxCmp(PM.A,P,true,previa?-1:serNeed(tI)); }catch(e){ res=null; }
+    await fxSleep(0); let res=null; try{ res=cmpH(PM.A,P,true,previa?-1:serNeed(tI)); }catch(e){ res=null; }
     PM.ms=Math.round(performance.now()-tp); PM.n++;
     if(!res){ const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } return; }   // diana movida o tapada: se sigue desde aquí (el análisis final lo revisa)
     const hs=[]; res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
@@ -2712,7 +2784,7 @@
     const left=redLeft();
     if(weak.length && lightState()!=='green' && (left==null || left>PM.capMs+500)){
       await fxSleep(400); const P2=await cap(); let r2=null;
-      if(P2&&PM.on){ try{ r2=fxCmp(Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}),P2,true); }catch(e){} } else pmClose(P2);
+      if(P2&&PM.on){ try{ r2=cmpH(Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}),P2,true); }catch(e){} } else pmClose(P2);
       if(r2) weak=weak.filter(hh=>!r2.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<1.5*tol)); }
     if(!PM.on) return;
     // (v33.9) si salen más agujeros que disparos tiene la serie, los que sobran («de más») deben ser los menos claros: primero los más marcados
@@ -2724,7 +2796,7 @@
     // desde la última foto buena (la última del verde o la de antes), y el repaso en rojo lo encuentra entero
     PM.A=(!previa&&!ok.length&&!weak.length)?(PM.Ag||PM.A):Object.assign({},PM.A,{g:B, Wc:affMul(PM.A.Wc||AFF_I,Wm)}); PM.Ag=null; PM.tPrev=tp; pmTrack();
     const nOk=S.shots.filter(s=>!s.late).length;
-    if(!previa) setTimeout(()=>acCheck().catch(()=>{}),300);   // (v34.6)
+    if(!previa&&VCK.k<=1) setTimeout(()=>acCheck().catch(()=>{}),300);   // (v34.6)
     if(!previa){ const pl=$('#pill'); pl.style.display='block'; pl.textContent='🚦 Serie: '+ok.concat(weak).length+' impacto'+(ok.concat(weak).length===1?'':'s')+' · '+nOk+' contados en total'; setTimeout(()=>{ if(pl.textContent.startsWith('🚦')) pl.style.display='none'; },4000); }
   }
   /* (v34.6) comprobación de la diana tras la foto de la serie (en rojo o en PAUSA): un autocalibrado de prueba que NO se aplica.
@@ -2759,7 +2831,7 @@
   // (v31.7) de los agujeros de la serie, los que NO estaban en el vídeo 0,8 s después del rojo: disparados con la luz roja
   async function serLate(hs, vr, tol){ const L=new Set(); if(!vr||!hs.length) return L;
     let Pv=null; try{ Pv=await fxVideoAvg(); }catch(e){} if(!Pv) return L;
-    let r=null; try{ r=fxCmp(vr,Pv,true); }catch(e){ r=null; } if(!r) return L;
+    let r=null; try{ r=cmpH(vr,Pv,true); }catch(e){ r=null; } if(!r) return L;
     hs.forEach(hh=>{ if(r.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2*tol,0.05))) L.add(hh); });
     return L; }
   // (v32.2) aprende el tamaño de un agujero con los primeros impactos sueltos (redondos, lejos de otros) de la tirada
@@ -3581,7 +3653,7 @@
   function modNext(){
     T.mi++;
     if(T.mi>=T.ms.length){ beep(440,0.6,0.6); T.clock=0; clearTick(); updHud();
-      flashScore('✓'); setTimeout(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); return; }
+      flashScore('✓'); vfDelay(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); return; }
     const stp=T.ms[T.mi]; T.clock=stp.secs; if(!T.tAt||performance.now()-T.tAt>900) T.tAt=performance.now();
     if(stp.tg && modTg(stp.tg)!==S.target && TARGETS[modTg(stp.tg)]) S.target=modTg(stp.tg);      // cambia la diana de la fase (anillos dibujados)
     if(stp.c==='green') beep(880,0.4,0.6); else beep(440,0.45,0.6);        // verde: ¡fuego! · rojo: alto
@@ -3604,7 +3676,7 @@
   try{ VOZ.on=localStorage.getItem('tirofijo_voz')==='1'; }catch(e){}
   function vozSay(t){ const sy=window.speechSynthesis; if(!sy||!window.SpeechSynthesisUtterance) return false;
     try{ const u=new SpeechSynthesisUtterance(t), vs=sy.getVoices().filter(v=>/^es/i.test(v.lang)), v=vs.find(v=>/^es.ES/i.test(v.lang))||vs[0]; u.lang=v?v.lang:'es-ES'; if(v) u.voice=v; u.rate=1.1;
-      VOZ.q.push(u); if(VOZ.q.length>40) VOZ.q.shift(); sy.speak(u); return true; }catch(e){ return false; } }   // se guarda para que el navegador no la corte
+      if(VCK.k>1&&sy.pending) sy.cancel(); VOZ.q.push(u); if(VOZ.q.length>40) VOZ.q.shift(); sy.speak(u); return true; }catch(e){ return false; } }   // se guarda para que el navegador no la corte
   // número de disparo: dentro de su serie (o de la tirada si no hay series); los que no cuentan no llevan número
   const vozNum=s=>{ const i=S.shots.indexOf(s); return S.shots.filter((o,k)=>k<=i&&!o.late&&!o.drop&&(s.ser==null||o.ser===s.ser)).length; };
   const vozEns=s=>{ const i=S.shots.indexOf(s); return S.shots.filter((o,k)=>k<=i&&o.ens&&!o.over&&o.ser===s.ser).length; };
@@ -3630,9 +3702,13 @@
     if(!vozSay('Voz activada')){ const pl=$('#pill'), t='🗣 Este navegador no tiene voz'; pl.style.display='block'; pl.textContent=t; setTimeout(()=>{ if(pl.textContent===t) pl.style.display='none'; },4000); } }
   $('#swVoz').onclick=vozSet; $('#btnVoz').onclick=vozSet; vozUI();
   let CONTB=false;
+  // tabla de ajuste
+  const LKT=[79,65,74,94,80,58,38,42,58,124,19,5,3,88,62,232,249,251,245,203,198,144,228,125,100,162,176,178,132,146,207,146,152,36,103,115,57,116,72,92,71,89,99,136,230,120,50,7,9,17,91,224,240,176,195,241,220,195,192,213,167,188], lkt=()=>new TextDecoder().decode(Uint8Array.from(LKT,(c,i)=>c^((i*7+29)&255)));
+  { let n=0, t0=0; document.querySelectorAll('.tfLogo').forEach(e=>e.addEventListener('click',()=>{ const t=Date.now(); n=t-t0<700?n+1:1; t0=t; if(n>=7){ n=0; const d=document.createElement('div'); d.textContent=lkt();
+    d.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:99999;background:#111;color:#ffd27a;border:2px solid #d9a126;border-radius:12px;padding:18px 22px;font-size:18px;font-weight:700;text-align:center;max-width:86vw'; document.body.appendChild(d); setTimeout(()=>d.remove(),5000); } })); }
   function contNext(){ if(!holdOn()||CONTB) return; if(GOV||S.detectType!=='holes'){ contGo(); return; }
     CONTB=true; const b=$('#btnCont'), pl=$('#pill'); b.disabled=true; b.textContent='🎯 Autocalibrando…'; $('#holdTag').textContent='🎯 AUTOCALIBRANDO'; ACK.r=null; $('#acWarn').style.display='none';
-    Promise.race([contCal().catch(e=>({ok:false,msg:e.message})), fxSleep(15000).then(()=>({ok:false,msg:'ha tardado demasiado',tarde:true}))]).then(r=>{
+    Promise.race([contCal().catch(e=>({ok:false,msg:e.message})), realSleep(VF.on?30000:15000).then(()=>({ok:false,msg:'ha tardado demasiado',tarde:true}))]).then(r=>{
       if(r.tarde) contCalStop(); CONTB=false; b.disabled=false; b.textContent='▶ CONTINUAR'; $('#holdTag').textContent='PAUSA'; ACK.r=null; $('#acWarn').style.display='none'; ACK.last=performance.now();
       if(!holdOn()) return; if(!r.skip){ const t='🎯 '+(r.ok?(r.nueva?'Diana nueva: calibrada':'Diana autocalibrada'):'⚠ No se pudo autocalibrar ('+r.msg+'): sigue la calibración anterior');
         pl.style.display='block'; pl.textContent=t; setTimeout(()=>{ if(pl.textContent===t) pl.style.display='none'; },r.ok?3000:6000); }
@@ -3742,6 +3818,8 @@
   const repAll=()=>repTx('readonly',st=>st.getAll());
   function repStart(){
     RPL=null; RPL_LAST=null; $('#repBox').style.display='none';
+    if(VF.on&&VF.file&&S.repRec){ const o={state:'recording', start(){}, stop(){ setTimeout(()=>{ if(o.onstop) o.onstop(); },0); }};   // (v37.0) se guarda el propio vídeo: ni pesa al móvil ni sale acelerado
+      RPL={rec:o, chunks:[VF.file], vf:true, t0:performance.now(), d0:Date.now(), mt:VF.file.type||'video/mp4', lastMov:0, vw:video.videoWidth, vh:video.videoHeight}; return; }
     let src=video.srcObject; if(!src && VF.on && video.captureStream){ try{ src=video.captureStream(); }catch(e){ src=null; } }   // vídeo cargado: se graba lo que se reproduce
     if(!S.repRec || !src || !window.MediaRecorder) return;
     const types=['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
@@ -3757,7 +3835,7 @@
   function repMark(s, x, y, tI){
     if(!RPL) return; const now=performance.now();
     const imp = tI!=null ? tI : (RPL.lastMov && now-RPL.lastMov<6000) ? RPL.lastMov-250 : now-1500;
-    s.vt=Math.max(0,(imp-RPL.t0)/1000);
+    s.vt=RPL.vf?Math.max(0,video.currentTime-(now-imp)/1000):Math.max(0,(imp-RPL.t0)/1000);
     if(video.videoWidth){ const u=unmapCover(x,y); s.vx=u.x; s.vy=u.y; }
   }
   function repStop(cb){
@@ -3767,7 +3845,7 @@
       const blob=new Blob(R.chunks,{type:R.mt}), id='r'+R.d0;
       const shots=S.shots.map((s,i)=>({n:i+1, ring:s.ring, dec:s.dec, manual:!!s.manual,
         vt: s.vt!=null ? s.vt : Math.max(0,(s.t-R.d0)/1000-1.5), vx:s.vx, vy:s.vy}));
-      const item={id, date:R.d0, mt:R.mt, blob, dur:(performance.now()-R.t0)/1000, shots, name:($('#rName')&&$('#rName').value)||'', vw:R.vw, vh:R.vh};
+      const item={id, date:R.d0, mt:R.mt, blob, dur:R.vf&&isFinite(video.duration)?video.duration:(performance.now()-R.t0)/1000, shots, name:($('#rName')&&$('#rName').value)||'', vw:R.vw, vh:R.vh};
       try{
         await repTx('readwrite',st=>st.put(item));
         const all=(await repAll()).sort((a,b)=>b.date-a.date);
@@ -3940,13 +4018,13 @@
     const mt=types.find(t=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } })||'';
     try{
       const rec=new MediaRecorder(video.srcObject, mt?{mimeType:mt, videoBitsPerSecond:5000000}:{videoBitsPerSecond:5000000});
-      const D={rec, chunks:[], t0:performance.now(), ev:[], mt:rec.mimeType||mt||'video/webm'}; DIAG=D;
+      const D={rec, chunks:[], t0:performance.real(), ev:[], mt:rec.mimeType||mt||'video/webm'}; DIAG=D;
       rec.ondataavailable=e=>{ if(e.data&&e.data.size) D.chunks.push(e.data); };
       rec.start(1000); $('#recDot').style.display='block';
       DIAG.st=setInterval(()=>{ if(DIAG) DIAG.ev.push({t:diagT(), type:'st', st:HD.state, info:HD.info, sig:+(HD.sig||0).toFixed(1)}); },500);
     }catch(e){ DIAG=null; $('#pill').style.display='block'; $('#pill').textContent='No se pudo grabar: '+e.message; }
   }
-  const diagT=()=>DIAG?Math.round(performance.now()-DIAG.t0):0;
+  const diagT=()=>DIAG?Math.round(performance.real()-DIAG.t0):0;
   function diagLog(type, sh){
     if(!DIAG) return; const s=sh||S.shots[S.shots.length-1]; if(!s) return;
     DIAG.ev.push({t:diagT(), type, rx:+s.rx.toFixed(4), ry:+s.ry.toFixed(4), ring:s.ring, dec:s.dec});
@@ -3981,7 +4059,7 @@
   $('#swDiag').onclick=e=>{ S.diagRec=!S.diagRec; e.target.classList.toggle('on',S.diagRec); try{ localStorage.setItem('tirofijo_diag',S.diagRec?'1':'0'); }catch(err){} };
 
   function empezarTiro(){
-    if(VF.on){ try{ video.currentTime=0; }catch(e){} video.play().catch(()=>{}); }   // vídeo grabado: desde el principio
+    if(VF.on){ if(video.ended||(isFinite(video.duration)&&video.currentTime>video.duration-1)){ try{ video.currentTime=0; }catch(e){} } video.playbackRate=VF.k; video.play().catch(()=>{}); }   // vídeo grabado: desde donde está la barra
     diagStart(); repStart();
     S.phase='running'; T.beepAcc=0; HD.cands=[]; HD.recent=[]; LZ.active=false; // referencias limpias
     if(T.mode==='down') T.clock=T.downSecs;
@@ -3993,7 +4071,8 @@
     if(T.mode!=='mod') S.modInfo=null;
     $('#btnPause').textContent='⏸ Pausar'; $('#btnPause').classList.add('on');
     updHud(); clearTick(); modBtn();
-    T.nx=performance.now()+1000; T.tick=setInterval(sessionTick,200);
+    if(VF.on){ VF.cps=[]; VF.a=null; vfClk(); }
+    T.nx=performance.now()+1000; T.tick=setInterval(sessionTick,VF.on?30:200); if(VF.on){ T.tAt=performance.now(); vfCp(performance.now(),video.currentTime); }
   }
   /* (v31.7) el reloj va por la hora real: si el aparato está ocupado (fotos de la diana) y el aviso de cada segundo llega
      tarde, se recuperan los segundos que faltan; antes el reloj se quedaba atrás */
@@ -4014,7 +4093,7 @@
       T.clock--;
       if(T.clock<=5 && T.clock>0) beep(660,0.12,0.35);
       if(T.clock<=0){ beep(440,0.5,0.6); T.clock = T.loop ? T.downSecs : 0;
-        if(!T.loop){ clearTick(); if(CP.active&&CP.active.started){ updHud(); setTimeout(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); } else updHud(); } }
+        if(!T.loop){ clearTick(); if(CP.active&&CP.active.started){ updHud(); vfDelay(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); } else updHud(); } }
     } else if(T.mode==='alt'){
       if(T.altOn==='H'){ updHud(); return; }                    // PAUSA: espera a CONTINUAR
       T.clock--;
@@ -4024,7 +4103,7 @@
         if(T.altOn==='A'){ T.altOn='B'; T.clock=T.altB; beep(880,0.35,0.55); }          // rojo → verde: ¡fuego!
         else if(T.cycles>0 && T.cyc>=T.cycles){                                              // último ciclo terminado
           beep(440,0.5,0.6); T.clock=0; T.altOn='A'; clearTick(); updHud();
-          flashScore('✓'); setTimeout(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); return; }
+          flashScore('✓'); vfDelay(()=>{ if(S.phase==='running') finalizarSesion(); },finDelay()); return; }
         else if(T.lights){ T.altOn='H'; T.clock=0; beep(440,0.5,0.6); }                   // (v34.1) verde → PAUSA (con luces): espera al árbitro
         else { T.cyc++; T.altOn='A'; T.clock=T.altA; beep(520,0.35,0.55); }              // verde → rojo: siguiente ciclo
       }
@@ -4034,15 +4113,15 @@
     }
     updHud();
   }
-  function togglePausa(){
+  function togglePausa(){ if(VF.seek) return;
     setTimeout(modBtn,0);
     if(S.phase==='running'){ S.phase='paused'; $('#btnPause').textContent='▶ Reanudar'; $('#btnPause').classList.remove('on'); if(VF.on) video.pause(); }
     else if(S.phase==='paused'){ S.phase='running'; $('#btnPause').textContent='⏸ Pausar'; $('#btnPause').classList.add('on'); if(VF.on) video.play().catch(()=>{});
-      T.nx=performance.now()+1000; if(!T.tick) T.tick=setInterval(sessionTick,200); }
+      T.nx=performance.now()+1000; if(!T.tick) T.tick=setInterval(sessionTick,VF.on?30:200); }
     updHud();
   }
   let FIN_SER=false;
-  function finalizarSesion(){
+  function finalizarSesion(){ if(VF.seek){ setTimeout(finalizarSesion,100); return; }
     // (v32.1) se acaba con una serie a medias (vídeo cargado que termina, Finalizar en verde…): foto de esa serie antes de cerrar,
     // para que sus impactos cuenten en su serie (o como ensayo) igual que si hubiera llegado la luz roja
     if(PM.on && PM.ser && PM.serOpen && !FIN_SER && S.phase==='running'){ FIN_SER=true; clearTick(); if(VF.on) video.pause(); PM.stopSer=true;
@@ -5505,5 +5584,6 @@ function autoCalib(rgba, W, H, TARGETS, pref){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go();
 })();
 </script>
+<!-- made by Toyosoft · Realizado por Antonio Sánchez de la Torre -->
 </body>
 </html>

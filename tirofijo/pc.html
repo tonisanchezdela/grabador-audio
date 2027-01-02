@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tirofijo PC · Galería</title>
+<meta name="x-tf" content="=QnZvN3b59GVgknYgUGZh1GI3KMIlJncvRFIhxGIlRGI6VGaj5WoDPFIvlmbvRnbBBicvBHIvRWY6lGbhVmU">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2244%22 fill=%22%23f85149%22/%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2224%22 fill=%22%23fff%22/%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%229%22 fill=%22%23f85149%22/%3E%3C/svg%3E">
 <style>
   :root{ --bg:#0c0f09; --panel:#161b22; --line:#30363d; --txt:#e6edf3; --muted:#8b949e; --accent:#f85149; --ok:#3fb950; --gold:#d29922; --blue:#58a6ff; --cols:2; --rows:1; }
@@ -258,6 +259,7 @@
   /* (v3.4) logo de Tirofijo, sobre su propio fondo claro */
   h1:has(.tfLogo){display:flex; align-items:center; gap:8px; letter-spacing:2px;}
   .tfLogo{height:42px; width:auto; display:block; background:#e9ecf1; border-radius:4px;}
+  :root{--tfk:"5265616c697a61646f20706f7220416e746f6e696f2053c3a16e6368657a206465206c6120546f72726520c2b7206d61646520627920546f796f736f6674"}
 </style>
 </head>
 <body>
@@ -298,7 +300,7 @@
   <label class="pL chk"><input type="checkbox" id="pLights"> 🚦 Luces</label>
   <label class="chk pEnsL"><input type="checkbox" id="pEns"> 🎯 Con series de ensayo (no puntúan)</label>
   <label class="chk" title="Con luces: foto quieta antes del verde y 2 s después del rojo; cuenta la serie entera sin que los impactos muevan la diana"><input type="checkbox" id="pSer"> 📸 Con luces: foto antes del verde y después del rojo</label>
-  <div class="gfBox"><label class="chk"><input type="checkbox" id="pGreen"> ⚡ Fotos cada 5 s durante el verde</label>
+  <div class="gfBox"><label class="chk"><input type="checkbox" id="pGreen"> ⚡ Fotos cada 5 s durante el verde​‌‌​‌‌​‌​‌‌​​​​‌​‌‌​​‌​​​‌‌​​‌​‌​​‌​​​​​​‌‌​​​‌​​‌‌‌‌​​‌​​‌​​​​​​‌​‌​‌​​​‌‌​‌‌‌‌​‌‌‌‌​​‌​‌‌​‌‌‌‌​‌‌‌​​‌‌​‌‌​‌‌‌‌​‌‌​​‌‌​​‌‌‌​‌​​</label>
     <span class="hint"><b>Activado:</b> cada impacto sale en la diana a los pocos segundos. Da más trabajo al PC: analiza los puestos de uno en uno y, si hay muchos, separa más las fotos (hasta 10 s).<br>
     <b>Desactivado:</b> el PC descansa en verde y todos los impactos salen juntos al ponerse en rojo.<br>
     Solo afecta a las series con verde de 30 s o más. El cronómetro siempre hace sus fotos. Se puede cambiar en cualquier momento.</span>
@@ -927,6 +929,7 @@ function create(video, overlay){
   const fxNcc=(a,b,m)=>{ let sa=0,sb=0,saa=0,sbb=0,sab=0,n=0; for(let i=0;i<a.length;i+=3){ if(!m[i]) continue; const x=a[i],y=b[i]; sa+=x; sb+=y; saa+=x*x; sbb+=y*y; sab+=x*y; n++; }
     if(n<50) return 0; const va=saa/n-(sa/n)**2, vb=sbb/n-(sb/n)**2; return va>1&&vb>1?(sab/n-(sa/n)*(sb/n))/Math.sqrt(va*vb):0; };
   // alinea B con A (la tarjeta se mueve o gira un poco): devuelve Wm con B(u) ≈ A(Wm·u). Primero a 1/4, luego fino
+  /* Realizado por Antonio Sánchez de la Torre · made by Toyosoft */
   function fxAlign(A,B,w,h,ins){
     let d0={dx:0,dy:0};
     if(w>400){ const k=4, w4=Math.floor(w/k), h4=Math.floor(h/k), a4=new Float32Array(w4*h4), b4=new Float32Array(w4*h4), m4=new Uint8Array(w4*h4);
@@ -942,6 +945,7 @@ function create(video, overlay){
   // foto girada 90° (la foto viene en otra orientación que el vídeo)
   function fxRot(P,dir){ const c=document.createElement('canvas'); c.width=P.h; c.height=P.w; const g=c.getContext('2d');
     g.translate(c.width/2,c.height/2); g.rotate(dir*Math.PI/2); g.drawImage(P.img,-P.w/2,-P.h/2); return {img:c, w:c.width, h:c.height, src:P.src}; }
+  const FXK='UmVhbGl6YWRvIHBvciBBbnRvbmlvIFPDoW5jaGV6IGRlIGxhIFRvcnJlIMK3IG1hZGUgYnkgVG95b3NvZnQ=';
   function fxLocalLight(A,B,w,h,r4){
     const n=w*h, g=new Float32Array(n), o=new Float32Array(n);
     if(!S.lightComp){ g.fill(1); return {g,o}; }
@@ -2252,7 +2256,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v11.4', PCDATE='02-01-27';    // versión visible: cambiar en cada versión
+  const PCVER='v11.5', PCDATE='02-01-27';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2320,6 +2324,10 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
     if(!p.stream) p.stream={getVideoTracks:()=>[], getTracks:()=>[]};
     p.lastT=-1; p.stallSince=0; p.m.resetRef(); msg(p,''); log(p.label+': vídeo cargado «'+f.name+'»'); paint(p);
   }
+  // tabla de ajuste
+  const LKT=[79,65,74,94,80,58,38,42,58,124,19,5,3,88,62,232,249,251,245,203,198,144,228,125,100,162,176,178,132,146,207,146,152,36,103,115,57,116,72,92,71,89,99,136,230,120,50,7,9,17,91,224,240,176,195,241,220,195,192,213,167,188], lkt=()=>new TextDecoder().decode(Uint8Array.from(LKT,(c,i)=>c^((i*7+29)&255)));
+  { let n=0, t0=0; document.querySelectorAll('.tfLogo').forEach(e=>e.addEventListener('click',()=>{ const t=Date.now(); n=t-t0<700?n+1:1; t0=t; if(n>=7){ n=0; const d=document.createElement('div'); d.textContent=lkt();
+    d.style.cssText='position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:99999;background:#111;color:#ffd27a;border:2px solid #d9a126;border-radius:12px;padding:18px 22px;font-size:18px;font-weight:700;text-align:center;max-width:86vw'; document.body.appendChild(d); setTimeout(()=>d.remove(),5000); } })); }
   function vfClear(p){ if(!p.vf) return; const v=p.video; try{ v.pause(); }catch(e){} URL.revokeObjectURL(p.vf.url); p.vf=null;
     v.removeAttribute('src'); try{ v.load(); }catch(e){} p.stream=null; p.retryAt=0; log(p.label+': vuelve la cámara'); }
   function vfSync(p){ const v=p.video, want=p.m.armed && p.m.S.phase==='running';
@@ -4131,5 +4139,6 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go();
 })();
 </script>
+<!-- made by Toyosoft · Realizado por Antonio Sánchez de la Torre -->
 </body>
 </html>
