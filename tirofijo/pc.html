@@ -1360,7 +1360,7 @@ function create(video, overlay){
       PM.fails=0; PM.tOk=performance.now();
       const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;           // el disparo fue entre las dos fotos
       const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol;
-      const reg=(hh,t)=>{ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry); const nb=S.shots.length; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); if(fin&&S.shots.length>nb) S.shots[S.shots.length-1].gr=1; };
+      const reg=(hh,t)=>{ if(fin&&PM.A===PM.A0&&PM.vg&&earlyRed(hh,vFrame())){ t=PM.tG0-300; elog('🚦 disparo al final de la luz roja (no cuenta)'); } h1Learn(hh); const p=normToScreen(hh.rx,hh.ry); const nb=S.shots.length; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); if(fin&&S.shots.length>nb) S.shots[S.shots.length-1].gr=1; };
       const seen=[], hs=[], n0=S.shots.length;
       res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
       for(const hh of hs){
@@ -1413,17 +1413,36 @@ function create(video, overlay){
     for(const hh of ok){ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,{imp:tp, impL:tp, ph:1}); elog('🚦 disparo con luz roja (no cuenta)'); }
     PM.A=Object.assign({},PM.A,{g:r2.B, Wc:affMul(PM.A.Wc||AFF_I,r2.Wm)}); PM.tPrev=tp; pmTrack(); return ok.length;
   }
+  function vPos(){ const vw=video.videoWidth, vh=video.videoHeight, T=trackT(), a=mapCover(0,0), b=mapCover(1,1); return (x,y)=>{ let p=normToScreen(x,y); if(T) p=affApply(T,p.x,p.y); return [(p.x-a.x)/(b.x-a.x)*vw,(p.y-a.y)/(b.y-a.y)*vh]; }; }
+  /* (v36.9/PC v11.4) Toni: disparo en los últimos instantes del rojo, después de la foto de antes del verde. Se guardan dos imágenes del vídeo (al hacer esa foto y justo al
+     ponerse en verde) y, si sale un impacto nuevo, se mira solo su sitio: si en la del verde el agujero ya estaba, se disparó en rojo. Con cualquier duda, vale */
+  const vFrame=()=>{ const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return null; const c=document.createElement('canvas'); c.width=vw; c.height=vh;
+    try{ c.getContext('2d').drawImage(video,0,0,vw,vh); }catch(e){ return null; } return {c, pos:vPos()}; };
+  function vFree(){ for(const k of ['vp','vg']){ if(PM[k]) PM[k].c.width=0; PM[k]=null; } }
+  async function greenWatch(){                                            // vigila el cambio de luz; no para nada
+    const id=PM.gw=(PM.gw||0)+1; vFree(); PM.vp=vFrame(); if(!PM.vp) return; let tr=performance.now(); const t0=tr;
+    while(PM.on && PM.gw===id && performance.now()-t0<30000){ const L=(E.light?E.light():null), n=performance.now();
+      if(L==='red') tr=n; else if(L==='green'){ if(n-tr<=200) PM.vg=vFrame(); return; }      // si el aviso llega tarde, no sirve: se deja como estaba
+      await fxSleep(20); } }
+  function earlyRed(hh,now){ const a=PM.vp, b=PM.vg; if(!a||!b||!now) return false; try{
+    const p=now.pos(hh.rx,hh.ry), q=now.pos(hh.rx+Math.max(bulletR(),0.02),hh.ry), r=Math.max(2.5,Math.hypot(q[0]-p[0],q[1]-p[1])), m=Math.ceil(Math.max(4,0.8*r)), h=Math.ceil(3*r), n=2*(h+m)+1;
+    const pat=F=>{ const z=F===now?p:F.pos(hh.rx,hh.ry), d=F.c.getContext('2d').getImageData(Math.round(z[0])-h-m,Math.round(z[1])-h-m,n,n).data, g=new Float32Array(n*n); for(let i=0;i<g.length;i++) g[i]=0.3*d[4*i]+0.59*d[4*i+1]+0.11*d[4*i+2]; return g; };
+    const C=pat(now), ring=[], disc=[]; for(let y=-h;y<=h;y++) for(let x=-h;x<=h;x++){ const d=Math.hypot(x,y); if(d<=0.6*r) disc.push((y+h+m)*n+x+h+m); else if(d>=1.5*r&&d<=3*r) ring.push((y+h+m)*n+x+h+m); }
+    const med=v=>{ v.sort((i,j)=>i-j); return v[v.length>>1]; }, lev=(G,o)=>med(disc.map(i=>G[i+o]))-med(ring.map(i=>G[i+o]));
+    const at=G=>{ let bs=1e9, bo=0; for(let dy=-m;dy<=m;dy++) for(let dx=-m;dx<=m;dx++){ const o=dy*n+dx; let s=0,s2=0; for(const i of ring){ const e=G[i+o]-C[i]; s+=e; s2+=e*e; } const v=s2/ring.length-(s/ring.length)**2+0.02*(dx*dx+dy*dy); if(v<bs){ bs=v; bo=o; } } return lev(G,bo); };
+    const c0=lev(C,0), a0=at(pat(a)), b0=at(pat(b)), tot=a0-c0; PM.er=[Math.round(a0),Math.round(b0),Math.round(c0)];
+    return tot>=12 && (a0-b0)>=0.7*tot; }catch(e){ return false; } }
   async function serLoop(){
     let gOn=false, grun=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false, tChk=performance.now(); PM.capMs=Math.max(PM.capMs||0,2500); PM.serOK=true; elog('🚦 conteo por series: fotos con la diana quieta, antes del verde y después del rojo');   // (v10.3) 2,5 s de partida: la 1ª foto antes del verde no debe pillar el verde
     while(PM.on && S.phase==='running' && !PM.stopSer){
       const L=E.light?E.light():null, now=performance.now();
       if(!L){ PM.st='🚦 Sin luces'; await fxSleep(200); continue; }
-      if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.serOpen={tG}; PM.serOK=false; }
+      if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.tG0=now; PM.Ag=null; PM.serOpen={tG}; PM.serOK=false; }
         // (v36.7/PC v11.2) Toni: verde largo (30 s o más): también foto cada 5 s, y cada impacto sale en cuanto se detecta. Se para un poco antes del rojo; la
         // foto de la serie se sigue haciendo contra la de antes del verde y solo añade lo que falte
-        if(!grun && !(E.greenFoto&&!E.greenFoto())){ grun=true; const gl0=(E.greenLeft?E.greenLeft():null); if(gl0!=null && gl0>=28500 && PM.A && !PM.cal){ const A0=PM.A, tail=()=>{ const q=(E.greenLeft?E.greenLeft():null); return PM.stopSer||(E.greenFoto&&!E.greenFoto())||(E.light?E.light():null)!=='green'||q==null||q<2*PM.capMs+1500; };
+        if(!grun && !(E.greenFoto&&!E.greenFoto())){ grun=true; const gl0=(E.greenLeft?E.greenLeft():null); if(gl0!=null && gl0>=28500 && PM.A && !PM.cal){ const A0=PM.A0=PM.A, tail=()=>{ const q=(E.greenLeft?E.greenLeft():null); return PM.stopSer||(E.greenFoto&&!E.greenFoto())||(E.light?E.light():null)!=='green'||q==null||q<2*PM.capMs+1500; };
           S.shots.forEach(s=>{ delete s.gr; }); PM.green=true; PM.pend=[]; PM.ncm=0; PM.mv=false; PM.fails=0; PM.pf=0; PM.tPrev=PM.tLast=PM.tOk=performance.now();
-          try{ await pmRun(tail); }catch(e){} finally{ PM.green=false; PM.pend=[]; tG=Math.max(tG,PM.tPrev); PM.A=A0; pmTrack(); PMG.act.delete(PM); } continue; } }
+          try{ await pmRun(tail); }catch(e){} finally{ PM.green=false; PM.A0=null; PM.Ag=PM.A; PM.pend=[]; tG=Math.max(tG,PM.tPrev); PM.A=A0; pmTrack(); PMG.act.delete(PM); } continue; } }
         PM.st='🚦 Serie en marcha · se cuenta con la luz roja'; await fxSleep(100); continue; }
       if(gOn){ gOn=false; grun=false; tR=now; done=false; pre=false; vr=null; vrT=false; }
       const left=E.redLeft?E.redLeft():null;
@@ -1433,7 +1452,7 @@ function create(video, overlay){
         if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false, tR, vr); PM.serOpen=null; { const gf=!E.greenFoto||E.greenFoto(), d=pmgSer(tR,gf); elog('⏱ serie contada '+(d/1000).toFixed(1).replace('.',',')+' s después del rojo · fotos cada 5 s en verde: '+(gf?'sí':'no')); } vr=null; tChk=performance.now(); }   // (v10.3) «abierta» hasta acabar su foto
         else { PM.st='🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'; await fxSleep(100); }
         continue; }
-      if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(left>PM.capMs+300) await serShot(now, true); continue; }
+      if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; greenWatch(); if(left>PM.capMs+300) await serShot(now, true); continue; }
       if(!PM.cal && !pre && now-tChk>=Math.max(5000,pmGap()) && (left==null || left>2*PM.capMs+PM.capMs+3500)){ PM.sb=true; try{ await redCheck(); }catch(e){} finally{ PM.sb=false; } tChk=performance.now(); continue; }
       PM.st='🚦 Luz roja · esperando la serie'; await fxSleep(150);
     }
@@ -1472,8 +1491,11 @@ function create(video, overlay){
     if(vr && all.length){ let Pv=null; try{ Pv=await fxVideoAvg(); }catch(e){} const r=Pv?await cmp(vr,Pv):null;
       if(r) all.forEach(hh=>{ if(r.holes.some(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)<Math.max(2*tol,0.05))) late.add(hh); });
       if(late.size) elog('🚦 '+late.size+' disparo'+(late.size>1?'s':'')+' después de la luz roja (no cuenta'+(late.size>1?'n':'')+')'); }
-    for(const hh of all){ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry), t=late.has(hh)?tR+1200:tI; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); }
-    PM.A=Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.tPrev=tp; pmTrack(); if(!previa) PM.serOK=true;
+    const early=new Set(); if(!previa&&PM.vg&&all.length){ const F=vFrame(); all.forEach(hh=>{ if(earlyRed(hh,F)) early.add(hh); }); if(early.size) elog('🚦 '+early.size+' al final de la luz roja (no cuenta)'); } if(!previa) vFree();
+    for(const hh of all){ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry), t=early.has(hh)?PM.tG0-300:late.has(hh)?tR+1200:tI; registerShot(p.x,p.y,{imp:t, impL:t, ph:1}); }
+    // (v36.9/PC v11.4) sin nada nuevo en la foto de la serie, no pasa a ser la referencia: un disparo justo mientras se hacía sale a medias, no se ve y se quedaba dentro. Se sigue
+    // desde la última foto buena (la última del verde o la de antes), y el repaso en rojo lo encuentra entero
+    PM.A=(!previa&&!all.length)?(PM.Ag||PM.A):Object.assign({},PM.A,{g:res.B, Wc:affMul(PM.A.Wc||AFF_I,res.Wm)}); PM.Ag=null; PM.tPrev=tp; pmTrack(); if(!previa) PM.serOK=true;
     if(!previa && E.onSerie) setTimeout(()=>{ try{ E.onSerie(); }catch(e){} },300);   // (v5.6) comprobación de la diana
   }
   // (v32.2) aprende el tamaño de un agujero con los primeros impactos sueltos (redondos, lejos de otros) de la tirada
@@ -2230,7 +2252,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v11.3', PCDATE='02-01-27';    // versión visible: cambiar en cada versión
+  const PCVER='v11.4', PCDATE='02-01-27';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
