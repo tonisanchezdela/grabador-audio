@@ -105,6 +105,7 @@
   .modal h3{margin:2px 0 10px;}
   .repItem{display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-top:8px;}
   .repItem div{flex:1;} .repItem .hint{display:block;}
+  .tile .cardB{position:absolute; left:50%; bottom:42px; transform:translateX(-50%); z-index:6; font-weight:700; padding:8px 14px; background:rgba(0,0,0,.82); color:#ffd27a; border:2px solid #d9a126; white-space:nowrap}
   .vwrap{position:relative; background:#000; border-radius:12px; overflow:hidden; aspect-ratio:16/9; max-height:max(220px,calc(100vh - 360px)); margin:0 auto;}
   .vwrap video{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transform-origin:50% 50%; transition:transform .25s;}
   .vwrap .mk{position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px; border:2px solid var(--gold); border-radius:50%; pointer-events:none; display:none; box-shadow:0 0 0 2px rgba(0,0,0,.5);}
@@ -341,7 +342,7 @@
   <span class="hint" id="allMsg"></span>
 </div>
 <div id="hud"><span class="lt n" id="hLt">—</span><div><div id="hLbl"></div><div class="hint" id="hSub"></div></div><span class="clk" id="hClk">00:00</span>
-  <span class="sp"></span><button id="hCont" class="primary" style="display:none; font-size:1.25em; padding:8px 22px">▶ CONTINUAR</button><button id="hNext" title="Empezar ya la siguiente serie">⏭ Empezar ya</button><button id="hPause">⏸ Pausa</button><button class="primary" id="hStop">⏹ Terminar</button></div>
+  <span class="sp"></span><button id="hCard" style="display:none" title="Cambio de diana en todos los puestos que tiran">🎯 Cambio de diana (todos)</button><button id="hCont" class="primary" style="display:none; font-size:1.25em; padding:8px 22px">▶ CONTINUAR</button><button id="hNext" title="Empezar ya la siguiente serie">⏭ Empezar ya</button><button id="hPause">⏸ Pausa</button><button class="primary" id="hStop">⏹ Terminar</button></div>
 <div id="bigLight"></div>
 
 <div class="cfg" id="cfg">
@@ -385,7 +386,7 @@
   <div class="tile">
     <div class="th"><b class="pn"></b><span class="src"></span><input class="shooter" placeholder="Tirador"><span class="navP"><button data-a="prevP" title="Puesto anterior (RePág)">◀</button><select class="selP" title="Ir a otro puesto"></select><button data-a="nextP" title="Puesto siguiente (AvPág)">▶</button></span><span class="chip tab" style="display:none"></span><span class="chip st wait">…</span></div>
     <div class="stage"><video muted playsinline autoplay></video><canvas></canvas><div class="badge">PARADO</div><div class="flash"></div>
-      <div class="ask"><span class="askTxt"></span><div class="row"><button class="y" data-a="askAdd">➕ Marcar dónde fue</button><button data-a="askZero">0 · fuera</button><button data-a="askNo">✕ No</button></div></div><div class="msg"></div></div>
+      <div class="ask"><span class="askTxt"></span><div class="row"><button class="y" data-a="askAdd">➕ Marcar dónde fue</button><button data-a="askZero">0 · fuera</button><button data-a="askNo">✕ No</button></div></div><div class="msg"></div><button class="cardB" data-a="card" style="display:none" title="Solo en rojo: los impactos de la diana que quitas siguen en el total, la diana se limpia y la nueva se calibra">🎯 CAMBIO DE DIANA</button></div>
     <div class="tf">
       <div class="sc"><small>Último</small><b class="last">—</b></div>
       <div class="sc"><small>Total</small><b class="tot">0</b><span class="ntir">0 tiros</span></div>
@@ -1015,7 +1016,9 @@ function create(video, overlay){
     return q=>{ const A0=mapCover(0,0), B0=mapCover(1,1), x=(q.x-A0.x)/(B0.x-A0.x), y=(q.y-A0.y)/(B0.y-A0.y), d=M[6]*x+M[7]*y+M[8], rx=(M[0]*x+M[1]*y+M[2])/d, ry=(M[3]*x+M[4]*y+M[5])/d; return {rx,ry,dRel:Math.hypot(rx,ry)}; }; }
   const curS=()=>S.shots.filter(s=>!s.pre);        // impactos de la diana que hay puesta (s.pre: los de una diana anterior, ya retirada)
   // ¿han puesto una diana nueva? Se mira si los agujeros ya contados siguen ahí (hacen falta 2 o más para decidirlo)
-  function newCard(){ const L=curS().filter(s=>s.dRel<=1); if(L.length<2) return false; const vw=video.videoWidth, vh=video.videoHeight, a=mapCover(0,0), b=mapCover(1,1);
+  function newCard(){ const L=curS().filter(s=>s.dRel<=1); if(L.length<2) return false; const q=cardSeen(L); return q.n>=2 && q.hay<=q.n/3; }
+  const cardGone=L=>{ const q=cardSeen(L); return q.hay<=q.n/3; };
+  function cardSeen(L){ const vw=video.videoWidth, vh=video.videoHeight, a=mapCover(0,0), b=mapCover(1,1);
     const cv=document.createElement('canvas'); cv.width=vw; cv.height=vh; const g=cv.getContext('2d',{willReadFrequently:true}); g.drawImage(video,0,0,vw,vh);
     const px=(x,y)=>{ const q=normToScreen(x,y); return [(q.x-a.x)/(b.x-a.x)*vw,(q.y-a.y)/(b.y-a.y)*vh]; };
     const med=v=>{ v.sort((p,q)=>p-q); return v[v.length>>1]; }; let n=0, hay=0;
@@ -1023,26 +1026,47 @@ function create(video, overlay){
       if(x0<0||y0<0||x0+W>vw||y0+W>vh) continue; const d=g.getImageData(x0,y0,W,W).data, I=[], O=[];
       for(let y=0;y<W;y++)for(let x=0;x<W;x++){ const k=Math.hypot(x-R,y-R), i=(y*W+x)*4, l=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2]; if(k<=0.6*r) I.push(l); else if(k>=1.7*r&&k<=2.6*r) O.push(l); }
       if(!I.length||!O.length) continue; n++; if(Math.abs(med(I)-med(O))>=10) hay++; }
-    return n>=2 && hay<=n/3; }
+    return {n,hay}; }
+  // se retira la diana puesta: sus impactos dejan de dibujarse, pero siguen en el total. s.dn: número de diana
+  function cardOut(){ const L=curS(); if(!L.length) return 0; const k=1+Math.max(0,...S.shots.map(s=>s.dn||0)); L.forEach(s=>{ s.pre=true; s.dn=k; }); return L.length; }
+  /* (v11.6, de la app v37.1) Toni: 🎯 CAMBIO DE DIANA, en los rojos. Los impactos de la diana que se quita dejan de verse pero siguen en el total; la serie, el crono y las luces
+     no se tocan. Si la nueva ya está puesta, se calibra en el acto; si todavía se ven los agujeros de la vieja, se espera y se calibra sola. Otro toque: calibrar ya */
+  let NC=null, NCC=false, CARDB=false;
+  const cardL=()=>E.light?E.light():null, cardOK=()=>PM.on&&S.phase==='running'&&cardL()==='red', cardTell=(t,w)=>{ if(E.onCard) try{ E.onCard(t||'',!!w); }catch(e){} };
+  const cardState=()=>({ok:cardOK(), busy:CARDB||PM.cal, pend:!!NC});
+  async function cardRef(){ let A=null; try{ A=await fxStart(true,true); }catch(e){} if(A&&PM.on){ PM.A=A; FX.A=A; PM.pend=[]; PM.tPrev=PM.tLast=PM.tOk=performance.now(); pmTrack(); } NC=null; cardTell(); }
+  async function cardCal(){ CARDB=true; cardTell(); let r;
+    try{ r=await (E.cardCal?E.cardCal():contCal(true)); }catch(e){ r={ok:false,msg:e.message}; } finally{ CARDB=false; }
+    if(r.ok&&r.ref!==false){ NC=null; NCC=true; cardTell('🎯 Diana nueva lista. El total sigue sumando'); }
+    else if(NC){ NC.t=performance.now()+1500; cardTell(cardOK()?'⚠ Todavía no veo bien la diana nueva: lo sigo intentando':'',1); } else cardTell(); }
+  async function cardChange(){ if(CARDB||PM.cal||!cardOK()) return false; if(NC){ cardCal(); return true; }
+    CARDB=true; cardTell(); let go=false;
+    try{ for(let i=0;i<100&&PM.on&&(PM.serOpen||PM.sb);i++) await fxSleep(100);      // la foto de la serie o el repaso, primero
+      if(!cardOK()) return false; let L=curS().filter(s=>s.dRel<=1), gone=!L.length||cardGone(L);
+      if(!gone&&PM.ser&&!PM.cal){ PM.sb=true; try{ await redCheck(); }catch(e){} finally{ PM.sb=false; } L=curS().filter(s=>s.dRel<=1); if(!cardOK()) return false; }   // un último vistazo a la que se quita
+      const n=cardOut(); NC={L, t:performance.now()}; markBest(); elog('🎯 cambio de diana: '+n+' impactos de la anterior, guardados en el total');
+      const left=E.redLeft?E.redLeft():null; CARDB=false; if(gone&&(left==null||left>10000)){ go=true; cardCal(); return true; }
+      cardTell(gone?'🎯 Queda poco para el verde: sigue con la calibración que hay':'🎯 '+(n?n+' impacto'+(n>1?'s':'')+' guardado'+(n>1?'s':'')+'. ':'')+'Pon la diana nueva: se calibra sola al verla'); return true; }
+    finally{ if(!go){ CARDB=false; cardTell(); } } }
   const CTC={id:0};
   // devuelve {ok, msg, nueva}. Si se pasa de tiempo (stop) o no encuentra la diana, no toca nada
-  async function contCal(){ const id=++CTC.id, vivo=()=>CTC.id===id&&S.phase==='running';
+  async function contCal(card){ const id=++CTC.id, vivo=()=>CTC.id===id&&S.phase==='running'&&(!E.light||E.light()!=='green'), fz=()=>!!card||!!NC||(NCC&&!curS().length);
     if(S.detectType!=='holes'||!video.videoWidth) return {ok:true, skip:true};
     for(let i=0;i<80&&PM.on&&(PM.serOpen||PM.sb);i++) await fxSleep(100);      // la foto de la serie anterior, primero
     if(!vivo()) return {ok:false,msg:'cancelado'};
     PM.cal=true;
-    if(PM.on&&PM.ser){ try{ await redCheck(); }catch(e){} if(!vivo()){ PM.cal=false; return {ok:false,msg:'cancelado'}; } }   // (v36.3/PC v10.8) lo disparado en la PAUSA, antes de tomar la referencia nueva
+    if(PM.on&&PM.ser&&!fz()){ try{ await redCheck(); }catch(e){} if(!vivo()){ PM.cal=false; return {ok:false,msg:'cancelado'}; } }   // (v36.3/PC v10.8) lo disparado en la PAUSA, antes de tomar la referencia nueva
     try{ const r=await acBestM(); if(!vivo()) return {ok:false,msg:'cancelado'}; if(!r||!r.ok) return {ok:false,msg:(r&&r.msg)||'No se encuentra la diana.'};
       if(TARGETS[S.target]) r.model=S.target;                                   // en plena tirada solo cambia la posición, no el tipo de diana
       await runAutoCalib(r);
       await fxSleep(900); if(!vivo()) return {ok:false,msg:'cancelado'}; roiNow();
-      const nueva=newCard(); let A=null;
+      const nueva=fz()||newCard(); let A=null;
       for(let k=0;k<2&&!A&&PM.on&&vivo();k++){ try{ A=await fxStart(true,PM.A&&PM.A.src!=='foto'); }catch(e){} if(A&&PM.A&&PM.A.src==='foto'&&A.src!=='foto'&&!k) A=null; }
       if(!vivo()) return {ok:false,msg:'cancelado'};
       // (v36.6/PC v11.1) un disparo que cae MIENTRAS se autocalibra quedaba dentro de la referencia nueva sin que nadie lo viera: se mira otra vez contra la de antes
       if(A&&PM.on&&PM.ser&&!nueva){ try{ await redCheck(); }catch(e){} if(!vivo()) return {ok:false,msg:'cancelado'}; }
-      if(A&&PM.on){ PM.A=A; PM.pend=[]; PM.tPrev=PM.tLast=PM.tOk=performance.now(); pmTrack(); if(nueva){ S.shots.forEach(s=>{ s.pre=true; }); FX.A=A; } }
-      return {ok:true, nueva:!!(A&&nueva), ref:!!A||!PM.on}; }
+      if(A&&PM.on){ PM.A=A; PM.pend=[]; PM.tPrev=PM.tLast=PM.tOk=performance.now(); pmTrack(); if(nueva){ cardOut(); FX.A=A; if(NC&&(card||cardGone(NC.L))) NC=null; else if(NC) NC.t=performance.now(); } }
+      return {ok:true, vieja:!!NC, nueva:!!(A&&nueva), ref:!!A||!PM.on}; }
     finally{ if(CTC.id===id) PM.cal=false; } }
   function contCalStop(){ CTC.id++; PM.cal=false; }
   async function fxStart(keep,vidOnly){
@@ -1404,7 +1428,7 @@ function create(video, overlay){
   const redBeside=hh=>{ const c=curS(); if(!c.length||!(hh.ca>0)) return false; const h1a=FX.h1>0?FX.h1:Math.PI*bulletR()*bulletR(), ra=hh.ca/h1a, b=Math.max(bulletR(),0.025), dm=Math.min(...c.map(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)));
     return (dm>=Math.max(b,0.9*Math.sqrt(h1a/Math.PI)) && ra>=0.3 && ra<=0.95) || (dm>=1.2*b && ra>0.95 && ra<=1.35); };
   async function redCheck(){
-    if(!PM.on||!PM.A||newCard()) return 0;
+    if(!PM.on||!PM.A||NC||newCard()) return 0;
     const cmp=async P=>{ if(!P) return null; if((PM.A.src==='foto')!==(P.src==='foto')){ pmClose(P); if(PM.A.src==='foto') return null; P=await fxVideoAvg(); if(!P) return null; } await pmgLock(); try{ return fxCmp(PM.A,P,true,-1); }catch(e){ return null; } finally{ PMG.busy=false; } };
     const tp=performance.now(), isR=()=>S.phase==='running'&&!!E.light&&E.light()==='red', r1=await cmp(await fxCapture(PM.vid)); if(!r1||r1.ncc<0.9||!PM.on||!isR()) return 0;
     const dS=(o,q)=>Math.hypot(o.rx-q.rx,o.ry-q.ry), tol=Math.max(2.5*bulletR(),0.06)*0.6, tolW=Math.max(2.5*bulletR(),0.06,FX.h1>0?2.2*Math.sqrt(FX.h1/Math.PI):0);
@@ -1441,7 +1465,8 @@ function create(video, overlay){
     while(PM.on && S.phase==='running' && !PM.stopSer){
       const L=E.light?E.light():null, now=performance.now();
       if(!L){ PM.st='🚦 Sin luces'; await fxSleep(200); continue; }
-      if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.tG0=now; PM.Ag=null; PM.serOpen={tG}; PM.serOK=false; }
+      if(NC&&(L==='green'||pre)&&!PM.cal){ await cardRef(); continue; }     // llega el verde sin haberla podido calibrar: al menos, referencia nueva
+      if(L==='green'){ NCC=false; if(!gOn){ gOn=true; tG=now; PM.tG0=now; PM.Ag=null; PM.serOpen={tG}; PM.serOK=false; }
         // (v36.7/PC v11.2) Toni: verde largo (30 s o más): también foto cada 5 s, y cada impacto sale en cuanto se detecta. Se para un poco antes del rojo; la
         // foto de la serie se sigue haciendo contra la de antes del verde y solo añade lo que falte
         if(!grun && !(E.greenFoto&&!E.greenFoto())){ grun=true; const gl0=(E.greenLeft?E.greenLeft():null); if(gl0!=null && gl0>=28500 && PM.A && !PM.cal){ const A0=PM.A0=PM.A, tail=()=>{ const q=(E.greenLeft?E.greenLeft():null); return PM.stopSer||(E.greenFoto&&!E.greenFoto())||(E.light?E.light():null)!=='green'||q==null||q<2*PM.capMs+1500; };
@@ -1456,7 +1481,8 @@ function create(video, overlay){
         if(now-tR>=2000 || (left!=null && left<PM.capMs+400)){ done=true; await serShot((tG+tR)/2, false, tR, vr); PM.serOpen=null; { const gf=!E.greenFoto||E.greenFoto(), d=pmgSer(tR,gf); elog('⏱ serie contada '+(d/1000).toFixed(1).replace('.',',')+' s después del rojo · fotos cada 5 s en verde: '+(gf?'sí':'no')); } vr=null; tChk=performance.now(); }   // (v10.3) «abierta» hasta acabar su foto
         else { PM.st='🚦 Luz roja · foto de la serie en '+Math.max(1,Math.ceil((2000-(now-tR))/1000))+' s'; await fxSleep(100); }
         continue; }
-      if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; greenWatch(); if(left>PM.capMs+300) await serShot(now, true); continue; }
+      if(!pre && left!=null && left<=PM.capMs+1300){ pre=true; if(NC) continue; greenWatch(); if(left>PM.capMs+300) await serShot(now, true); continue; }
+      if(NC && !CARDB && !PM.cal && now-NC.t>=2000){ NC.t=now; if((left==null||left>10000)&&cardGone(NC.L)) cardCal(); await fxSleep(150); continue; }
       if(!PM.cal && !pre && now-tChk>=Math.max(5000,pmGap()) && (left==null || left>2*PM.capMs+PM.capMs+3500)){ PM.sb=true; try{ await redCheck(); }catch(e){} finally{ PM.sb=false; } tChk=performance.now(); continue; }
       PM.st='🚦 Luz roja · esperando la serie'; await fxSleep(150);
     }
@@ -1657,7 +1683,7 @@ function create(video, overlay){
         if(v>mx && ins[y*w+x]) mx=v; if(v>Tb && insD[y*w+x]) mask[y*w+x]=1; } }
     // manchas con tamaño y forma de impacto, que no estén donde ya se marcó uno
     // (los impactos ya registrados se ignoran: así un parche pegado encima o un agujero que se rasga no cuentan)
-    const near=0.9*hs.d/HD.RR, known=S.shots.map(s=>({rx:s.rx,ry:s.ry})).concat(HD.recent);
+    const near=0.9*hs.d/HD.RR, known=curS().map(s=>({rx:s.rx,ry:s.ry})).concat(HD.recent);
     const all=blobs(mask,w,h,HD.edge,DF,ins);
     // algo grande tapa la diana (mano o persona quieta delante): no se cuenta nada ni se toca la referencia.
     // Si sigue así más de 6 s, es un cambio permanente (p. ej. han movido la diana): nueva referencia
@@ -1774,7 +1800,7 @@ function create(video, overlay){
     const Rs=(Math.hypot(ex.x-c0.x,ex.y-c0.y)+Math.hypot(ey.x-c0.x,ey.y-c0.y))/2;
     const dot=Math.max(5/(Z.s||1), bulletR()*Rs);   // (v9.9/v35.8) mínimo más grande: se ven bien
     const rev=S.phase==='review';
-    S.shots.forEach((s,i)=>{ const p=normToScreen(s.rx,s.ry), last=i===S.shots.length-1;
+    S.shots.forEach((s,i)=>{ if(s.pre) return; const p=normToScreen(s.rx,s.ry), last=i===S.shots.length-1;
       // (v36.3/PC v10.8) fuera de tiempo: aspa roja del mismo tamaño que los puntos verdes
       if(s.late){ const q=dot*0.58, X=()=>{ octx.beginPath(); octx.moveTo(p.x-q,p.y-q); octx.lineTo(p.x+q,p.y+q); octx.moveTo(p.x+q,p.y-q); octx.lineTo(p.x-q,p.y+q); octx.stroke(); };
         octx.save(); octx.lineCap='round'; octx.strokeStyle='rgba(255,255,255,.95)'; octx.lineWidth=dot*0.62; X(); octx.strokeStyle='#ff1e1e'; octx.lineWidth=dot*0.4; X(); octx.restore(); }
@@ -2015,7 +2041,7 @@ function create(video, overlay){
     const prevT=S.shots.length?S.shots[S.shots.length-1].t:Date.now();
     const s=registerShot(p.x,p.y,{manual:true}); if(S.phase==='review') s.t=prevT; return s; }
   function delNearCss(cx,cy){ if(!S.W||!S.shots.length) return null; const p=untrack(...Object.values(cssToCanvas(cx,cy))); let bi=-1,bd=1e9;
-    S.shots.forEach((s,i)=>{ const q=normToScreen(s.rx,s.ry), d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){ bd=d; bi=i; } });
+    S.shots.forEach((s,i)=>{ if(s.pre) return; const q=normToScreen(s.rx,s.ry), d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){ bd=d; bi=i; } });
     if(bi<0||bd>40/(Z.s||1)) return null; const s=S.shots.splice(bi,1)[0]; markBest(); return s; }
 
   // (v1.6) ajuste manual de la diana, como la barra de ajuste de la app: ①–④ donde el borde del anillo 1 cruza la línea
@@ -2039,8 +2065,8 @@ function create(video, overlay){
   function setRings(n){ n=Math.max(5,Math.min(10,Math.round(+n)||10)); if(S.rings===n) return; S.rings=n; rescoreAll(); resetHoles(); }
 
   Object.assign(E,{ perspCss, perspNear, perspNudge, perspNext, perspRot, perspClear, perspInfo, perspDefault, PNAME, setRings, adjust:false, uz:1,
-    parseCal, step, status, totals, save, load, setTarget, setModal, setDetect, setAroCal, targetCenterVid, targetD, autoCalib:runAutoCalib, contCal, contCalStop, acCheck:acCheckM, acFix:acFixM, ringRadii, scoreShot, scoreWith, minR,
-    clear(){ pmStop(); S.shots=[]; HD.recent=[]; resetHoles(); ASK.evt=null; ASK.okOff=null; FX.A=null; FX.res=null; FX.sug=[]; FX.msg=''; S.phase='idle'; }, addZero,
+    parseCal, step, status, totals, save, load, setTarget, setModal, setDetect, setAroCal, targetCenterVid, targetD, autoCalib:runAutoCalib, contCal, contCalStop, cardChange, cardState, acCheck:acCheckM, acFix:acFixM, ringRadii, scoreShot, scoreWith, minR,
+    clear(){ pmStop(); NC=null; NCC=false; S.shots=[]; HD.recent=[]; resetHoles(); ASK.evt=null; ASK.okOff=null; FX.A=null; FX.res=null; FX.sug=[]; FX.msg=''; S.phase='idle'; }, addZero,
     // sesión: «running» mientras se tira; «review» al terminar (números, recuperados y dudosos a la vista)
     async sessionStart(){ roiNow(); S.phase='running'; HD.cands=[]; HD.recent=[]; E.lastMov=0; FX.res=null; FX.sug=[]; FX.A=null;
       // la foto inicial necesita la zona de la diana ya preparada por la detección: se espera un momento si aún no está
@@ -2051,7 +2077,7 @@ function create(video, overlay){
     // (v4.2) se acaba con una serie a medias: foto de esa serie antes de cerrar (sus impactos cuentan en su serie)
     async serClose(){ if(!(PM.on&&PM.ser&&PM.serOpen)) return; PM.stopSer=true; try{ await PM.run; }catch(e){}
       const o=PM.serOpen; PM.serOpen=null; if(o&&PM.A){ PM.on=true; const tR=performance.now(); try{ await serShot((o.tG+tR)/2,false,tR,null); }catch(e){} PM.on=false; } PM.stopSer=false; },
-    async sessionEnd(){ try{ await this.serClose(); }catch(e){} S.phase='review'; await pmStop(); if(FX.A) return fxRun().catch(()=>fxUI('🔬 Análisis final: error')); fxUI(''); },
+    async sessionEnd(){ NC=null; NCC=false; try{ await this.serClose(); }catch(e){} S.phase='review'; await pmStop(); if(FX.A) return fxRun().catch(()=>fxUI('🔬 Análisis final: error')); fxUI(''); },
     pm:PM,
     fx:FX, fxRedo(){ S.phase='review'; return fxRun(); }, fxUndo(){ fxApply(null); fxUI(''); }, fxAddSug(){ const L=FX.sug.splice(0); if(!L.length) return 0; const t0=S.shots.length?S.shots[S.shots.length-1].t:Date.now();   // (v9.2) todos los azules pasan a impactos normales
       L.forEach(o=>{ const s={...o, manual:true, rec:false, t:t0}; S.shots.push(s); if(E.onShot) try{ E.onShot(s); }catch(e){} }); markBest(); fxUI(''); if(E.changed) try{ E.changed(); }catch(e){} return L.length; },
@@ -2256,7 +2282,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
 </script>
 <script>
 (() => {
-  const PCVER='v11.5', PCDATE='02-01-27';    // versión visible: cambiar en cada versión
+  const PCVER='v11.6', PCDATE='02-01-27';    // versión visible: cambiar en cada versión
   const $=s=>document.querySelector(s);
   $('#appVer').textContent='Versión '+PCVER+' · actualizada el '+PCDATE;
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2392,7 +2418,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
     p.m.onShot=sh=>onShot(p,sh);
     p.m.light=()=>p.inProg && RT.serFoto!==false && (GP.isMod||RT.mode==='alt'||RT.mode==='down') ? lightState() : null;   // (v3.8) conteo por series (programas con luz roja)
     p.m.redLeft=redLeftG; p.m.greenLeft=greenLeftG; p.m.greenFoto=()=>TP.greenFoto!==false;
-    p.m.onSerie=()=>acQueue(p);
+    p.m.onSerie=()=>acQueue(p); cardHook(p);
     p.m.serNeed=t=>{ if(!GP.isMod||!GP.ms) return 0; const L=lightAt(t), st=GP.ms[L.i]; if(!(st&&st.c==='green'&&st.n)) return 0; const q=Math.max(0,st.n-((p.cnt&&p.cnt[L.i])||0)); return q?q+p.m.S.shots.filter(s=>s.gr&&!s.late).length:0; };   // (v4.5) disparos que faltan en la serie · (v11.2) con los ya contados en el verde
     p.m.photoGap=()=>(!p.inProg || (!GP.isMod && (RT.mode==='up'||RT.mode==='beep'))) ? 5000 : 0;   // (v3.9) cronómetro: foto cada 5 s
     p.m.onLog=t=>log(p.label+': '+t);                          // (v3.1) registro del modo foto y del análisis
@@ -2562,12 +2588,19 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
   function holdOn(){ if(!GP.on||GP.phase!=='running') return false; if(GP.isMod&&GP.ms) return !!(GP.ms[GP.mi]&&GP.ms[GP.mi].hold); return RT.mode==='alt'&&GP.altOn==='H'; }
   // (v10.5) ▶ CONTINUAR: primero se autocalibran a la vez las dianas de los puestos que tiran y, al acabar, empieza la cuenta de la serie
   let CONTB=false;
-  function contNext(){ if(!holdOn()||CONTB) return; const ps=progParts(); if(!ps.length){ contGo(); return; }
+  function cardPaint(p){ const b=p.el.querySelector('.cardB'); if(!b) return; const c=p.inProg&&GP.phase==='running'&&p.m.cardState?p.m.cardState():{}; b.style.display=c.ok?'':'none'; b.disabled=!!c.busy||CONTB;
+    const t=c.busy?'🎯 Calibrando…':c.pend?'🎯 Pon la nueva · toca si ya está':'🎯 CAMBIO DE DIANA'; if(b.textContent!==t) b.textContent=t; }
+  function cardAll(){ let n=0, w=0; P.forEach(p=>{ cardPaint(p); const c=p.inProg&&GP.phase==='running'?p.m.cardState():{}; if(c.ok){ n++; if(c.busy) w++; } }); const b=$('#hCard'); b.style.display=n>1?'':'none'; b.disabled=w>0||CONTB; $('#hCont').disabled=CONTB||P.some(p=>p.inProg&&p.cardB); }
+  function cardHook(p){ p.m.onCard=(t,w)=>{ cardAll(); if(t){ log(p.label+(p.shooter?' ('+p.shooter+')':'')+': '+t); msg(p,t); setTimeout(()=>{ if(p.msgTxt===t) msg(p,''); },w?4000:6000); persist(p); } paint(p); };
+    p.m.cardCal=async()=>{ p.cardB=true; cardAll(); try{ const r=await Promise.race([focoHold(p,()=>p.m.contCal(true)).catch(e=>({ok:false,msg:e.message})), fxWait(15000).then(()=>({ok:false,msg:'ha tardado demasiado',tarde:true}))]); if(r.tarde) p.m.contCalStop();
+      p.acR=null; p.acLast=performance.now(); const w=p.el.querySelector('.acW'); if(w) w.style.display='none'; return r; } finally{ p.cardB=false; } }; }
+  $('#hCard').onclick=()=>progParts().forEach(p=>{ const c=p.m.cardState(); if(c.ok&&!c.busy&&!c.pend) p.m.cardChange(); });
+  function contNext(){ if(!holdOn()||CONTB||P.some(p=>p.inProg&&p.cardB)) return; const ps=progParts(); if(!ps.length){ contGo(); return; }
     CONTB=true; const b=$('#hCont'); b.disabled=true; b.textContent='🎯 Autocalibrando…'; log('🎯 Autocalibrando antes de continuar…');
     const acOff=p=>{ p.acR=null; p.acLast=performance.now(); const w=p.el.querySelector('.acW'); if(w) w.style.display='none'; }; ps.forEach(acOff);
     Promise.all(ps.map(async p=>{ const r=await Promise.race([focoHold(p,()=>p.m.contCal()).catch(e=>({ok:false,msg:e.message})), fxWait(15000).then(()=>({ok:false,msg:'ha tardado demasiado',tarde:true}))]);
       if(r.tarde) p.m.contCalStop(); acOff(p); if(r.skip) return true; const nm=p.label+(p.shooter?' ('+p.shooter+')':'');
-      log((r.ok?'🎯 ':'⚠ ')+nm+': '+(r.ok?(r.nueva?'diana nueva, calibrada':'diana autocalibrada'):'no se pudo autocalibrar ('+r.msg+'); sigue la calibración anterior')); persist(p); paint(p); return r.ok; }))
+      log((r.ok?'🎯 ':'⚠ ')+nm+': '+(r.ok?(r.vieja?'sigue puesta la diana anterior: se calibra sola al cambiarla':r.nueva?'diana nueva, calibrada':'diana autocalibrada'):'no se pudo autocalibrar ('+r.msg+'); sigue la calibración anterior')); persist(p); paint(p); return r.ok; }))
       .catch(()=>[]).then(res=>{ CONTB=false; b.disabled=false; b.textContent='▶ CONTINUAR'; if(!holdOn()) return; const bad=res.filter(x=>!x).length;
         if(bad) say('⚠ '+bad+' diana'+(bad>1?'s':'')+' sin autocalibrar: revisa el registro',1); contGo(); }); }
   function contGo(){ if(!holdOn()) return; const now=performance.now();
@@ -2606,7 +2639,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
   }
   function hudUI(){
     const h=$('#hud'); h.classList.toggle('on',GP.on);
-    if(!GP.on){ document.body.classList.remove('lt-green','lt-red'); $('#bigLight').className=''; lastLight=null; return; }
+    if(!GP.on){ P.forEach(cardPaint); document.body.classList.remove('lt-green','lt-red'); $('#bigLight').className=''; lastLight=null; return; }
     let lbl='Tirada libre', sub='';
     if(GP.phase==='leadin'){ lbl='PREPARADOS'; }
     else if(GP.isMod&&GP.ms&&GP.ms[GP.mi]){ const st=GP.ms[GP.mi]; lbl=GP.key+' · '+(st.c==='red'&&st.pre?'pausa → ':'')+st.l; sub=MODS[GP.key].n; }
@@ -2615,7 +2648,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
     const parts=P.filter(p=>p.inProg).length; sub=(sub?sub+' · ':'')+parts+(parts===1?' puesto':' puestos');
     $('#hLbl').textContent=lbl; $('#hSub').textContent=sub;
     const c=$('#hClk'); c.textContent=GP.phase==='leadin'?String(GP.lead):holdOn()?'PAUSA':fmtT(GP.clock);
-    $('#hCont').style.display=holdOn()?'':'none'; document.body.classList.toggle('lt-hold',holdOn());
+    $('#hCont').style.display=holdOn()?'':'none'; document.body.classList.toggle('lt-hold',holdOn()); cardAll();
     c.classList.toggle('alert', GP.phase==='leadin' || ((GP.isMod||RT.mode==='down'||RT.mode==='alt') && GP.clock<=3 && GP.clock>0));
     const st=GP.isMod&&GP.ms?GP.ms[GP.mi]:null; $('#hNext').style.display=(st&&st.c==='red'&&st.pre&&GP.phase==='running')?'':'none';
     $('#hPause').textContent=GP.phase==='paused'?'▶ Reanudar':'⏸ Pausa'; $('#hPause').style.display=GP.phase==='leadin'?'none':'';
@@ -2782,7 +2815,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
       aro1mm:m.targetD(), calibremm:+S.caliber||0, regla:S.scoreRule==='center'?'centro':'borde', cuentan_mejores:S.bestOf||0, enteros:I,
       total:I?T.sumInt:T.sum, total_decimas:T.sum, total_enteros:T.sumInt, validos:T.counted, disparos:T.n, x:T.x,
       media:vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*100)/100:0, mejor:vals.length?Math.max(...vals):0, peor:vals.length?Math.min(...vals):0,
-      shots:S.shots.map((s,i)=>({n:i+1, anillo:s.ring, valor:s.dec, cuenta:!s.drop, luz_roja:!!s.late, de_mas:!!s.over, serie:s.ser||null, a_mano:!!s.manual,
+      shots:S.shots.map((s,i)=>({n:i+1, anillo:s.ring, valor:s.dec, cuenta:!s.drop, luz_roja:!!s.late, de_mas:!!s.over, serie:s.ser||null, diana:s.dn||null, a_mano:!!s.manual,
         recuperado:!!s.rec, dudoso:!!s.dud, x:+(s.rx||0).toFixed(4), y:+(s.ry||0).toFixed(4), dRel:+(s.dRel||0).toFixed(4), vt:s.vt!=null?+s.vt.toFixed(2):null}))};
   }
   // diana dibujada con los impactos (para el informe)
@@ -2814,6 +2847,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
     const dt=new Date(meta.fecha), L=[meta.puesto+(meta.tirador?' · '+meta.tirador:'')+' · '+dt.toLocaleDateString('es-ES')+' '+dt.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),
       (meta.modalidad?'Modalidad: '+meta.modalidad.clave+' · '+meta.modalidad.nombre:'Tirada libre')+(meta.cuentan_mejores?' · cuentan los '+meta.cuentan_mejores+' mejores':''),
       meta.diana+' · anillo 1 '+f1(meta.aro1mm)+' mm · calibre '+f1(meta.calibremm)+' mm · regla del '+meta.regla];
+    { const dn=S.shots.reduce((a,s)=>Math.max(a,s.dn||0),0); if(dn) L.push('Con cambio de diana · '+Array.from({length:dn+1},(_,i)=>i+1).map(k=>{ const c=S.shots.filter(s=>!s.drop&&(k>dn?!s.dn:s.dn===k)), t=c.reduce((a,s)=>a+(I?s.ring:s.dec),0); return 'Diana '+k+': '+c.length+' tiros, '+(I?String(t):f1(t)); }).join(' · ')); }
     L.forEach(t=>{ d.text(t,14,y); y+=5.5; });
     const img=targetPNG(p,900); d.addImage(img,'JPEG',14,y+2,95,95);
     let ky=y+8; d.setFont('helvetica','bold'); d.setFontSize(30); d.text((I?String(meta.total):f1(meta.total))+' pts',116,ky+6); ky+=16;
@@ -3498,7 +3532,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
     if(VIEW) return;
     const b=e.target.closest('[data-a]'); if(!b) return;
     const p=P.find(x=>x.id===+b.closest('.tile').dataset.id); if(!p) return;
-    const a=b.dataset.a, m=p.m;
+    const a=b.dataset.a, m=p.m; if(a==='card'){ m.cardChange(); return; }
     if(a==='arm'){ if(!arm(p,!m.armed) && !p.el.classList.contains('big')) setBig(p); }
     else if(a==='preGo'){ if(preApply(p)){ syncFrom(p); p.preOk=true; p.el.classList.remove('needPre'); if(GP.on){ msg(p,'🚦 Entra en la competición'); setTimeout(()=>msg(p,''),2500); joinProg(p); hudUI(); } else arm(p,true); } }
     else if(['focusC','af','mf','expM','expP'].includes(a)){ camCmd(p,a); }
@@ -4055,7 +4089,7 @@ window.TirofijoMotor={PMG, pmGap, create, TARGETS, MODALS, autoCalib};
     const ps={}; P.forEach(p=>{ if(p.src.kind!=='g2r') return; const m=p.m, S=m.S;
       ps[p.src.name]={n:p.n, shooter:p.shooter||'', cfg:m.save(), phase:S.phase, armed:!!m.armed, inProg:!!p.inProg, ints:!!S.ints, msg:p.msgTxt||'',
         mod:p.modInfo?{key:p.modInfo.key, name:p.modInfo.name, lbl:p.modInfo.lbl, nSer:p.modInfo.nSer}:null,
-        shots:S.shots.map(s=>({rx:s.rx, ry:s.ry, ring:s.ring, dec:s.dec, dRel:s.dRel, drop:!!s.drop, late:!!s.late, ens:!!s.ens, over:!!s.over, manual:!!s.manual, rec:!!s.rec, dud:!!s.dud, ser:s.ser||null}))}; });
+        shots:S.shots.map(s=>({rx:s.rx, ry:s.ry, ring:s.ring, dec:s.dec, dRel:s.dRel, drop:!!s.drop, late:!!s.late, ens:!!s.ens, over:!!s.over, manual:!!s.manual, rec:!!s.rec, dud:!!s.dud, ser:s.ser||null, pre:!!s.pre, dn:s.dn||null}))}; });
     return {g, p:ps};
   }
   function pubTick(){ if(!P.length) return; const js=JSON.stringify(pubState()), now=Date.now();
