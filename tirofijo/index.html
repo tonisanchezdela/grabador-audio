@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v36.7', APPDATE='02-01-27';   // versión visible para comprobar que se tiene la última
+  const APPVER='v36.8', APPDATE='02-01-27';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2612,6 +2612,10 @@
      se quedaba en la foto de referencia sin marcar. Ahora se mira cada 5 s y justo antes de CONTINUAR; lo que aparece se marca ✕ (fuera de tiempo).
      Exige verlo igual en dos fotos: alguien delante de la diana no cuenta. Si han cambiado la cartulina, no se marca nada. */
   const redClear=hh=>!hh.pair && hh.ar<=1.6 && hh.fill>=0.55 && hh.sh<=0.15 && (hh.ca||0)>=0.25*Math.PI*bulletR()*bulletR() && (hh.cen>=2*HOLE_PK || (hh.dz && hh.cen>=20));
+  // (v36.8/PC v11.3) en rojo también: lo que aparece pegado a un impacto ya marcado, con tamaño de agujero y desplazado de su centro, es otro disparo. Antes se
+  // tomaba por el mismo, no se marcaba y se quedaba dentro de la referencia
+  const redBeside=hh=>{ const c=curS(); if(!c.length||!(hh.ca>0)) return false; const h1a=FX.h1>0?FX.h1:Math.PI*bulletR()*bulletR(), ra=hh.ca/h1a, b=Math.max(bulletR(),0.025), dm=Math.min(...c.map(o=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry)));
+    return (dm>=Math.max(b,0.9*Math.sqrt(h1a/Math.PI)) && ra>=0.3 && ra<=0.95) || (dm>=1.2*b && ra>0.95 && ra<=1.35); };
   async function redCheck(){
     if(!PM.on||!PM.A||newCard()) return 0;
     const cmp=async P=>{ if(!P) return null; if((PM.A.src==='foto')!==(P.src==='foto')){ pmClose(P); if(PM.A.src==='foto') return null; P=await fxVideoAvg(); if(!P) return null; } await fxSleep(0); try{ return fxCmp(PM.A,P,true,-1); }catch(e){ return null; } };
@@ -2620,7 +2624,7 @@
     // un agujero viejo que desaparece (cartulina nueva o parche) también es un cambio, pero no es un disparo: antes era una mancha oscura y ahora se ha aclarado
     const gone=hh=>{ const A=PM.A, r=Math.max(2,bulletR()*A.RR), I=affInv(r1.Wm), med=(g,x,y,a,b)=>{ const v=[]; for(let k=0;k<24;k++) for(const f of [a,b]){ const t=k/24*6.2832, X=Math.round(x+f*r*Math.cos(t)), Y=Math.round(y+f*r*Math.sin(t)); if(X>=0&&Y>=0&&X<A.w&&Y<A.h) v.push(g[Y*A.w+X]); } v.sort((p,q)=>p-q); return v.length?v[v.length>>1]:0; };
       const c=affApply(I,hh.u.x,hh.u.y), a0=med(A.g,hh.u.x,hh.u.y,0,0.4); return med(A.g,hh.u.x,hh.u.y,2,2.6)-a0>=8 && med(r1.B,c.x,c.y,0,0.4)-a0>=8; };
-    const nw=r1.holes.filter(hh=>redClear(hh)&&!gone(hh)&&!curS().some(o=>dS(o,hh)<(hh.cen<2*HOLE_PK?tolW:Math.max(bulletR(),0.025)))); if(!nw.length||nw.length>6) return 0;
+    const nw=r1.holes.filter(hh=>redClear(hh)&&!gone(hh)&&(!curS().some(o=>dS(o,hh)<(hh.cen<2*HOLE_PK?tolW:Math.max(bulletR(),0.025)))||(hh.cen<2*HOLE_PK&&redBeside(hh)))); if(!nw.length||nw.length>6) return 0;
     await fxSleep(1000); const r2=await cmp(await fxCapture(PM.vid)); if(!r2||r2.ncc<0.9||!PM.on||!isR()||newCard()) return 0;
     const ok=nw.map(hh=>r2.holes.find(o=>redClear(o)&&dS(o,hh)<tol)).filter(Boolean); if(!ok.length) return 0;
     for(const hh of ok){ const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,tp); const o=S.shots[S.shots.length-1]; if(o) o.ph=1; diagLog('rojo'); }
@@ -2661,7 +2665,7 @@
       if(P) PM.capMs=Math.round(0.6*PM.capMs+0.4*(performance.now()-t0)); return P; };
     pmSt(previa?'📸 Foto de referencia antes del verde…':'📸 Foto de la serie…'); const tp=performance.now();
     const P=await cap(); if(!P||!PM.on) { pmClose(P); return; }               // sin foto: lo recoge el análisis final
-    await fxSleep(0); let res=null; try{ res=fxCmp(PM.A,P,true,previa?0:serNeed(tI)); }catch(e){ res=null; }
+    await fxSleep(0); let res=null; try{ res=fxCmp(PM.A,P,true,previa?-1:serNeed(tI)); }catch(e){ res=null; }
     PM.ms=Math.round(performance.now()-tp); PM.n++;
     if(!res){ const A=await fxStart(true); if(A){ PM.A=A; pmTrack(); } return; }   // diana movida o tapada: se sigue desde aquí (el análisis final lo revisa)
     const hs=[]; res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
@@ -2672,7 +2676,7 @@
     // impacto (entre 0,3 y 0,95 veces la plantilla de un agujero suelto medida en la tirada) y desplazado de su centro, es otro
     // disparo montado sobre él. Lo que sale casi encima y del tamaño de un agujero entero sigue siendo el mismo que ha cambiado de aspecto.
     const d1n=FX.h1>0?2*Math.sqrt(FX.h1/Math.PI):0, dS=(o,hh)=>Math.hypot(o.rx-hh.rx,o.ry-hh.ry);
-    const ovOK=hh=>{ if(previa||!(d1n>0)||!(hh.ca>0)||!curS().length) return false; const ra=hh.ca/FX.h1, dmin=Math.min(...curS().map(o=>dS(o,hh)));
+    const ovOK=hh=>{ if(previa) return redClear(hh)&&redBeside(hh); if(!(d1n>0)||!(hh.ca>0)||!curS().length) return false; const ra=hh.ca/FX.h1, dmin=Math.min(...curS().map(o=>dS(o,hh)));
       return (dmin>=0.45*d1n && dmin>=Math.max(1.0*bulletR(),0.025) && ra>=0.3 && ra<=0.95)
         || (dmin>=1.2*Math.max(bulletR(),0.025) && ra>0.95 && ra<=1.35); };   // (v36.6/PC v11.1) o un agujero entero claramente al lado (se perdía)
     const nw=hs.filter(hh=>{ if(hh.kn) return false; if(hh.fx) return !curS().some(o=>dS(o,hh)<Math.max(bulletR(),0.025)); const wk=hh.cen>0&&hh.cen<2*HOLE_PK;
