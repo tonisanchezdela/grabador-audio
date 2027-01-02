@@ -1007,7 +1007,7 @@
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  const APPVER='v36.6', APPDATE='02-01-27';   // versión visible para comprobar que se tiene la última
+  const APPVER='v36.7', APPDATE='02-01-27';   // versión visible para comprobar que se tiene la última
   document.querySelectorAll('.appVer').forEach(e=>e.textContent='Versión '+APPVER+' · actualizada el '+APPDATE);
   const video = $('#video'), overlay = $('#overlay'), camwrap = $('#camwrap');
   const octx = overlay.getContext('2d');
@@ -2412,7 +2412,7 @@
       const h1r=need<0 ? 0 : (h1 || (sgC.length>=3?sgC[sgC.length>>1]:0));
       const sgL=quiet?[]:good.filter(c=>c.ar<=1.3&&c.fill>=0.7&&c.cenv>=HOLE_PK).map(relA).filter(a=>a>=0.25*ceA&&a<=6*ceA).sort((a,b)=>a-b), sgF=sgL.length>=3?sgL[sgL.length>>1]:0;
       const fxG=A.fix||{dx:0,dy:0}, toQ=(x,y)=>{ let u=affApply(Wm,x+0.5,y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); return toNorm(u.x-fxG.dx,u.y-fxG.dy); };
-      const inBlob=c=>{ const L=S.shots.filter(s=>!s.pre&&!s.rec&&!(s.manual&&s.dRel>1)).map(s=>s.lv?s.lv:s); if(!L.length) return 0; const hit=new Set(), lim2=Math.pow(0.6*bulletR(),2);
+      const inBlob=(c,gr)=>{ const L=S.shots.filter(s=>(!gr||s.gr)&&!s.pre&&!s.rec&&!(s.manual&&s.dRel>1)).map(s=>s.lv?s.lv:s); if(!L.length) return 0; const hit=new Set(), lim2=Math.pow(0.6*bulletR(),2);
         const x0=Math.max(0,Math.floor(c.cx-c.bw)), x1=Math.min(w,Math.ceil(c.cx+c.bw)), y0=Math.max(0,Math.floor(c.cy-c.bh)), y1=Math.min(h,Math.ceil(c.cy+c.bh));
         for(let y=y0;y<y1;y+=3)for(let x=x0;x<x1;x+=3){ if(lab0[y*w+x]!==c.id) continue; const q=toQ(x,y); L.forEach((s,i)=>{ if(!hit.has(i)&&Math.pow(s.rx-q.rx,2)+Math.pow(s.ry-q.ry,2)<lim2) hit.add(i); }); }
         return hit.size; };
@@ -2432,7 +2432,7 @@
       const fitBlob=(c,solo)=>{ const r=Math.sqrt((sgF>0?Math.min(sgF,1.3*ceA):0.85*ceA)/Math.PI), rC=1.12*r, x0=Math.max(0,Math.floor(c.cx-c.bw-2)), x1=Math.min(w,Math.ceil(c.cx+c.bw+2)), y0=Math.max(0,Math.floor(c.cy-c.bh-2)), y1=Math.min(h,Math.ceil(c.cy+c.bh+2)), bw=x1-x0, bh=y1-y0;
         const hm=new Uint8Array(bw*bh), vB=[]; for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++) if(lab0[y*w+x]===c.id) vB.push(B[y*w+x]); if(!vB.length) return null; vB.sort((a,b)=>a-b); const HL=vB[Math.floor(vB.length*0.1)];
         for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ const i=y*w+x; if(lab0[i]!==c.id) continue; const pr=GO.g[i]*ref[i]+GO.o[i]; if(pr-HL>=12 && B[i]<=0.5*(pr+HL)) hm[(y-y0)*bw+x-x0]=1; else if(B[i]-(GO.g[i]*MM.mx[i]+GO.o[i])>=30) hm[(y-y0)*bw+x-x0]=2; }   // 1 agujero · 2 papel desgarrado que brilla (rellena, pero no prueba otro disparo)
-        const L=(solo?[]:S.shots).filter(s=>!s.pre&&!s.rec&&!(s.manual&&s.dRel>1)).map(s=>s.lv?s.lv:s), best=L.map(()=>[1e9,0,0]);
+        const L=(solo?S.shots.filter(s=>s.gr):S.shots).filter(s=>!s.pre&&!s.rec&&!(s.manual&&s.dRel>1)).map(s=>s.lv?s.lv:s), best=L.map(()=>[1e9,0,0]);
         for(let y=y0;y<y1;y+=2)for(let x=x0;x<x1;x+=2){ if(lab0[y*w+x]!==c.id) continue; const q=toQ(x,y); L.forEach((s,i)=>{ const d=Math.hypot(s.rx-q.rx,s.ry-q.ry); if(d<best[i][0]) best[i]=[d,x,y]; }); }
         const C=best.filter(b=>b[0]<0.6*bulletR()).map(b=>({x:b[1],y:b[2]})), R2=Math.ceil(rC), cover=(X,Y)=>{ for(let dy=-R2;dy<=R2;dy++)for(let dx=-R2;dx<=R2;dx++){ if(dx*dx+dy*dy>rC*rC) continue; const x=Math.round(X+dx)-x0, y=Math.round(Y+dy)-y0; if(x>=0&&y>=0&&x<bw&&y<bh&&hm[y*bw+x]) hm[y*bw+x]=2; } };
         // en un desgarro el centro medido en directo queda algo desplazado: para tapar, cada impacto se ajusta (hasta 0,35 radios) a la zona oscura; su posición no cambia
@@ -2462,7 +2462,7 @@
         return chordC(c); };
       for(const {c,k,hk} of KS){
         // (v36.6/PC v11.1) foto de la serie: una mancha con varios agujeros nuevos se reparte por su forma (dos juntos salían como tres, uno de ellos en el aire)
-        if(quiet && need>=0 && !BL && k>1){ const C=fitBlob(c,true); if(C&&C.length>=2){ C.forEach(q=>pts.push({c, x:q.x, y:q.y, k:C.length, pair:true, h1k:true, fit:true})); continue; } }
+        if(quiet && need>=0 && !BL){ const ng=inBlob(c,true); if(ng>=1 || k>1){ const C=fitBlob(c,true); if(C&&(ng>=1||C.length>=2)){ C.forEach((q,i)=>pts.push({c, x:q.x, y:q.y, k:C.length, pair:true, h1k:true, fit:true, kn:ng>=1&&!q.extra, fx:ng>=1&&!!q.extra})); continue; } } }
         if(!quiet && !BL && (inBlob(c)>=2 || (sgF>0 && relA(c)>=1.3*sgF) || k>1)){ const C=fitBlob(c); if(C){ if(C.length===1&&!(c.ar>1.3)){ const q=centro(c); pts.push({c,x:q.x,y:q.y,k:1}); } else C.forEach(q=>pts.push({c, x:q.x, y:q.y, k:C.length, pair:true, h1k:!!q.extra, fit:true, mv:!!q.mv})); continue; } }
         if(k===1){ const q=centro(c); pts.push({c, x:q.x, y:q.y, k:1}); continue; }
         const x0=Math.max(0,Math.floor(c.cx-c.bw)), x1=Math.min(w,Math.ceil(c.cx+c.bw)), y0=Math.max(0,Math.floor(c.cy-c.bh)), y1=Math.min(h,Math.ceil(c.cy+c.bh)), P=[];
@@ -2493,7 +2493,7 @@
           if(x<0||y<0||x>=w||y>=h) continue; const i=y*w+x; sb+=B[i]; sr+=ref[i]; k++; }
         if(!k) return false; sb/=k; sr/=k; return sb>=paper+25 && sb-sr>25 && sr>mid; };
       for(let i=pts.length-1;i>=0;i--) if(oldHole(pts[i])||glint(pts[i])) pts.splice(i,1);
-      const fx0=A.fix||{dx:0,dy:0}, holes=pts.map(o=>{ let u=affApply(Wm,o.x+0.5,o.y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); const q=toNorm(u.x-fx0.dx,u.y-fx0.dy); return {...o.c, q, k:1, pair:!!o.pair, h1k:!!o.h1k, fit:!!o.fit, mv:!!o.mv}; })
+      const fx0=A.fix||{dx:0,dy:0}, holes=pts.map(o=>{ let u=affApply(Wm,o.x+0.5,o.y+0.5); if(A.Wc) u=affApply(A.Wc,u.x,u.y); const q=toNorm(u.x-fx0.dx,u.y-fx0.dy); return {...o.c, q, k:1, pair:!!o.pair, h1k:!!o.h1k, fit:!!o.fit, mv:!!o.mv, kn:!!o.kn, fx:!!o.fx}; })
         .filter(c=>{ if(hd>=8 && relA(c)<0.1*ceA) return false;             // (v36.1) una mota no es un agujero
           // (v36.5/PC v11.0) en el papel blanco un agujero se ve oscuro y entero; un cambio flojo y pequeño es un número o una línea impresos que se han movido
           if(!BL && c.cenv<0.45*paper && relA(c)<0.35*(h1>0?Math.min(h1,ceA):ceA) && !ringDark(c,Math.max(2,hd/2))) return false;
@@ -2504,7 +2504,7 @@
             if(x<0||y<0||x>=w||y>=h) return false; if(ref[y*w+x]<0.7*paper && ++nk>7) return false;   // (v36.5/PC v11.0) otro agujero al lado no lo descarta
              } } return true; });
       // muchas manchas: luz o enfoque muy distintos entre las dos fotos, el resultado no es fiable
-      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, h1k:c.h1k, mv:c.mv, ca:+(relA(c)/(A.RR*A.RR)).toFixed(7), n:c.n, cen:+c.cenv.toFixed(0), b:c.id, ar:+(c.ar||0).toFixed(2), fill:+(c.fill||0).toFixed(2), sh:+(c.sharp||0).toFixed(3)})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
+      const res={holes:holes.map(c=>({rx:c.q.rx, ry:c.q.ry, dRel:c.q.dRel, k:1, pair:c.pair, h1k:c.h1k, mv:c.mv, kn:c.kn, fx:c.fx, ca:+(relA(c)/(A.RR*A.RR)).toFixed(7), n:c.n, cen:+c.cenv.toFixed(0), b:c.id, ar:+(c.ar||0).toFixed(2), fill:+(c.fill||0).toFixed(2), sh:+(c.sharp||0).toFixed(3)})), t:Math.round(performance.now()-t0), ncc:nc, sig, src:A.src+'/'+P.src, size:w+'×'+h, hd};
       // (v36.1/PC v10.6) posición de cada agujero en la foto de referencia y cuánto ha cambiado ahora ese punto exacto (para confirmar los débiles)
       holes.forEach((c,i)=>{ res.holes[i].u=affApply(Wm,c.cx,c.cy); res.holes[i].dz=ringDark(c,Math.max(2,hd/2)); });
       Object.defineProperty(res,'probe',{value:u=>{ const de=Wm[0]*Wm[4]-Wm[1]*Wm[3]; if(!de) return 0; const X=u.x-Wm[2], Y=u.y-Wm[5], x0=(Wm[4]*X-Wm[1]*Y)/de, y0=(Wm[0]*Y-Wm[3]*X)/de;
@@ -2530,8 +2530,12 @@
     PM.A=FX.A; pmTrack(); PM.tPrev=performance.now(); PM.n=0; PM.fails=0; PM.pend=[]; PM.pf=0; PM.tOk=performance.now(); PM.serOpen=null; PM.stopSer=false;
     PM.sb=false; PM.ncm=0; PM.mv=false;
     if(serOn()){ PM.ser=true; await serLoop(); return; } PM.ser=false; PM.tLast=performance.now();
+    await pmRun(null);
+  }
+  // foto a foto: cada una se compara con la anterior. fin: (v36.7/PC v11.2) en el verde largo de una serie, cuándo hay que parar
+  async function pmRun(fin){
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
-    while(PM.on && act()){
+    while(PM.on && act() && !(fin&&fin())){
       if(S.phase!=='running'){ pmSt('📸 Modo foto · en pausa'); await fxSleep(150); PM.tPrev=PM.tOk=PM.tLast=performance.now(); continue; }
       // (v31.9) cronómetro (verde siempre): una foto cada 5 s, comparada con la anterior
       if(PM.cal){ await fxSleep(100); continue; }
@@ -2539,10 +2543,11 @@
       PM.tLast=performance.now();
       const tp=performance.now(); pmSt('📸 '+(PM.n+1)+(PM.ms?' · '+(PM.ms/1000).toFixed(1).replace('.',',')+' s/foto':''));
       // (v30.8) red de seguridad: si en 8 s no sale ninguna comparación, se vuelve a detectar con el vídeo en directo
-      if(performance.now()-PM.tOk>8000+pmGap()){ PM.on=false; resetHoles(); const pl=$('#pill'); pl.style.display='block'; pl.textContent='📸 Las fotos no responden: sigo detectando con el vídeo.'; setTimeout(()=>{ pl.style.display='none'; },5000); break; }
-      let P=await fxCapture(PM.vid); if(!PM.on||PM.cal||S.phase!=='running'){ pmClose(P); continue; }
+      if(performance.now()-PM.tOk>8000+pmGap()){ if(fin) return; PM.on=false; resetHoles(); const pl=$('#pill'); pl.style.display='block'; pl.textContent='📸 Las fotos no responden: sigo detectando con el vídeo.'; setTimeout(()=>{ pl.style.display='none'; },5000); break; }
+      let P=await fxCapture(PM.vid); if(!PM.on||PM.cal||S.phase!=='running'||(fin&&fin())){ pmClose(P); continue; }
       if(!P){ await fxSleep(300); continue; }
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P);                                     // la cámara no dio foto
+        if(fin&&PM.pf>=1){ PM.pf=0; return; }
         if(++PM.pf>=2){ PM.vid=true; const A=await fxStart(true); if(A){ PM.A=A; PM.pend=[]; PM.tPrev=performance.now(); FX.A=null; pmTrack(); } }   // se sigue con la imagen del vídeo (sin análisis final)
         else await fxSleep(300); continue; }
       PM.pf=0;
@@ -2559,7 +2564,7 @@
       PM.mv=false; PM.ncm=PM.ncm>0?0.7*PM.ncm+0.3*res.ncc:res.ncc;
       PM.fails=0; PM.tOk=performance.now();
       const tol=Math.max(2.5*bulletR(),0.06)*0.6, tI=(PM.tPrev+tp)/2;        // el disparo fue entre las dos fotos
-      const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol, reg=(hh,t)=>{ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,t); const o=S.shots[S.shots.length-1]; if(o){ o.ph=1; } diagLog('foto'); };
+      const near=(a,b)=>Math.hypot(a.rx-b.rx,a.ry-b.ry)<tol, reg=(hh,t)=>{ h1Learn(hh); const p=normToScreen(hh.rx,hh.ry); registerShot(p.x,p.y,t); const o=S.shots[S.shots.length-1]; if(o){ o.ph=1; if(fin) o.gr=1; } diagLog('foto'); };
       const seen=[], hs=[], n0=S.shots.length;
       res.holes.forEach(hh=>{ const g=hh.pair&&!hh.h1k&&hs.find(o=>o.pair&&o.b===hh.b); if(g){ g.m++; g.rx+=(hh.rx-g.rx)/g.m; g.ry+=(hh.ry-g.ry)/g.m; g.dRel=Math.hypot(g.rx,g.ry); } else hs.push({...hh, m:1}); });
       for(const hh of hs){
@@ -2593,13 +2598,15 @@
      con los impactos); con la luz roja, 2 s después, foto de la serie, quieta, comparada con la de antes del verde: todos los
      agujeros nuevos son los disparos de esa serie (el orden dentro de la serie no importa). Si la pausa es larga, otra foto
      ~1 s antes del siguiente verde: es la referencia de la serie siguiente (lo que aparezca entre medias se disparó en rojo). */
-  const pmGap=()=>(T.mode==='up'||T.mode==='beep') ? 5000 : 0;     // (v31.9) cronómetro: foto cada 5 s
+  const pmGap=()=>(PM.green||T.mode==='up'||T.mode==='beep') ? 5000 : 0;     // (v31.9) cronómetro: foto cada 5 s
   const serOn=()=>S.serFoto!==false && !!lightState() && (T.mode==='mod'||T.mode==='alt'||T.mode==='down');   // con luz roja de verdad (no en «cronómetro» con verde fijo)
   // milisegundos hasta la próxima luz verde (null si no se sabe: pausa manual, fin de la tirada…)
   function redLeft(){ if(S.phase!=='running'||!T.tAt) return null; const el=performance.now()-T.tAt;
     if(T.mode==='mod'&&T.ms){ const st=T.ms[T.mi], nx=T.ms[T.mi+1]; return st&&st.c==='red'&&nx&&nx.c==='green' ? T.clock*1000-el : null; }
     if(T.mode==='alt'&&T.altOn==='A'&&!(T.cycles>0&&T.cyc>T.cycles)) return T.clock*1000-el;
     return null; }
+  // milisegundos de verde que quedan (null si no se sabe)
+  function greenLeft(){ if(S.phase!=='running'||!T.tAt||lightState()!=='green') return null; return T.clock>0 ? T.clock*1000-(performance.now()-T.tAt) : null; }
   const finDelay=()=>PM.on&&PM.ser ? 2000+(PM.capMs||1500)+1500 : 1200;      // al acabar el programa: da tiempo a la foto de la última serie
   /* (v36.3/PC v10.8) disparo con la luz roja o en la PAUSA: antes no se miraba la diana hasta la serie siguiente y, al pulsar CONTINUAR, el agujero
      se quedaba en la foto de referencia sin marcar. Ahora se mira cada 5 s y justo antes de CONTINUAR; lo que aparece se marca ✕ (fuera de tiempo).
@@ -2620,12 +2627,18 @@
     PM.A=Object.assign({},PM.A,{g:r2.B, Wc:affMul(PM.A.Wc||AFF_I,r2.Wm)}); PM.tPrev=tp; pmTrack(); return ok.length;
   }
   async function serLoop(){
-    let gOn=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false, tChk=performance.now(); PM.capMs=PM.capMs||1500;
+    let gOn=false, grun=false, tG=0, tR=0, done=true, pre=false, vr=null, vrT=false, tChk=performance.now(); PM.capMs=PM.capMs||1500;
     const act=()=>S.phase==='running'||S.phase==='paused'||S.phase==='leadin';
     while(PM.on && act() && !PM.stopSer){
       const L=lightState(), now=performance.now();
-      if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.serOpen={tG}; } pmSt('🚦 Serie en marcha · los impactos se cuentan con la luz roja'); await fxSleep(100); continue; }
-      if(gOn){ gOn=false; tR=now; done=false; pre=false; vr=null; vrT=false; }                    // acaba de ponerse en rojo
+      if(L==='green'){ if(!gOn){ gOn=true; tG=now; PM.serOpen={tG}; }
+        // (v36.7/PC v11.2) Toni: verde largo (30 s o más): también foto cada 5 s, y cada impacto sale en cuanto se detecta. Se para un poco antes del rojo; la
+        // foto de la serie se sigue haciendo contra la de antes del verde y solo añade lo que falte
+        if(!grun){ grun=true; const gl0=greenLeft(); if(gl0!=null && gl0>=28500 && PM.A && !PM.cal){ const A0=PM.A, tail=()=>{ const q=greenLeft(); return PM.stopSer||lightState()!=='green'||q==null||q<2*PM.capMs+1500; };
+          S.shots.forEach(s=>{ delete s.gr; }); PM.green=true; PM.pend=[]; PM.ncm=0; PM.mv=false; PM.fails=0; PM.pf=0; PM.tPrev=PM.tLast=PM.tOk=performance.now();
+          try{ await pmRun(tail); }catch(e){} finally{ PM.green=false; PM.pend=[]; tG=Math.max(tG,PM.tPrev); PM.A=A0; pmTrack(); } continue; } }
+        pmSt('🚦 Serie en marcha · los impactos se cuentan con la luz roja'); await fxSleep(100); continue; }
+      if(gOn){ gOn=false; grun=false; tR=now; done=false; pre=false; vr=null; vrT=false; }                    // acaba de ponerse en rojo
       const left=redLeft();
       if(!done){
         // (v31.7) 0,8 s después del rojo: cómo está la diana en el vídeo. Lo que aparezca después se disparó en rojo
@@ -2640,7 +2653,7 @@
   }
   // una foto quieta comparada con la referencia; tI: momento que se da a los agujeros nuevos (dentro del verde, o en rojo si es la previa)
   // (v32.4) disparos que le faltan a la serie de ese momento (modalidad o serie mía); 0 si no se sabe
-  function serNeed(t){ if(T.mode!=='mod'||!T.ms) return 0; const L=lightAt(t), st=T.ms[L.i]; return st&&st.c==='green'&&st.n ? Math.max(0,st.n-((T.cnt&&T.cnt[L.i])||0)) : 0; }
+  function serNeed(t){ if(T.mode!=='mod'||!T.ms) return 0; const L=lightAt(t), st=T.ms[L.i]; if(!(st&&st.c==='green'&&st.n)) return 0; const q=Math.max(0,st.n-((T.cnt&&T.cnt[L.i])||0)); return q?q+S.shots.filter(s=>s.gr&&!s.late).length:0; }   // (v36.7) la comparación incluye los ya contados en el verde
   async function serShot(tI, previa, tR, vr){
     const cap=async()=>{ const t0=performance.now(); let P=await fxCapture(PM.vid); if(!P) return null;
       if(PM.A.src==='foto'&&P.src!=='foto'){ pmClose(P); P=await fxCapture(PM.vid); if(P&&P.src!=='foto'){ pmClose(P); P=null; } }
@@ -2662,7 +2675,7 @@
     const ovOK=hh=>{ if(previa||!(d1n>0)||!(hh.ca>0)||!curS().length) return false; const ra=hh.ca/FX.h1, dmin=Math.min(...curS().map(o=>dS(o,hh)));
       return (dmin>=0.45*d1n && dmin>=Math.max(1.0*bulletR(),0.025) && ra>=0.3 && ra<=0.95)
         || (dmin>=1.2*Math.max(bulletR(),0.025) && ra>0.95 && ra<=1.35); };   // (v36.6/PC v11.1) o un agujero entero claramente al lado (se perdía)
-    const nw=hs.filter(hh=>{ const wk=hh.cen>0&&hh.cen<2*HOLE_PK;
+    const nw=hs.filter(hh=>{ if(hh.kn) return false; if(hh.fx) return !curS().some(o=>dS(o,hh)<Math.max(bulletR(),0.025)); const wk=hh.cen>0&&hh.cen<2*HOLE_PK;
       if(!curS().some(o=>dS(o,hh)<(wk?tolW:Math.max(1.0*bulletR(),0.025)))) return true;
       if(wk && ovOK(hh)){ hh.ov=true; return true; } return false; });
     let ok=nw.filter(hh=>!(hh.cen>0&&hh.cen<2*HOLE_PK)), weak=nw.filter(hh=>hh.cen>0&&hh.cen<2*HOLE_PK&&(!previa||redClear(hh))), B=res.B, Wm=res.Wm;   // en la foto de antes del verde (rojo) los flojos no se apuntan
